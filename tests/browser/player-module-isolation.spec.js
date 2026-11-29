@@ -119,3 +119,46 @@ test('a permanently stalled IndexedDB open cannot prevent authorized Player disp
   await expect(page.locator('[data-tv-player]')).not.toHaveClass(/is-hidden/,{timeout:10000});
   await expect(page.locator('[data-player-stage]')).toHaveCSS('background-color','rgb(18, 52, 86)');
 });
+
+
+test('durable storage recovery retries the same scene on unchanged delta without a second render',async ({page}) => {
+  await page.goto('/signin');
+  const context = {
+    schema_version:7,revision:'persist-retry',hashes:{},
+    screen:{id:17,name:'TV',resolution:'1920x1080'},
+    draft:{rows:[],settings:{}},products:[],packaging:[],
+    scene:{version:1,elements:[]},
+    content_manifest:{version:1,revision:'persist-retry',assets:[]}
+  };
+  let requests=0;
+  await page.route('**/api/device/player-delta',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify(++requests===1?{full_snapshot_required:true,context}:
+      {schema_version:7,revision:'persist-retry',hashes:{},changed:{},unchanged:true})
+  }));
+  await page.route('**/api/device/player-logs',route=>route.fulfill({
+    status:202,contentType:'application/json',body:JSON.stringify({accepted_through:100000})
+  }));
+  const outcome = await page.evaluate(async () => {
+    const {createPlayerStateSync}=await import('/js/player/player-state-sync.js');
+    const store=await import('/js/player/player-store.js');
+    let renders=0;
+    const sync=createPlayerStateSync({applyContext:async()=>{renders++;}});
+    const original=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(value,...args) {
+      if(value?.key==='asset-manifest-active') throw new DOMException('storage full','QuotaExceededError');
+      return original.call(this,value,...args);
+    };
+    let first;
+    try{first=await sync.syncNow('boot');}
+    finally{IDBObjectStore.prototype.put=original;}
+    const before=await store.loadLastKnownGood();
+    const second=await sync.syncNow('fallback');
+    const after=await store.loadPlayerRecoverySnapshot();
+    sync.stop();
+    return {firstOk:first.ok,secondOk:second.ok,renders,before:before?.revision||null,
+      revision:after.current?.revision,manifest:after.manifests.active?.revision};
+  });
+  expect(outcome).toEqual({firstOk:true,secondOk:true,renders:1,before:null,
+    revision:'persist-retry',manifest:'persist-retry'});
+});
