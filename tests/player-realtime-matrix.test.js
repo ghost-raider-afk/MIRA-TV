@@ -165,3 +165,73 @@ test('pass 2: invalid socket data is ignored, changes reconcile once, stop preve
     assert.equal(h.timers.size, 0);
   } finally { client.stop(); h.cleanup(); }
 });
+
+
+test('health challenge succeeds without disturbing healthy WebSocket or retry timers', () => {
+  const h = harness();
+  let disconnected = 0;
+  const client = createPlayerRealtimeClient({ onDisconnected:() => { disconnected++; } });
+  try {
+    client.start();
+    const ws = h.sockets[0];
+    const sent = [];
+    ws.send = (text) => sent.push(JSON.parse(text));
+    ws.open();
+    ws.receive({type:'ready',transport_health_protocol:1});
+    assert.equal(client.verifyTransport(), true);
+    assert.equal(client.verifyTransport(), false, 'do not issue overlapping probes');
+    assert.deepEqual(sent.map((message) => message.type), ['health.check']);
+    assert.equal([...h.timers.values()].filter((item) => item.ms === 5_000).length, 1);
+    ws.receive({type:'health.ack',seq:sent[0].seq});
+    assert.equal(h.timers.size, 0, 'successful acknowledgement clears timeout');
+    assert.equal(disconnected, 0);
+    assert.equal(client.connected, true);
+  } finally { client.stop(); h.cleanup(); }
+});
+
+test('half-open Chromium WebSocket is replaced when HTTP-triggered health acknowledgement never arrives', () => {
+  const h = harness();
+  const reasons = [];
+  const client = createPlayerRealtimeClient({onDisconnected:(details) => reasons.push(details.reason)});
+  try {
+    client.start();
+    const stale = h.sockets[0];
+    stale.send = () => undefined; // OPEN but blackholed, no close/error event
+    stale.open();
+    stale.receive({type:'ready',transport_health_protocol:1});
+    assert.equal(client.connected, true);
+    assert.equal(client.verifyTransport(), true);
+    h.run(5_000);
+    assert.equal(client.connected, false);
+    assert.deepEqual(reasons, ['health_check_timeout']);
+    assert.equal(stale.closed, true);
+    stale.end();
+    assert.deepEqual(reasons, ['health_check_timeout'],'late close of stale socket must be ignored');
+    const retry = [...h.timers.values()][0]?.ms;
+    assert.ok(retry >= 1000 && retry < 1300);
+    h.run(retry);
+    h.sockets[1].open();
+    assert.equal(client.connected, true);
+    assert.equal(reasons.length, 1);
+  } finally { client.stop(); h.cleanup(); }
+});
+
+test('WebSocket error without close event recovers and stops cleanly', () => {
+  const h = harness();
+  let disconnected = 0;
+  const client = createPlayerRealtimeClient({onDisconnected:() => {disconnected++;}});
+  try {
+    client.start();
+    h.sockets[0].open();
+    h.sockets[0].dispatchEvent(new Event('error')); // old Chromium may never emit close
+    assert.equal(disconnected,1);
+    assert.equal(client.connected,false);
+    const retry = [...h.timers.values()][0]?.ms;
+    assert.ok(retry >= 1000 && retry < 1300);
+    h.run(retry);
+    h.sockets[1].open();
+    assert.equal(client.connected,true);
+    client.stop();
+    assert.equal(h.timers.size,0);
+  } finally { client.stop(); h.cleanup(); }
+});
