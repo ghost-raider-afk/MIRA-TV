@@ -179,6 +179,14 @@ export function buildConnectionSelfTest({
   const fallback = workingEvents.filter((e) => e.event_type === 'connection.http_fallback_ok');
   const failures = workingEvents.filter((e) => e.event_type === 'sync.failed');
   const timestampUncertainty = workingEvents.filter((e) => e.clock.startsWith('server ('));
+  // Keep the journal 24/7. Include relevant pre/post-incident evidence even
+  // when it falls outside operational hours; do not count that time as downtime.
+  const contextEvents = annotated.filter((event) =>
+    !included(event.at, windows) && impacted.some(({ start, finish }) =>
+      Math.abs(event.at - start.at) <= 30 * 60000 ||
+      (finish && Math.abs(event.at - finish.at) <= 30 * 60000)
+    )
+  );
   const lines = [
     'MIRA-TV SELF-TEST / ДИАГНОСТИКА СВЯЗИ',
     '====================================',
@@ -202,6 +210,7 @@ export function buildConnectionSelfTest({
     `Ошибки Local-first/Cache: ${workingEvents.filter(e => /^cache\\..*(failed|degraded)$/.test(e.event_type)).length}`,
     `Этапы подготовки кэша: ${workingEvents.filter(e => e.event_type === 'cache.stage.started').length}`,
     `Событий в рабочие часы: ${workingEvents.length}`,
+    `Событий вне графика, связанных с инцидентами (±30 мин): ${contextEvents.length}`,
     `Время Player недостоверно в ${timestampUncertainty.length} событии(ях), использовано время получения сервером.`,
     `Ограничение выгрузки: ${truncated ? 'ДА, журнал обрезан; выводы неполные' : 'нет'}`,
     '',
@@ -232,6 +241,16 @@ export function buildConnectionSelfTest({
   lines.push('', 'ХРОНОЛОГИЯ СОБЫТИЙ В РАБОЧЕЕ ВРЕМЯ');
   if (!workingEvents.length) lines.push('События отсутствуют в доступном журнале.');
   for (const event of workingEvents) {
+    const details = technicalDetails(event);
+    lines.push(
+      `[${timeString(event.at, localFormat)}] [${label(event)}] [${sanitized(event.level)}] ${sanitized(event.event_type)}` +
+      ` | время: ${event.clock}` +
+      (details ? ` | ${details}` : '')
+    );
+  }
+  lines.push('', 'ТЕХНИЧЕСКИЙ КОНТЕКСТ ВНЕ РАБОЧИХ ЧАСОВ (±30 МИНУТ ОТ ИНЦИДЕНТА)');
+  if (!contextEvents.length) lines.push('Дополнительных событий нет.');
+  for (const event of contextEvents) {
     const details = technicalDetails(event);
     lines.push(
       `[${timeString(event.at, localFormat)}] [${label(event)}] [${sanitized(event.level)}] ${sanitized(event.event_type)}` +
