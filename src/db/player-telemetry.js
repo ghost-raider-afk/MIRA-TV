@@ -102,6 +102,42 @@ export function createPlayerTelemetryRepository(pool) {
       return rows.map(rowMetadata);
     },
 
+    async getDeviceSelfTestEvents(deviceId, { since, until, limit = 6000 } = {}) {
+      const id = Number(deviceId);
+      const start = Date.parse(since);
+      const end = Date.parse(until);
+      if (!Number.isSafeInteger(id) || id < 1 ||
+          !Number.isFinite(start) || !Number.isFinite(end) || end < start ||
+          end - start > 32 * 86400000) {
+        throw new ValidationError('Некорректный диапазон отчёта связи.');
+      }
+      const max = Math.min(6000, Math.max(100, Number(limit) || 6000));
+      // Export is read-only and bounded. Unlike the UI CSV, it reads the
+      // complete selected period (subject to explicit truncation), not just
+      // pages already opened by the administrator.
+      const { rows } = await pool.query(
+        `SELECT device_id, boot_id, seq, device_timestamp, server_received_at,
+                level, event_type, context_revision, metadata
+           FROM tv_player_logs
+          WHERE device_id = $1 AND server_received_at >= $2::timestamptz
+            AND server_received_at <= $3::timestamptz
+            AND (event_type LIKE 'connection.%'
+                 OR event_type LIKE 'websocket.%'
+                 OR event_type LIKE 'sync.%'
+                 OR event_type LIKE 'state.%'
+                 OR event_type LIKE 'network.%'
+                 OR event_type LIKE 'asset.preload.%'
+                 OR level <> 'info')
+          ORDER BY server_received_at DESC, boot_id DESC, seq DESC
+          LIMIT $4`,
+        [id, since, until, max + 1]
+      );
+      return {
+        events: rows.slice(0, max).map(rowMetadata).reverse(),
+        truncated: rows.length > max
+      };
+    },
+
     async getDeviceConnectionHistory(deviceId, { since, limit = 150, cursor = '' } = {}) {
       const id = Number(deviceId);
       if (!Number.isSafeInteger(id) || id < 1 || !Number.isFinite(Date.parse(since))) {
