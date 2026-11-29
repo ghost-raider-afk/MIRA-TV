@@ -27,6 +27,8 @@ const CORE_SHELL_ASSETS = [
   '/js/player/player-store.js',
   '/js/player/player-realtime-client.js',
   '/js/player/player-state-sync.js',
+  '/js/player/player-telemetry.js',
+  '/js/player/player-asset-cache.js',
   '/js/player/weather-bootstrap.js',
   '/js/player/weather-widget.js',
   '/js/player/flat-menu-renderer.js',
