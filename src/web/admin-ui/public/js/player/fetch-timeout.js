@@ -1,4 +1,4 @@
-export async function fetchWithTimeout(input, options = {}, timeoutMs = 5000) {
+export async function fetchWithTimeout(input, options = {}, timeoutMs = 5000, consume = (response) => response) {
   const controller = typeof AbortController === 'function' ? new AbortController() : null;
   const requestOptions = { ...options };
   if (controller) requestOptions.signal = controller.signal;
@@ -14,7 +14,7 @@ export async function fetchWithTimeout(input, options = {}, timeoutMs = 5000) {
   });
 
   try {
-    return await Promise.race([fetch(input, requestOptions), timeout]);
+    return await Promise.race([fetch(input, requestOptions).then(consume), timeout]);
   } finally {
     if (timer) clearTimeout(timer);
   }
