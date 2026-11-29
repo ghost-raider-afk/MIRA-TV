@@ -4,12 +4,8 @@ import { createPlayerTelemetry } from './player-telemetry.js';
 import {
   clearAssetManifests,
   clearLastKnownGood,
-  commitAssetManifest,
-  loadAssetManifests,
-  loadLastKnownGood,
-  loadPreviousKnownGood,
-  openPlayerStore,
-  saveLastKnownGood,
+  commitPlayerSnapshot,
+  loadPlayerRecoverySnapshot,
   stageAssetManifest
 } from './player-store.js';
 
@@ -111,10 +107,10 @@ function activeAssetManifest(context, revision = '') {
 }
 
 async function requireAsset(url) {
-  const response = await fetch(url, {
+  const response = await fetchWithTimeout(url, {
     cache: 'force-cache',
     credentials: 'include'
-  });
+  }, 15_000);
   if (!response.ok) throw new Error(`Critical Player asset unavailable: HTTP ${response.status}`);
 }
 
@@ -123,11 +119,16 @@ const unsupportedLocalFirstWorkers = new WeakSet();
 
 async function activePlayerServiceWorker() {
   if (!('serviceWorker' in navigator)) return null;
+  if (navigator.serviceWorker.controller) return navigator.serviceWorker.controller;
   if (typeof navigator.serviceWorker.getRegistration === 'function') {
+    let timer;
     try {
-      const registration = await navigator.serviceWorker.getRegistration('/player');
+      const registration = await Promise.race([
+        navigator.serviceWorker.getRegistration('/player'),
+        new Promise((resolve) => { timer = setTimeout(() => resolve(null), 2000); })
+      ]);
       if (registration?.active) return registration.active;
-    } catch {}
+    } catch {} finally { clearTimeout(timer); }
   }
   return navigator.serviceWorker.controller || null;
 }
@@ -144,7 +145,13 @@ function postWorkerRequest(target, message, timeoutMs) {
       channel.port1.close();
       resolve(event.data || null);
     };
-    target.postMessage(message, [channel.port2]);
+    try { target.postMessage(message, [channel.port2]); }
+    catch (error) {
+      clearTimeout(timer);
+      channel.port1.close();
+      channel.port2.close();
+      reject(error);
+    }
   });
 }
 
@@ -157,7 +164,7 @@ async function supportsLocalFirstProtocol(target) {
     (supported ? localFirstWorkers : unsupportedLocalFirstWorkers).add(target);
     return supported;
   } catch {
-    unsupportedLocalFirstWorkers.add(target);
+    // A transient worker timeout must not permanently disable Local-first.
     return false;
   }
 }
@@ -169,9 +176,11 @@ async function serviceWorkerRequest(message, timeoutMs = 10 * 60_000) {
   return postWorkerRequest(target, message, timeoutMs);
 }
 
-async function stageCandidateAssets(context, metadata) {
+async function stageCandidateAssets(context, metadata, onStorageError) {
   const manifest = activeAssetManifest(context, metadata?.revision);
-  await stageAssetManifest(manifest);
+  // Failure to record STAGING metadata must not prevent validation of
+  // actual resources. ACTIVE/PREVIOUS are untouched until the atomic commit.
+  await stageAssetManifest(manifest).catch(onStorageError);
   const workerResult = await serviceWorkerRequest({ type:'mira:player-stage-assets', manifest });
   if (workerResult) {
     if (workerResult.ok !== true) {
@@ -186,8 +195,8 @@ async function stageCandidateAssets(context, metadata) {
   return manifest;
 }
 
-async function commitCandidateAssets(manifest) {
-  const manifests = await commitAssetManifest(manifest);
+async function commitCandidateAssets(record, manifest) {
+  const manifests = await commitPlayerSnapshot(record, manifest);
   await serviceWorkerRequest({
     type:'mira:player-commit-assets',
     active:manifests.active,
@@ -290,10 +299,12 @@ export function createPlayerStateSync({
     const delay = websocketConnected
       ? Math.max(CONNECTED_HEALTH_POLL_MS, runtime.fallbackPollMs)
       : runtime.fallbackPollMs;
-    fallbackTimer = setTimeout(async () => {
+    fallbackTimer = setTimeout(() => {
       fallbackTimer = null;
       if (!started) return;
-      await syncNow('fallback').catch(() => undefined);
+      // The safety timer belongs to connectivity, not the content promise.
+      if (syncPromise && websocketConnected) realtime.verifyTransport();
+      void syncNow('fallback').catch(() => undefined);
       scheduleFallbackPoll();
     }, delay);
   }
@@ -316,16 +327,15 @@ export function createPlayerStateSync({
     }, delay);
   }
 
-  async function persistLastKnownGood() {
-    if (!active?.context) return;
-    await saveLastKnownGood({
+  function lastKnownGoodRecord() {
+    return {
       schema_version: active.schema_version,
       revision: active.revision,
       hashes: active.hashes,
       screen_id: active.context.screen?.id || null,
       saved_at: new Date().toISOString(),
       context: active.context
-    });
+    };
   }
 
   async function applyCandidate(context, metadata, changedNames, source) {
@@ -334,7 +344,11 @@ export function createPlayerStateSync({
     cacheStageInProgress = true;
     log('cache.stage.started', { revision:String(metadata.revision || '').slice(0, 80) });
     try {
-      stagedManifest = await stageCandidateAssets(context, metadata);
+      stagedManifest = await stageCandidateAssets(context, metadata, (error) => {
+        const data = diagnosticData(error, { phase:'stage-metadata' });
+        log('cache.persist.failed', data, 'warn');
+        reportDiagnostic('cache.persist.failed', data, 'warn');
+      });
       log('cache.stage.ready', {
         revision:String(metadata.revision || '').slice(0, 80),
         assets:stagedManifest.assets.length,
@@ -374,8 +388,7 @@ export function createPlayerStateSync({
 
     cachePersistInProgress = true;
     try {
-      await persistLastKnownGood();
-      await commitCandidateAssets(stagedManifest);
+      await commitCandidateAssets(lastKnownGoodRecord(), stagedManifest);
       onLastKnownGood?.(context);
       log('cache.commit.ready', { revision:String(metadata.revision || '').slice(0, 80) });
     } catch (error) {
@@ -573,9 +586,18 @@ export function createPlayerStateSync({
   }
 
   async function restoreLastKnownGood() {
-    await openPlayerStore().catch(() => null);
-    const manifests = await loadAssetManifests().catch(() => ({ active:null, previous:null }));
-    const current = stateFromRecord(await loadLastKnownGood().catch(() => null));
+    let snapshot;
+    try {
+      snapshot = await loadPlayerRecoverySnapshot();
+    } catch (error) {
+      const data = diagnosticData(error, { source:'indexeddb' });
+      log('cache.restore.failed', data, 'warn');
+      // Keep direct evidence even when the persistent log store is unusable.
+      reportDiagnostic('cache.restore.failed', data, 'warn');
+      return false;
+    }
+    const { manifests } = snapshot;
+    const current = stateFromRecord(snapshot.current);
     try {
       if (await restoreStoredRecord(current, 'last-known-good', manifests)) return true;
     } catch (error) {
@@ -583,7 +605,7 @@ export function createPlayerStateSync({
       console.warn('MIRA-TV active Last Known Good state could not be restored', error);
     }
 
-    const previous = stateFromRecord(await loadPreviousKnownGood().catch(() => null));
+    const previous = stateFromRecord(snapshot.previous);
     try {
       if (await restoreStoredRecord(previous, 'previous-known-good', manifests)) {
         reportDiagnostic('state.rollback.previous', { revision:previous.revision }, 'warn');
@@ -625,7 +647,6 @@ export function createPlayerStateSync({
 
   function note(type, data = {}, level = 'info') {
     log(type, data, level);
-
   }
 
   return Object.freeze({
