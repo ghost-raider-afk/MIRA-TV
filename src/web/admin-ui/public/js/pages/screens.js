@@ -711,6 +711,15 @@ export function initialiseScreens() {
   if (!document.querySelector('[data-screen-hierarchy]')) return undefined;
   let disposed = false;
   const refreshButton = element('refresh-screens');
+  const selfTestPeriod = element('self-test-period');
+  const selfTestDownload = element('self-test-download');
+  const updateSelfTestPeriod = () => {
+    if (!selfTestPeriod || !selfTestDownload) return;
+    selfTestDownload.href = '/api/device-admin/self-test?hours=' +
+      encodeURIComponent(selfTestPeriod.value);
+  };
+  selfTestPeriod?.addEventListener('change', updateSelfTestPeriod);
+  updateSelfTestPeriod();
   const fullRefresh = () => {
     if (disposed) return;
     void loadScreens({ measurePing:true }).catch((error) => setMessage('screens-message', error.message));
@@ -730,6 +739,7 @@ export function initialiseScreens() {
       clearPreviewRequestTimer();
       previewRequestInFlight = false;
       refreshButton?.removeEventListener('click', fullRefresh);
+      selfTestPeriod?.removeEventListener('change', updateSelfTestPeriod);
       previewDialog?.close();
       previewDialog?.remove();
       previewDialog = null;

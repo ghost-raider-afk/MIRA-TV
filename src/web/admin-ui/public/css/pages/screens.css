@@ -71,3 +71,7 @@ body[data-page="screens"] .screen-hierarchy{display:grid;gap:12px}.screen-locati
 .tv-connection-footer{font-size:var(--ui-font-xs);color:var(--ui-text-muted)}
 .tv-connection-status{min-height:1em;margin:0;color:var(--ui-text-muted);font-size:var(--ui-font-sm)}
 @media(max-width:620px){.tv-connection-body{padding:12px}.tv-connection-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.tv-connection-header{padding:12px}.tv-connection-toolbar{align-items:stretch}.tv-connection-toolbar .button{flex:1 1 auto}}
+
+body[data-page="screens"] .screen-self-test-period{display:inline-flex;align-items:center;gap:6px;min-width:0;color:var(--ui-text-muted);font-size:var(--ui-font-sm)}
+body[data-page="screens"] .screen-self-test-period select{min-height:var(--ui-control-height);padding:4px 8px;border:1px solid var(--ui-border);border-radius:8px;background:var(--ui-input);color:var(--ui-text)}
+@media(max-width:960px){body[data-page="screens"] .screen-self-test-period{justify-content:space-between;width:100%}}
