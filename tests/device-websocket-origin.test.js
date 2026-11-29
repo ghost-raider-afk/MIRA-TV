@@ -62,7 +62,7 @@ test('device WebSocket upgrade is authorized by active Device Session, independe
     socket.on('error', () => {});
     const ready = nextJson(socket);
     await once(socket, 'open');
-    assert.deepEqual(await ready, { type:'ready', screen_id:SCREEN_ID });
+    assert.deepEqual(await ready, { type:'ready', screen_id:SCREEN_ID, transport_health_protocol:1 });
 
     assert.deepEqual(realtime.presenceForScreen(SCREEN_ID), {
       online:true,
