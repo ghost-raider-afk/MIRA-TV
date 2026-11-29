@@ -105,8 +105,12 @@ export function createPlayerTelemetry({ getRevision, getRuntime } = {}) {
           const body = await response.json();
           return body.accepted_through;
         });
-        if (!Number.isSafeInteger(Number(acceptedThrough)) || Number(acceptedThrough) < 1) return;
-        await acknowledgePlayerLogs(batchBootId, acceptedThrough);
+        const acknowledged = Number(acceptedThrough);
+        const firstSeq = Math.min(...batch.map((record) => record.seq));
+        const lastSeq = Math.max(...batch.map((record) => record.seq));
+        if (!Number.isSafeInteger(acknowledged) || acknowledged < firstSeq) return;
+        // A server response must never delete events outside this upload.
+        await acknowledgePlayerLogs(batchBootId, Math.min(acknowledged,lastSeq));
       }
       continueBatch = true;
     })().catch(() => undefined).finally(() => {
