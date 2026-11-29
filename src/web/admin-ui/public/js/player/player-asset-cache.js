@@ -144,12 +144,19 @@ export async function stageCandidateAssets(context, metadata, onStorageError) {
 
 export async function commitCandidateAssets(record, manifest) {
   const manifests = await commitPlayerSnapshot(record, manifest);
-  await serviceWorkerRequest({
-    type:'mira:player-commit-assets',
-    active:manifests.active,
-    previous:manifests.previous
-  }, 30_000).catch(() => undefined);
-  return manifests;
+  let cleanupError = null;
+  try {
+    const result = await serviceWorkerRequest({
+      type:'mira:player-commit-assets',
+      active:manifests.active,
+      previous:manifests.previous
+    }, 30_000);
+    if (result && result.ok !== true) throw new Error('Player asset cache commit was not confirmed.');
+  } catch (error) {
+    // The durable snapshot is committed. A failed cleanup must not discard it.
+    cleanupError = error;
+  }
+  return { manifests, cleanupError };
 }
 
 export function publishActiveAssets(context) {
