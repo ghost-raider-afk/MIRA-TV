@@ -345,6 +345,16 @@ export function createPlayerRealtime({ store }) {
         }
         wss.handleUpgrade(request, socket, head, (ws) => {
           ws.isAlive = true;
+          // Network errors must not become unhandled EventEmitter errors and
+          // take down the Node process for all connected stores.
+          ws.on('error', (error) => {
+            ws.miraTerminationReason = 'websocket_server_error';
+            logger.warn('TV WebSocket transport error', {
+              device_id:session.device_id,
+              code:String(error?.code || 'unknown').slice(0, 40)
+            });
+            ws.terminate();
+          });
           ws.on('pong', () => {
             ws.isAlive = true;
             ws.miraLastSeenAt = new Date().toISOString();
@@ -355,11 +365,16 @@ export function createPlayerRealtime({ store }) {
               const message = JSON.parse(data.toString());
               if (message?.type === 'reprovision.ack') {
                 acknowledgeReprovision(session.screen_id, message.command_id);
+              } else if (message?.type === 'health.check' &&
+                         Number.isSafeInteger(message.seq) && message.seq > 0) {
+                // App-level acknowledgement proves the same live WS can
+                // exchange messages, not just that HTTP fallback still works.
+                send(ws, { type:'health.ack', seq:message.seq });
               }
             } catch {}
           });
           add(session, ws);
-          send(ws, { type: 'ready', screen_id: session.screen_id });
+          send(ws, { type: 'ready', screen_id: session.screen_id, transport_health_protocol:1 });
           const screenId = Number(session.screen_id);
           pruneReprovision(screenId);
           const reprovision = reprovisionByScreen.get(screenId);
