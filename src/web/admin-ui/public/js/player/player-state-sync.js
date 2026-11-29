@@ -633,8 +633,8 @@ export function createPlayerStateSync({
     onDisconnected(details = {}) {
       const wasConnected = websocketConnected;
       websocketConnected = false;
-      if (wasConnected) log('websocket.disconnected', {
-        ...details,
+      if (wasConnected) log('websocket.disconnected', details, 'warn');
+      if (wasConnected) log('connection.snapshot', {
         navigator_online:navigator.onLine === true,
         visibility_state:document.visibilityState || 'unknown',
         sw_controller:Boolean(navigator.serviceWorker?.controller),
@@ -642,7 +642,7 @@ export function createPlayerStateSync({
         cache_persist_in_progress:cachePersistInProgress,
         sync_in_progress:Boolean(syncPromise),
         last_http_ok_at:lastHttpOkAt
-      }, 'warn');
+      });
       if (!navigator.onLine) onConnectivity?.('offline');
       // Repeated failed handshakes must not postpone an already-scheduled REST fallback.
       if (wasConnected) clearFallbackTimer();
