@@ -9,7 +9,17 @@ const ACTIVE_ASSET_MANIFEST_KEY = 'asset-manifest-active';
 const PREVIOUS_ASSET_MANIFEST_KEY = 'asset-manifest-previous';
 const STAGING_ASSET_MANIFEST_KEY = 'asset-manifest-staging';
 
+// Bound real database operations, not just their callers: a timed-out write
+// must abort rather than commit over a newer revision later.
+const STORE_OPEN_TIMEOUT_MS = 3000;
+const STORE_TRANSACTION_TIMEOUT_MS = 5000;
 let databasePromise = null;
+
+function storageTimeout(operation) {
+  const error = new Error('Player IndexedDB ' + operation + ' timed out.');
+  error.name = 'TimeoutError';
+  return error;
+}
 
 function requestResult(request) {
   return new Promise((resolve, reject) => {
@@ -18,20 +28,52 @@ function requestResult(request) {
   });
 }
 
-function transactionDone(transaction) {
-  return new Promise((resolve, reject) => {
-    transaction.oncomplete = () => resolve();
-    transaction.onabort = () => reject(transaction.error || new Error('IndexedDB transaction aborted.'));
-    transaction.onerror = () => reject(transaction.error || new Error('IndexedDB transaction failed.'));
+function runTransaction(db, stores, mode, work) {
+  const tx = db.transaction(stores, mode);
+  let timer;
+  const completion = new Promise((resolve, reject) => {
+    const finish = (error) => {
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve();
+    };
+    tx.oncomplete = () => finish();
+    tx.onabort = () => finish(tx.error || new Error('IndexedDB transaction aborted.'));
+    timer = setTimeout(() => {
+      const error = storageTimeout('transaction');
+      finish(error);
+      try { tx.abort(); } catch {}
+    }, STORE_TRANSACTION_TIMEOUT_MS);
+  });
+  const result = Promise.resolve().then(() => work(tx));
+  // Observe both promises immediately, including aborts before a request
+  // resolves. Never leave a transaction running after a failed operation.
+  return Promise.all([result, completion]).then(([value]) => value).catch((error) => {
+    clearTimeout(timer);
+    try { tx.abort(); } catch {}
+    throw error;
   });
 }
 
 export function openPlayerStore() {
   if (!('indexedDB' in globalThis)) return Promise.resolve(null);
   if (databasePromise) return databasePromise;
-  databasePromise = new Promise((resolve, reject) => {
+  const opening = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
+    let expired = false;
+    const fail = (error) => {
+      if (expired) return;
+      expired = true;
+      clearTimeout(timer);
+      reject(error);
+    };
+    const timer = setTimeout(() => fail(storageTimeout('open')), STORE_OPEN_TIMEOUT_MS);
+    request.onblocked = () => fail(new Error('Player IndexedDB open blocked.'));
     request.onupgradeneeded = () => {
+      if (expired) {
+        try { request.transaction.abort(); } catch {}
+        return;
+      }
       const db = request.result;
       if (!db.objectStoreNames.contains(STATE_STORE)) db.createObjectStore(STATE_STORE, { keyPath: 'key' });
       if (!db.objectStoreNames.contains(LOG_STORE)) {
@@ -39,30 +81,44 @@ export function openPlayerStore() {
         logs.createIndex('boot_seq', ['boot_id', 'seq'], { unique: true });
       }
     };
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => {
-      databasePromise = null;
-      reject(request.error || new Error('MIRA-TV IndexedDB could not be opened.'));
+    request.onsuccess = () => {
+      const db = request.result;
+      if (expired) {
+        db.close();
+        return;
+      }
+      clearTimeout(timer);
+      const invalidate = () => {
+        if (databasePromise === opening) databasePromise = null;
+      };
+      db.onversionchange = () => { db.close(); invalidate(); };
+      db.onclose = invalidate;
+      resolve(db);
     };
+    request.onerror = () => fail(request.error || new Error('MIRA-TV IndexedDB could not be opened.'));
   });
-  return databasePromise;
+  databasePromise = opening;
+  void opening.catch(() => {
+    if (databasePromise === opening) databasePromise = null;
+  });
+  return opening;
 }
 
 async function stateValue(key) {
   const db = await openPlayerStore();
   if (!db) return null;
-  const tx = db.transaction(STATE_STORE, 'readonly');
-  const record = await requestResult(tx.objectStore(STATE_STORE).get(key));
-  await transactionDone(tx);
-  return record?.value ?? null;
+  return runTransaction(db, STATE_STORE, 'readonly', async (tx) => {
+    const record = await requestResult(tx.objectStore(STATE_STORE).get(key));
+    return record?.value ?? null;
+  });
 }
 
-async function setStateValue(key, value, tx = null) {
-  const db = tx ? null : await openPlayerStore();
-  const transaction = tx || db?.transaction(STATE_STORE, 'readwrite');
-  if (!transaction) return;
-  transaction.objectStore(STATE_STORE).put({ key, value });
-  if (!tx) await transactionDone(transaction);
+async function setStateValue(key, value) {
+  const db = await openPlayerStore();
+  if (!db) return;
+  await runTransaction(db, STATE_STORE, 'readwrite', (tx) => {
+    tx.objectStore(STATE_STORE).put({ key, value });
+  });
 }
 
 export async function loadLastKnownGood() {
@@ -76,44 +132,44 @@ export async function loadPreviousKnownGood() {
 export async function saveLastKnownGood(record) {
   const db = await openPlayerStore();
   if (!db) return;
-  const tx = db.transaction(STATE_STORE, 'readwrite');
-  const state = tx.objectStore(STATE_STORE);
-  const currentRecord = await requestResult(state.get(LAST_KNOWN_GOOD_KEY));
-  const current = currentRecord?.value || null;
-  if (current && String(current.revision || '') !== String(record?.revision || '')) {
-    state.put({ key:PREVIOUS_KNOWN_GOOD_KEY, value:current });
-  }
-  state.put({ key:LAST_KNOWN_GOOD_KEY, value:record });
-  await transactionDone(tx);
+  await runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
+    const state = tx.objectStore(STATE_STORE);
+    const currentRecord = await requestResult(state.get(LAST_KNOWN_GOOD_KEY));
+    const current = currentRecord?.value || null;
+    if (current && String(current.revision || '') !== String(record?.revision || '')) {
+      state.put({ key:PREVIOUS_KNOWN_GOOD_KEY, value:current });
+    }
+    state.put({ key:LAST_KNOWN_GOOD_KEY, value:record });
+  });
 }
 
 export async function clearLastKnownGood() {
   const db = await openPlayerStore();
   if (!db) return;
-  const tx = db.transaction(STATE_STORE, 'readwrite');
-  const state = tx.objectStore(STATE_STORE);
-  state.delete(LAST_KNOWN_GOOD_KEY);
-  state.delete(PREVIOUS_KNOWN_GOOD_KEY);
-  await transactionDone(tx);
+  await runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
+    const state = tx.objectStore(STATE_STORE);
+    state.delete(LAST_KNOWN_GOOD_KEY);
+    state.delete(PREVIOUS_KNOWN_GOOD_KEY);
+  });
 }
 
 
 export async function loadAssetManifests() {
   const db = await openPlayerStore();
   if (!db) return { active:null, previous:null, staging:null };
-  const tx = db.transaction(STATE_STORE, 'readonly');
-  const store = tx.objectStore(STATE_STORE);
-  const [active, previous, staging] = await Promise.all([
-    requestResult(store.get(ACTIVE_ASSET_MANIFEST_KEY)),
-    requestResult(store.get(PREVIOUS_ASSET_MANIFEST_KEY)),
-    requestResult(store.get(STAGING_ASSET_MANIFEST_KEY))
-  ]);
-  await transactionDone(tx);
-  return {
-    active: active?.value || null,
-    previous: previous?.value || null,
-    staging: staging?.value || null
-  };
+  return runTransaction(db, STATE_STORE, 'readonly', async (tx) => {
+    const store = tx.objectStore(STATE_STORE);
+    const [active, previous, staging] = await Promise.all([
+      requestResult(store.get(ACTIVE_ASSET_MANIFEST_KEY)),
+      requestResult(store.get(PREVIOUS_ASSET_MANIFEST_KEY)),
+      requestResult(store.get(STAGING_ASSET_MANIFEST_KEY))
+    ]);
+    return {
+      active: active?.value || null,
+      previous: previous?.value || null,
+      staging: staging?.value || null
+    };
+  });
 }
 
 export async function stageAssetManifest(manifest) {
@@ -123,37 +179,37 @@ export async function stageAssetManifest(manifest) {
 export async function commitAssetManifest(manifest) {
   const db = await openPlayerStore();
   if (!db) return { active:manifest, previous:null, staging:null };
-  const tx = db.transaction(STATE_STORE, 'readwrite');
-  const state = tx.objectStore(STATE_STORE);
-  const activeRecord = await requestResult(state.get(ACTIVE_ASSET_MANIFEST_KEY));
-  const current = activeRecord?.value || null;
-  if (current && String(current.revision || '') !== String(manifest?.revision || '')) {
-    state.put({ key:PREVIOUS_ASSET_MANIFEST_KEY, value:current });
-  }
-  state.put({ key:ACTIVE_ASSET_MANIFEST_KEY, value:manifest });
-  state.delete(STAGING_ASSET_MANIFEST_KEY);
-  await transactionDone(tx);
+  await runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
+    const state = tx.objectStore(STATE_STORE);
+    const activeRecord = await requestResult(state.get(ACTIVE_ASSET_MANIFEST_KEY));
+    const current = activeRecord?.value || null;
+    if (current && String(current.revision || '') !== String(manifest?.revision || '')) {
+      state.put({ key:PREVIOUS_ASSET_MANIFEST_KEY, value:current });
+    }
+    state.put({ key:ACTIVE_ASSET_MANIFEST_KEY, value:manifest });
+    state.delete(STAGING_ASSET_MANIFEST_KEY);
+  });
   return loadAssetManifests();
 }
 
 export async function purgePlayerStore() {
   const db = await openPlayerStore();
   if (!db) return;
-  const tx = db.transaction([STATE_STORE, LOG_STORE], 'readwrite');
-  tx.objectStore(STATE_STORE).clear();
-  tx.objectStore(LOG_STORE).clear();
-  await transactionDone(tx);
+  await runTransaction(db, [STATE_STORE, LOG_STORE], 'readwrite', async (tx) => {
+    tx.objectStore(STATE_STORE).clear();
+    tx.objectStore(LOG_STORE).clear();
+  });
 }
 
 export async function clearAssetManifests() {
   const db = await openPlayerStore();
   if (!db) return;
-  const tx = db.transaction(STATE_STORE, 'readwrite');
-  const state = tx.objectStore(STATE_STORE);
-  state.delete(ACTIVE_ASSET_MANIFEST_KEY);
-  state.delete(PREVIOUS_ASSET_MANIFEST_KEY);
-  state.delete(STAGING_ASSET_MANIFEST_KEY);
-  await transactionDone(tx);
+  await runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
+    const state = tx.objectStore(STATE_STORE);
+    state.delete(ACTIVE_ASSET_MANIFEST_KEY);
+    state.delete(PREVIOUS_ASSET_MANIFEST_KEY);
+    state.delete(STAGING_ASSET_MANIFEST_KEY);
+  });
 }
 
 function byteSize(value) {
@@ -185,42 +241,33 @@ async function trimLogLevel(logs, level, totals, limits) {
   });
 }
 
-async function trimLogs(db, limits, totals) {
-  if (!overLimit(totals, limits)) return totals;
-  const tx = db.transaction([LOG_STORE, STATE_STORE], 'readwrite');
-  const logs = tx.objectStore(LOG_STORE);
-  for (const level of ['info', 'warn', 'error']) {
-    await trimLogLevel(logs, level, totals, limits);
-    if (!overLimit(totals, limits)) break;
-  }
-  tx.objectStore(STATE_STORE).put({ key: LOG_TOTALS_KEY, value: totals });
-  await transactionDone(tx);
-  return totals;
-}
-
 export async function appendPlayerLog(event, limits) {
   const db = await openPlayerStore();
   if (!db) return;
   const record = { ...event, size: byteSize(event) };
-  const tx = db.transaction([LOG_STORE, STATE_STORE], 'readwrite');
-  const state = tx.objectStore(STATE_STORE);
-  const current = (await requestResult(state.get(LOG_TOTALS_KEY)))?.value || { entries: 0, bytes: 0 };
-  const totals = { entries: Number(current.entries || 0) + 1, bytes: Number(current.bytes || 0) + record.size };
-  tx.objectStore(LOG_STORE).add(record);
-  state.put({ key: LOG_TOTALS_KEY, value: totals });
-  await transactionDone(tx);
-  await trimLogs(db, limits, totals);
+  await runTransaction(db, [LOG_STORE, STATE_STORE], 'readwrite', async (tx) => {
+    const state = tx.objectStore(STATE_STORE);
+    const logs = tx.objectStore(LOG_STORE);
+    const current = (await requestResult(state.get(LOG_TOTALS_KEY)))?.value || { entries:0, bytes:0 };
+    const totals = { entries:Number(current.entries || 0) + 1, bytes:Number(current.bytes || 0) + record.size };
+    logs.add(record);
+    for (const level of ['info', 'warn', 'error']) {
+      if (!overLimit(totals, limits)) break;
+      await trimLogLevel(logs, level, totals, limits);
+    }
+    state.put({ key:LOG_TOTALS_KEY, value:totals });
+  });
 }
 
 export async function pendingPlayerLogs(limit) {
   const db = await openPlayerStore();
   if (!db) return [];
-  const tx = db.transaction(LOG_STORE, 'readonly');
-  const records = await requestResult(tx.objectStore(LOG_STORE).getAll(null, Math.max(1, Number(limit) || 1)));
-  await transactionDone(tx);
-  if (!records.length) return [];
-  const bootId = records[0].boot_id;
-  return records.filter((record) => record.boot_id === bootId);
+  return runTransaction(db, LOG_STORE, 'readonly', async (tx) => {
+    const records = await requestResult(tx.objectStore(LOG_STORE).getAll(null, Math.max(1, Number(limit) || 1)));
+    if (!records.length) return [];
+    const bootId = records[0].boot_id;
+    return records.filter((record) => record.boot_id === bootId);
+  });
 }
 
 export async function acknowledgePlayerLogs(bootId, acceptedThrough) {
@@ -228,24 +275,24 @@ export async function acknowledgePlayerLogs(bootId, acceptedThrough) {
   if (!db) return;
   const maxSeq = Number(acceptedThrough);
   if (!Number.isSafeInteger(maxSeq) || maxSeq < 1) return;
-  const tx = db.transaction([LOG_STORE, STATE_STORE], 'readwrite');
-  const logs = tx.objectStore(LOG_STORE);
-  const index = logs.index('boot_seq');
-  const range = IDBKeyRange.bound([bootId, 0], [bootId, maxSeq]);
-  const totalsRecord = await requestResult(tx.objectStore(STATE_STORE).get(LOG_TOTALS_KEY));
-  const totals = totalsRecord?.value || { entries: 0, bytes: 0 };
-  const cursorRequest = index.openCursor(range);
-  await new Promise((resolve, reject) => {
-    cursorRequest.onerror = () => reject(cursorRequest.error || new Error('Log acknowledgement cursor failed.'));
-    cursorRequest.onsuccess = () => {
-      const cursor = cursorRequest.result;
-      if (!cursor) { resolve(); return; }
-      totals.entries = Math.max(0, Number(totals.entries || 0) - 1);
-      totals.bytes = Math.max(0, Number(totals.bytes || 0) - Number(cursor.value?.size || 0));
-      cursor.delete();
-      cursor.continue();
-    };
+  await runTransaction(db, [LOG_STORE, STATE_STORE], 'readwrite', async (tx) => {
+    const logs = tx.objectStore(LOG_STORE);
+    const index = logs.index('boot_seq');
+    const range = IDBKeyRange.bound([bootId, 0], [bootId, maxSeq]);
+    const totalsRecord = await requestResult(tx.objectStore(STATE_STORE).get(LOG_TOTALS_KEY));
+    const totals = totalsRecord?.value || { entries: 0, bytes: 0 };
+    const cursorRequest = index.openCursor(range);
+    await new Promise((resolve, reject) => {
+      cursorRequest.onerror = () => reject(cursorRequest.error || new Error('Log acknowledgement cursor failed.'));
+      cursorRequest.onsuccess = () => {
+        const cursor = cursorRequest.result;
+        if (!cursor) { resolve(); return; }
+        totals.entries = Math.max(0, Number(totals.entries || 0) - 1);
+        totals.bytes = Math.max(0, Number(totals.bytes || 0) - Number(cursor.value?.size || 0));
+        cursor.delete();
+        cursor.continue();
+      };
+    });
+    tx.objectStore(STATE_STORE).put({ key: LOG_TOTALS_KEY, value: totals });
   });
-  tx.objectStore(STATE_STORE).put({ key: LOG_TOTALS_KEY, value: totals });
-  await transactionDone(tx);
 }
