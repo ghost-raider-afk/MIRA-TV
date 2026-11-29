@@ -8,7 +8,7 @@ window.__miraPlayerModuleStarted = true;
 const ACTIVATION_STORAGE_KEY = 'mira-tv.device-activation.v2';
 const LEGACY_ACTIVATION_STORAGE_KEY = 'mira-tv.device-activation';
 const DEVICE_KEY_STORAGE_KEY = 'mira-tv.device-key.v1';
-const PLAYER_BUILD_VERSION = '1.18.29';
+const PLAYER_BUILD_VERSION = '1.18.30';
 const PLAYER_RELOAD_VERSION_KEY = 'mira-tv.player-reload-version.v1';
 const PLAYER_BUILD_RETRY_MIN_MS = 15_000;
 const PLAYER_BUILD_RETRY_MAX_MS = 300_000;
@@ -683,17 +683,18 @@ async function fetchDeviceSession(timeoutMs = 3500) {
   const headers = {};
   if (deviceInfo.manufacturer) headers['x-mira-device-manufacturer'] = deviceInfo.manufacturer;
   if (deviceInfo.model) headers['x-mira-device-model'] = deviceInfo.model;
-  const response = await fetchWithTimeout('/api/device/session', {
+  return fetchWithTimeout('/api/device/session', {
     cache: 'no-store',
     credentials: 'include',
     headers
-  }, timeoutMs);
-  if (response.status === 401 || response.status === 403) return {
-    unauthorized: true,
-    revoked: response.headers.get('x-mira-device-revoked') === '1'
-  };
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return { session: await response.json().catch(() => null) };
+  }, timeoutMs, async (response) => {
+    if (response.status === 401 || response.status === 403) return {
+      unauthorized: true,
+      revoked: response.headers.get('x-mira-device-revoked') === '1'
+    };
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return { session: await response.json().catch(() => null) };
+  });
 }
 
 async function loadPlayer({ fallbackToActivation = true } = {}) {

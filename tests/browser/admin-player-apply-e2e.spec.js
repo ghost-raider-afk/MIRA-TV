@@ -109,6 +109,25 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
     });
     expect(metricResponse).toEqual({ ok:true, status:202 });
 
+    // Real PostgreSQL: multiple events share one insert; a retry must not
+    // duplicate or overwrite any event already accepted.
+    const bootId = 'batch-e2e-' + stamp;
+    const batch = [1,2,3].map(seq=>({
+      seq, level:'info', type:'test.batch', data:{original:seq}
+    }));
+    for (const events of [batch, batch.map(event=>({...event,data:{original:999}}))]) {
+      const uploaded = await tvPage.request.post('/api/device/player-logs', {
+        data:{boot_id:bootId,events}
+      });
+      expect(uploaded.status()).toBe(202);
+      expect((await uploaded.json()).accepted_through).toBe(3);
+    }
+    const history=await adminPage.request.get(`/api/device-admin/bindings/${screenId}/diagnostics?hours=24`);
+    expect(history.ok()).toBe(true);
+    const saved=(await history.json()).events.filter(event=>event.boot_id===bootId)
+      .sort((a,b)=>a.seq-b.seq);
+    expect(saved.map(event=>[event.seq,event.metadata.original])).toEqual([[1,1],[2,2],[3,3]]);
+
     const dashboardMetric = async () => {
       const response = await adminPage.request.get(`/api/overview?range=1h&screen_id=${screenId}`);
       const body = await response.json();

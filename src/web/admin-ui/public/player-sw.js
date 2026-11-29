@@ -1,8 +1,12 @@
-const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v89';
+const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v90';
 const LEGACY_SHELL_CACHE = 'mira-tv-player-shell-v42';
-const SHELL_CACHE = 'mira-tv-player-shell-v90';
+const SHELL_CACHE = 'mira-tv-player-shell-v91';
 const DATA_CACHE = 'mira-tv-player-data-v18';
 const SHELL_UPDATE_CHECK_MIN_MS = 60 * 60 * 1000;
+const ASSET_CACHE_TIMEOUT_MS = 5000;
+const ASSET_DOWNLOAD_TIMEOUT_MS = 30_000;
+const ASSET_STAGE_TIMEOUT_MS = 120_000;
+const SHELL_DOWNLOAD_CONCURRENCY = 4;
 // Install the versioned Player bootstrap atomically; retain the previous offline shell.
 const CORE_SHELL_ASSETS = [
   '/player.html',
@@ -27,6 +31,8 @@ const CORE_SHELL_ASSETS = [
   '/js/player/player-store.js',
   '/js/player/player-realtime-client.js',
   '/js/player/player-state-sync.js',
+  '/js/player/player-telemetry.js',
+  '/js/player/player-asset-cache.js',
   '/js/player/weather-bootstrap.js',
   '/js/player/weather-widget.js',
   '/js/player/flat-menu-renderer.js',
@@ -77,15 +83,16 @@ let shellUpdateCheckedAt = 0;
 async function cacheShellAsset(cache, path, required) {
   try {
     const request = new Request(path, { method:'GET', credentials:'same-origin', cache:'reload' });
-    const response = await fetch(request);
-    const type = response.headers.get('content-type') || '';
-    const executable = path.endsWith('.js') || path.endsWith('.css') || path.endsWith('.html');
-    const expectedType = path.endsWith('.js') ? /javascript|ecmascript/
-      : path.endsWith('.css') ? /text\/css/ : /text\/html/;
-    if (!response.ok || (executable && !expectedType.test(type))) {
-      throw new Error(`Player shell asset unavailable or invalid: ${path} HTTP ${response.status}`);
-    }
-    await cache.put(path, response.clone());
+    await networkWithTimeout(request, ASSET_DOWNLOAD_TIMEOUT_MS, 'reload', async (response) => {
+      const type = response.headers.get('content-type') || '';
+      const executable = path.endsWith('.js') || path.endsWith('.css') || path.endsWith('.html');
+      const expectedType = path.endsWith('.js') ? /javascript|ecmascript/
+        : path.endsWith('.css') ? /text\/css/ : /text\/html/;
+      if (!response.ok || (executable && !expectedType.test(type))) {
+        throw new Error(`Player shell asset unavailable or invalid: ${path} HTTP ${response.status}`);
+      }
+      await cache.put(path, response);
+    });
     return true;
   } catch (error) {
     if (required) throw error;
@@ -93,11 +100,19 @@ async function cacheShellAsset(cache, path, required) {
   }
 }
 
+async function cacheShellAssets(cache, paths, required) {
+  // Avoid a burst of simultaneous downloads when a fleet upgrades.
+  for (let offset = 0; offset < paths.length; offset += SHELL_DOWNLOAD_CONCURRENCY) {
+    await Promise.all(paths.slice(offset, offset + SHELL_DOWNLOAD_CONCURRENCY)
+      .map((path) => cacheShellAsset(cache, path, required)));
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await Promise.all(CORE_SHELL_ASSETS.map((path) => cacheShellAsset(cache, path, true)));
-    await Promise.all(OPTIONAL_SHELL_ASSETS.map((path) => cacheShellAsset(cache, path, false)));
+    await cacheShellAssets(cache, CORE_SHELL_ASSETS, true);
+    await cacheShellAssets(cache, OPTIONAL_SHELL_ASSETS, false);
     await self.skipWaiting();
   })());
 });
@@ -144,31 +159,58 @@ function manifestAssetSet(manifest) {
   return assets;
 }
 
+// Bound the whole operation, including cache writes/response bodies.
+// A late additive CacheStorage put is harmless; it cannot promote a scene.
+async function withDeadline(work, timeoutMs, onTimeout = () => {}) {
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      const error = new Error('Player cache operation timed out');
+      error.name = 'TimeoutError';
+      reject(error);
+      try { onTimeout(); } catch {}
+    }, Math.max(1, timeoutMs));
+  });
+  try { return await Promise.race([Promise.resolve().then(work), deadline]); }
+  finally { clearTimeout(timer); }
+}
+
 async function ensureManifestAssets(manifest) {
-  const required = manifestAssetSet(manifest);
-  const cache = await caches.open(DATA_CACHE);
+  const required = [...manifestAssetSet(manifest)];
+  const expiresAt = Date.now() + ASSET_STAGE_TIMEOUT_MS;
+  const remaining = (limit) => Math.min(limit, Math.max(1, expiresAt - Date.now()));
   const failed = [];
   let fetched = 0;
   let cached = 0;
-  for (const href of required) {
-    const request = new Request(href, { method: 'GET', credentials: 'same-origin' });
-    if (await cache.match(request)) {
-      cached += 1;
-      continue;
+  if (!required.length) return { complete:true, total:0, fetched, cached, failed };
+  let cache;
+  try {
+    cache = await withDeadline(() => caches.open(DATA_CACHE), remaining(ASSET_CACHE_TIMEOUT_MS));
+  } catch {
+    return { complete:false, total:required.length, fetched, cached, failed:required };
+  }
+  for (let index = 0; index < required.length; index += 1) {
+    if (Date.now() >= expiresAt) {
+      failed.push(...required.slice(index));
+      break;
     }
+    const href = required[index];
+    const request = new Request(href, { method:'GET', credentials:'same-origin' });
     try {
-      const response = await fetch(request, { cache: 'force-cache' });
-      if (response.status !== 200) {
-        failed.push(href);
+      if (await withDeadline(() => cache.match(request), remaining(ASSET_CACHE_TIMEOUT_MS))) {
+        cached += 1;
         continue;
       }
-      await cache.put(request, response.clone());
+      await networkWithTimeout(request, remaining(ASSET_DOWNLOAD_TIMEOUT_MS), 'force-cache', async (response) => {
+        if (response.status !== 200) throw new Error('Player asset unavailable: HTTP ' + response.status);
+        await cache.put(request, response);
+      });
       fetched += 1;
     } catch {
       failed.push(href);
     }
   }
-  return { complete:failed.length === 0, total:required.size, fetched, cached, failed };
+  return { complete:failed.length === 0, total:required.length, fetched, cached, failed };
 }
 
 async function cleanupAssetCache(manifests) {
@@ -189,10 +231,9 @@ async function cleanupAssetCache(manifests) {
 
 async function syncActiveAssets(values) {
   const manifest = { assets:values };
-  const result = await ensureManifestAssets(manifest);
-  if (!result.complete) return result;
-  await cleanupAssetCache([manifest]);
-  return result;
+  // Legacy clients supply only ACTIVE; PREVIOUS is unknown. Warming is
+  // safe, deleting any other resource is not.
+  return ensureManifestAssets(manifest);
 }
 
 function reply(event, payload) {
@@ -215,8 +256,18 @@ self.addEventListener('message', (event) => {
   }
   if (type === 'mira:player-commit-assets') {
     event.waitUntil((async () => {
-      const removed = await cleanupAssetCache([event.data?.active, event.data?.previous]);
-      reply(event, { ok:true, removed });
+      const active = event.data?.active;
+      const previous = event.data?.previous;
+      if (!Array.isArray(active?.assets) || (previous != null && !Array.isArray(previous.assets))) {
+        reply(event, { ok:false, removed:0 });
+        return;
+      }
+      try {
+        const removed = await cleanupAssetCache([active, previous]);
+        reply(event, { ok:true, removed });
+      } catch {
+        reply(event, { ok:false });
+      }
     })());
     return;
   }
@@ -224,11 +275,11 @@ self.addEventListener('message', (event) => {
   event.waitUntil(syncActiveAssets(event.data.assets));
 });
 
-async function networkWithTimeout(request, timeoutMs = 5000) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
-  try { return await fetch(request, { signal: controller.signal, cache: 'no-cache' }); }
-  finally { clearTimeout(timer); }
+async function networkWithTimeout(request, timeoutMs = 5000, cache = 'no-cache', consume = (response) => response) {
+  const controller = typeof AbortController === 'function' ? new AbortController() : null;
+  const options = { cache };
+  if (controller) options.signal = controller.signal;
+  return withDeadline(() => fetch(request, options).then(consume), timeoutMs, () => controller?.abort());
 }
 
 async function cachedShell(request, fallbackPath = null) {
@@ -252,12 +303,21 @@ async function cachedShell(request, fallbackPath = null) {
 }
 
 async function cachedAsset(request) {
-  const cache = await caches.open(DATA_CACHE);
-  const cached = await cache.match(request);
-  if (cached) return cached;
+  let cache;
+  try {
+    cache = await withDeadline(() => caches.open(DATA_CACHE), ASSET_CACHE_TIMEOUT_MS);
+    const cached = await withDeadline(() => cache.match(request), ASSET_CACHE_TIMEOUT_MS);
+    if (cached) return cached;
+  } catch {
+    // CacheStorage can fail independently of a working network.
+  }
   try {
     const response = await networkWithTimeout(request, 8000);
-    if (response.ok) await cache.put(request, response.clone());
+    if (response.ok && cache) {
+      // A quota/write failure must not discard an otherwise usable response.
+      try { await withDeadline(() => cache.put(request, response.clone()), ASSET_CACHE_TIMEOUT_MS); }
+      catch {}
+    }
     return response;
   } catch { return Response.error(); }
 }

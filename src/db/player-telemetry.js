@@ -47,27 +47,25 @@ export function createPlayerTelemetryRepository(pool) {
     async insertPlayerLogBatch(deviceId, bootId, events) {
       if (!events.length) return 0;
       const receivedAt = isoNow();
+      const params = [deviceId, bootId, receivedAt];
       let acceptedThrough = 0;
-      for (const event of events) {
-        await pool.query(
-          `INSERT INTO tv_player_logs
-             (device_id, boot_id, seq, device_timestamp, server_received_at, level, event_type, context_revision, metadata)
-           VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)
-           ON CONFLICT (device_id, boot_id, seq) DO NOTHING`,
-          [
-            deviceId,
-            bootId,
-            event.seq,
-            event.device_timestamp || null,
-            receivedAt,
-            event.level,
-            event.type,
-            event.revision || '',
-            JSON.stringify(event.data || {})
-          ]
-        );
+      // The public API already bounds the batch to at most 500 events.
+      // Keep one INSERT atomic and parameterized; duplicate delivery is safe.
+      const values = events.map((event) => {
+        const offset = params.length;
+        params.push(event.seq, event.device_timestamp || null, event.level,
+          event.type, event.revision || '', JSON.stringify(event.data || {}));
         acceptedThrough = Math.max(acceptedThrough, event.seq);
-      }
+        return '($1, $2, $' + (offset + 1) + ', $' + (offset + 2) + ', $3, $' +
+          (offset + 3) + ', $' + (offset + 4) + ', $' + (offset + 5) + ', $' + (offset + 6) + ')';
+      });
+      await pool.query(
+        `INSERT INTO tv_player_logs
+           (device_id, boot_id, seq, device_timestamp, server_received_at, level, event_type, context_revision, metadata)
+         VALUES ${values.join(',\n         ')}
+         ON CONFLICT (device_id, boot_id, seq) DO NOTHING`,
+        params
+      );
       return acceptedThrough;
     },
 

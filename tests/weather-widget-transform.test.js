@@ -151,7 +151,9 @@ test('offline Player shell keeps static weather and Local-first state without mo
     read('src/web/admin-ui/public/player-sw.js')
   ]);
 
-  assert.match(stateSync, /loadLastKnownGood/);
+  assert.match(stateSync, /await loadPlayerRecoverySnapshot\(\)/);
+  assert.match(stateSync, /stateFromRecord\(snapshot\.current\)/);
+  assert.match(stateSync, /stateFromRecord\(snapshot\.previous\)/);
   assert.match(stateSync, /'screen', 'menu', 'scene', 'content_manifest', 'runtime'/);
   assert.match(stateSync, /await applyContext\(record\.context, \[\.\.\.ALL_COMPONENTS\]/);
 
