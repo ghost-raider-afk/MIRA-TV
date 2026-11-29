@@ -698,6 +698,9 @@ async function fetchDeviceSession(timeoutMs = 3500) {
 
 async function loadPlayer({ fallbackToActivation = true } = {}) {
   clearPairingTimers();
+  // bootstrapPlayer already authenticated the Device Session. Do not make
+  // WebSocket startup wait for potentially stalled SW/IndexedDB asset staging.
+  playerStateSync.start();
   const syncReason = new URL(location.href).searchParams.has('reprovision') ? 'reprovision' : 'boot';
   const result = await playerStateSync.syncNow(syncReason);
   if (result.unauthorized) {
@@ -705,7 +708,6 @@ async function loadPlayer({ fallbackToActivation = true } = {}) {
     return false;
   }
   if (result.hasContext || playerStateSync.hasContext) {
-    playerStateSync.start();
     void requestWakeLock();
     return true;
   }
