@@ -112,17 +112,18 @@ test('report renders curated metadata as one safe line, excluding untrusted secr
 });
 
 test('self-test repository queries on demand with a hard event limit and no database mutation', async () => {
-  let query = '';
-  let params;
+  const queries = [];
   const store = createPlayerTelemetryRepository({
-    async query(sql,args) { query = sql; params = args; return {rows:[]}; }
+    async query(sql,args) { queries.push({sql,args}); return {rows:[]}; }
   });
   const result = await store.getDeviceSelfTestEvents(9,{since,until,limit:10_000});
   assert.deepEqual(result,{events:[],truncated:false});
-  assert.match(query,/FROM tv_player_logs/);
-  assert.match(query,/WHERE device_id = \$1/);
-  assert.match(query,/ORDER BY server_received_at DESC/);
-  assert.doesNotMatch(query,/DELETE|UPDATE|INSERT/i);
-  assert.equal(params[3],6001);
+  assert.equal(queries.length,2,'include the connection edge before the requested period');
+  assert.match(queries[0].sql,/FROM tv_player_logs/);
+  assert.match(queries[0].sql,/WHERE device_id = \$1/);
+  assert.match(queries[0].sql,/ORDER BY server_received_at DESC/);
+  assert.match(queries[1].sql,/event_type IN \('connection.offline', 'connection.online'\)/);
+  assert.ok(queries.every(({sql}) => !/DELETE|UPDATE|INSERT/i.test(sql)));
+  assert.equal(queries[0].args[3],6001);
   await assert.rejects(() => store.getDeviceSelfTestEvents(9,{since,until:'2027-01-30T00:00:00Z'}));
 });
