@@ -140,17 +140,54 @@ export async function loadPreviousKnownGood() {
   return stateValue(PREVIOUS_KNOWN_GOOD_KEY);
 }
 
+async function promoteRevision(state, activeKey, previousKey, value) {
+  const current = (await requestResult(state.get(activeKey)))?.value || null;
+  let previous = (await requestResult(state.get(previousKey)))?.value || null;
+  if (current && String(current.revision || '') !== String(value?.revision || '')) {
+    previous = current;
+    state.put({ key:previousKey, value:current });
+  }
+  state.put({ key:activeKey, value });
+  return previous;
+}
+
 export async function saveLastKnownGood(record) {
   const db = await openPlayerStore();
   if (!db) return;
-  await runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
+  await runTransaction(db, STATE_STORE, 'readwrite', (tx) =>
+    promoteRevision(tx.objectStore(STATE_STORE), LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record));
+}
+
+// The scene and its asset manifest describe the same revision. Commit them
+// together so an interruption cannot advance one without the other.
+export async function commitPlayerSnapshot(record, manifest) {
+  const db = await openPlayerStore();
+  if (!db) throw new Error('Player IndexedDB unavailable.');
+  return runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
-    const currentRecord = await requestResult(state.get(LAST_KNOWN_GOOD_KEY));
-    const current = currentRecord?.value || null;
-    if (current && String(current.revision || '') !== String(record?.revision || '')) {
-      state.put({ key:PREVIOUS_KNOWN_GOOD_KEY, value:current });
-    }
-    state.put({ key:LAST_KNOWN_GOOD_KEY, value:record });
+    await promoteRevision(state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record);
+    const previous = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest);
+    state.delete(STAGING_ASSET_MANIFEST_KEY);
+    return { active:manifest, previous, staging:null };
+  });
+}
+
+// Read both recovery generations and manifests in one consistent snapshot.
+export async function loadPlayerRecoverySnapshot() {
+  const db = await openPlayerStore();
+  if (!db) return { current:null, previous:null, manifests:{active:null, previous:null} };
+  return runTransaction(db, STATE_STORE, 'readonly', async (tx) => {
+    const state = tx.objectStore(STATE_STORE);
+    const [current, previous, activeManifest, previousManifest] = await Promise.all([
+      requestResult(state.get(LAST_KNOWN_GOOD_KEY)),
+      requestResult(state.get(PREVIOUS_KNOWN_GOOD_KEY)),
+      requestResult(state.get(ACTIVE_ASSET_MANIFEST_KEY)),
+      requestResult(state.get(PREVIOUS_ASSET_MANIFEST_KEY))
+    ]);
+    return {
+      current:current?.value || null, previous:previous?.value || null,
+      manifests:{ active:activeManifest?.value || null, previous:previousManifest?.value || null }
+    };
   });
 }
 
@@ -190,17 +227,12 @@ export async function stageAssetManifest(manifest) {
 export async function commitAssetManifest(manifest) {
   const db = await openPlayerStore();
   if (!db) return { active:manifest, previous:null, staging:null };
-  await runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
+  return runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
-    const activeRecord = await requestResult(state.get(ACTIVE_ASSET_MANIFEST_KEY));
-    const current = activeRecord?.value || null;
-    if (current && String(current.revision || '') !== String(manifest?.revision || '')) {
-      state.put({ key:PREVIOUS_ASSET_MANIFEST_KEY, value:current });
-    }
-    state.put({ key:ACTIVE_ASSET_MANIFEST_KEY, value:manifest });
+    const previous = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest);
     state.delete(STAGING_ASSET_MANIFEST_KEY);
+    return { active:manifest, previous, staging:null };
   });
-  return loadAssetManifests();
 }
 
 export async function purgePlayerStore() {
