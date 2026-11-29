@@ -1,8 +1,7 @@
 import { createPlayerRealtimeClient } from './player-realtime-client.js';
 import { fetchWithTimeout } from './fetch-timeout.js';
+import { createPlayerTelemetry } from './player-telemetry.js';
 import {
-  acknowledgePlayerLogs,
-  appendPlayerLog,
   clearAssetManifests,
   clearLastKnownGood,
   commitAssetManifest,
@@ -10,7 +9,6 @@ import {
   loadLastKnownGood,
   loadPreviousKnownGood,
   openPlayerStore,
-  pendingPlayerLogs,
   saveLastKnownGood,
   stageAssetManifest
 } from './player-store.js';
@@ -23,12 +21,6 @@ const CONNECTED_HEALTH_POLL_MS = 10 * 60_000;
 const DEFAULT_LOG_BATCH_SIZE = 100;
 const DEFAULT_LOG_MAX_ENTRIES = 5000;
 const DEFAULT_LOG_MAX_BYTES = 10 * 1024 * 1024;
-const MAX_LOG_BATCHES_PER_FLUSH = 4;
-
-function bootId() {
-  if (globalThis.crypto?.randomUUID) return globalThis.crypto.randomUUID();
-  return `boot-${Date.now()}-${Math.random().toString(36).slice(2)}`;
-}
 
 function positiveInteger(value, fallback) {
   const number = Number(value);
@@ -213,17 +205,6 @@ function publishActiveAssets(context) {
     .catch(() => undefined);
 }
 
-function publicLogRecord(record) {
-  return {
-    seq: record.seq,
-    level: record.level,
-    type: record.type,
-    revision: record.revision || '',
-    device_timestamp: record.device_timestamp || null,
-    data: record.data || {}
-  };
-}
-
 export function createPlayerStateSync({
   applyContext,
   prepareAssets,
@@ -240,11 +221,6 @@ export function createPlayerStateSync({
   let fallbackTimer = null;
   let syncPromise = null;
   let syncQueued = false;
-  let logFlushPromise = null;
-  let logFlushTimer = null;
-  let logFlushNeeded = true;
-  let sequence = 0;
-  let diagnosticSequence = 0;
   let websocketConnected = false;
   let httpFallbackReported = false;
   let syncRetryTimer = null;
@@ -254,14 +230,18 @@ export function createPlayerStateSync({
   let cacheStageInProgress = false;
   let cachePersistInProgress = false;
   let lastHttpOkAt = null;
-  const currentBootId = bootId();
-  const diagnosticBootId = `${currentBootId.slice(0, 57)}-diag`;
   let runtime = {
     fallbackPollMs: DEFAULT_FALLBACK_POLL_MS,
     logBatchSize: DEFAULT_LOG_BATCH_SIZE,
     logMaxEntries: DEFAULT_LOG_MAX_ENTRIES,
     logMaxBytes: DEFAULT_LOG_MAX_BYTES
   };
+
+  const telemetry = createPlayerTelemetry({
+    getRevision:() => active?.revision || '',
+    getRuntime:() => runtime
+  });
+  const { log, reportDiagnostic, flushLogs } = telemetry;
 
   function updateRuntime(context) {
     const previousFallbackPollMs = runtime.fallbackPollMs;
@@ -286,25 +266,6 @@ export function createPlayerStateSync({
     };
   }
 
-  function reportDiagnostic(type, data = {}, level = 'warn') {
-    diagnosticSequence += 1;
-    const event = {
-      seq: diagnosticSequence,
-      level,
-      type,
-      revision: active?.revision || '',
-      device_timestamp: new Date().toISOString(),
-      data
-    };
-    void fetch('/api/device/player-logs', {
-      method: 'POST',
-      credentials: 'include',
-      cache: 'no-store',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ boot_id: diagnosticBootId, events: [event] })
-    }).catch(() => undefined);
-  }
-
   function noteHttpFallbackSuccess(reason) {
     if (websocketConnected && (reason === 'fallback' || reason === 'network-online' || reason === 'resume')) {
       // Existing HTTP check succeeded: verify the WebSocket also delivers an
@@ -317,31 +278,9 @@ export function createPlayerStateSync({
     log('connection.http_fallback_ok', { websocket:'unavailable', http:'ok' });
   }
 
-  function log(type, data = {}, level = 'info') {
-    sequence += 1;
-    logFlushNeeded = true;
-    void appendPlayerLog({
-      boot_id: currentBootId,
-      seq: sequence,
-      level,
-      type,
-      revision: active?.revision || '',
-      device_timestamp: new Date().toISOString(),
-      data
-    }, {
-      maxEntries: runtime.logMaxEntries,
-      maxBytes: runtime.logMaxBytes
-    }).catch(() => undefined);
-  }
-
   function clearFallbackTimer() {
     if (fallbackTimer) clearTimeout(fallbackTimer);
     fallbackTimer = null;
-  }
-
-  function clearLogFlushTimer() {
-    if (logFlushTimer) clearTimeout(logFlushTimer);
-    logFlushTimer = null;
   }
 
   function scheduleFallbackPoll() {
@@ -375,45 +314,6 @@ export function createPlayerStateSync({
       syncRetryTimer = null;
       void syncNow('retry');
     }, delay);
-  }
-
-  function scheduleLogFlush(delay = 1500) {
-    clearLogFlushTimer();
-    if (!started || !navigator.onLine || !logFlushNeeded) return;
-    logFlushTimer = setTimeout(() => {
-      logFlushTimer = null;
-      void flushLogs();
-    }, delay);
-  }
-
-  async function flushLogs() {
-    if (logFlushPromise || !navigator.onLine || !logFlushNeeded) return logFlushPromise;
-    logFlushPromise = (async () => {
-      for (let index = 0; index < MAX_LOG_BATCHES_PER_FLUSH; index += 1) {
-        const pending = await pendingPlayerLogs(runtime.logBatchSize);
-        if (!pending.length) {
-          logFlushNeeded = false;
-          return;
-        }
-        const batchBootId = pending[0].boot_id;
-        const batch = pending.filter((record) => record.boot_id === batchBootId);
-        const response = await fetch('/api/device/player-logs', {
-          method: 'POST',
-          credentials: 'include',
-          cache: 'no-store',
-          headers: { 'content-type': 'application/json' },
-          body: JSON.stringify({ boot_id: batchBootId, events: batch.map(publicLogRecord) })
-        });
-        if (response.status === 401 || response.status === 403) return;
-        if (!response.ok) throw new Error(`Player log upload failed: HTTP ${response.status}`);
-        const body = await response.json();
-        await acknowledgePlayerLogs(batchBootId, body.accepted_through);
-      }
-      scheduleLogFlush(2000);
-    })().catch(() => undefined).finally(() => {
-      logFlushPromise = null;
-    });
-    return logFlushPromise;
   }
 
   async function persistLastKnownGood() {
@@ -509,13 +409,15 @@ export function createPlayerStateSync({
         schema_version: forceFullSnapshot ? 0 : active?.schema_version || 0,
         hashes: forceFullSnapshot ? {} : active?.hashes || {}
       })
-    }, 5000);
-    if (response.status === 401 || response.status === 403) return {
-      unauthorized: true,
-      revoked: response.headers.get('x-mira-device-revoked') === '1'
-    };
-    if (!response.ok) throw new Error(`Player delta failed: HTTP ${response.status}`);
-    return { body: await response.json() };
+    }, 5000, async (response) => {
+      if (response.status === 401 || response.status === 403) return {
+        unauthorized: true,
+        revoked: response.headers.get('x-mira-device-revoked') === '1'
+      };
+      if (!response.ok) throw new Error(`Player delta failed: HTTP ${response.status}`);
+      return { body: await response.json() };
+    });
+    return response;
   }
 
   async function performSync(reason) {
@@ -540,6 +442,9 @@ export function createPlayerStateSync({
         return { ok:false, unauthorized:true, revoked:false, hasContext:Boolean(active?.context) };
       }
 
+      lastHttpOkAt = new Date().toISOString();
+      noteHttpFallbackSuccess(reason);
+      void flushLogs();
       const body = result.body || {};
       if (body.full_snapshot_required) {
         const context = body.context;
@@ -550,9 +455,6 @@ export function createPlayerStateSync({
         };
         await applyCandidate(context, metadata, [...ALL_COMPONENTS], reason === 'boot' ? 'snapshot' : reason);
         onConnectivity?.('online');
-        lastHttpOkAt = new Date().toISOString();
-        noteHttpFallbackSuccess(reason);
-        void flushLogs();
         return { ok: true, changed: true, hasContext: true };
       }
 
@@ -565,18 +467,12 @@ export function createPlayerStateSync({
       if (body.unchanged || changedNames.length === 0) {
         if (active) active = { ...active, ...metadata };
         onConnectivity?.('online');
-        lastHttpOkAt = new Date().toISOString();
-        noteHttpFallbackSuccess(reason);
-        void flushLogs();
         return { ok: true, changed: false, hasContext: Boolean(active?.context) };
       }
 
       const context = mergeDelta(active?.context, body.changed, metadata);
       await applyCandidate(context, metadata, changedNames, reason);
       onConnectivity?.('online');
-      lastHttpOkAt = new Date().toISOString();
-      noteHttpFallbackSuccess(reason);
-      void flushLogs();
       return { ok: true, changed: true, hasContext: true };
     } catch (error) {
       if (error?.name !== 'AbortError') console.warn('MIRA-TV Player synchronization failed', error);
@@ -706,16 +602,16 @@ export function createPlayerStateSync({
     started = true;
     realtime.start();
     scheduleFallbackPoll();
-    scheduleLogFlush(250);
+    telemetry.start();
     if (syncFailed) scheduleSyncRetry();
   }
 
   function stop() {
-    if (!started && !fallbackTimer && !logFlushTimer) return;
+    if (!started && !fallbackTimer) return;
     started = false;
     websocketConnected = false;
     clearFallbackTimer();
-    clearLogFlushTimer();
+    telemetry.stop();
     clearSyncRetry();
     realtime.stop();
   }
@@ -729,7 +625,7 @@ export function createPlayerStateSync({
 
   function note(type, data = {}, level = 'info') {
     log(type, data, level);
-    if (started && navigator.onLine) scheduleLogFlush(250);
+
   }
 
   return Object.freeze({
