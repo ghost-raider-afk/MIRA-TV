@@ -128,14 +128,6 @@ async function load({ append = false, ping = false } = {}) {
   }
 }
 
-function updateSelfTestLink() {
-  if (!dialog || !activeScreen) return;
-  const hours = dialog.querySelector('[data-connection-hours]').value;
-  dialog.querySelector('[data-connection-self-test]').href =
-    API.deviceBindings + '/' + encodeURIComponent(activeScreen.id) +
-    '/self-test?hours=' + encodeURIComponent(hours);
-}
-
 function exportCsv() {
   if (!activeScreen || !events.length) return;
   const rows = [
@@ -170,7 +162,7 @@ function ensureDialog() {
     '<div class="tv-connection-toolbar"><label>Период <select data-connection-hours><option value="24">24 часа</option><option value="168">7 дней</option><option value="720">30 дней</option></select></label>',
     '<button type="button" class="button button-secondary" data-connection-refresh>Проверить связь</button>',
     '<button type="button" class="button button-secondary" data-connection-export>Экспорт CSV</button>',
-    '<a class="button button-primary" data-connection-self-test href="#">Скачать self-test · 10:00–22:00</a></div>',
+    '</div>',
     '<div class="tv-connection-stats">',
     '<div><small>WebSocket</small><strong data-connection-online>—</strong></div>',
     '<div><small>Отключений</small><strong data-connection-outages>—</strong></div>',
@@ -197,7 +189,7 @@ function ensureDialog() {
   dialog.querySelector('[data-connection-more]').addEventListener('click', () => void load({ append:true }));
   dialog.querySelector('[data-connection-export]').addEventListener('click', exportCsv);
   dialog.querySelector('[data-connection-hours]').addEventListener('change', () => {
-    cursor = null; events = []; updateSelfTestLink(); void load({ ping:true });
+    cursor = null; events = []; void load({ ping:true });
   });
   dialog.querySelector('[data-connection-level]').addEventListener('change', renderEvents);
   document.body.append(dialog);
@@ -212,7 +204,6 @@ export function openTvConnectionDiagnostics(screen) {
   events = [];
   view.querySelector('[data-connection-title]').textContent =
     'TV ' + (screen.location_number || screen.id) + ' · ' + (screen.location_name || screen.name || 'Диагностика');
-  updateSelfTestLink();
   if (!view.open) view.showModal();
   void load({ ping:true });
 }
