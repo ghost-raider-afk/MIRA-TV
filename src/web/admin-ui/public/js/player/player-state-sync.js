@@ -306,6 +306,12 @@ export function createPlayerStateSync({
   }
 
   function noteHttpFallbackSuccess(reason) {
+    if (websocketConnected && (reason === 'fallback' || reason === 'network-online' || reason === 'resume')) {
+      // Existing HTTP check succeeded: verify the WebSocket also delivers an
+      // application reply instead of trusting old Chromium's stale OPEN flag.
+      realtime.verifyTransport();
+      return;
+    }
     if (reason !== 'fallback' || websocketConnected || httpFallbackReported) return;
     httpFallbackReported = true;
     log('connection.http_fallback_ok', { websocket:'unavailable', http:'ok' });
