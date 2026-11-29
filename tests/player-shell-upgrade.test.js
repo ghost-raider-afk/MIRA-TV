@@ -81,14 +81,16 @@ test('upgraded Offline Player shell keeps active clients and the previous workin
     'mira-tv-player-shell-v87',
     'mira-tv-player-shell-v88',
     'mira-tv-player-shell-v89',
+    'mira-tv-player-shell-v90',
     'mira-tv-player-data-v18'
   ]);
   await activate(harness);
   assert.equal(harness.claimed(), 1);
   assert.deepEqual(harness.navigated, []);
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v89'), false, 'active shell must survive activation');
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v88'), false, 'previous shell must survive activation');
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v87'), true, 'outdated previous shell is retired');
+  assert.equal(harness.deleted.includes('mira-tv-player-shell-v90'), false, 'active shell must survive activation');
+  assert.equal(harness.deleted.includes('mira-tv-player-shell-v89'), false, 'previous shell must survive activation');
+  assert.equal(harness.deleted.includes('mira-tv-player-shell-v88'), true, 'outdated previous shell is retired');
+  assert.equal(harness.deleted.includes('mira-tv-player-shell-v87'), true, 'older shell is retired');
   assert.equal(harness.deleted.includes('mira-tv-player-shell-v86'), true, 'older shell is retired');
 });
 
@@ -103,7 +105,7 @@ test('first Offline Player shell install does not reload the Player', async () =
 
 test('Local-first handshake checks for a newer shell without a polling loop', async () => {
   const harness = serviceWorkerHarness([
-    'mira-tv-player-shell-v89',
+    'mira-tv-player-shell-v90',
     'mira-tv-player-data-v18'
   ]);
   const first = await sendMessage(harness, 'mira:player-cache-capabilities');
