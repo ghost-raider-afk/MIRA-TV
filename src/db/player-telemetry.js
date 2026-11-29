@@ -124,6 +124,7 @@ export function createPlayerTelemetryRepository(pool) {
             AND (event_type LIKE 'connection.%'
                  OR event_type LIKE 'websocket.%'
                  OR event_type LIKE 'sync.%'
+                 OR event_type LIKE 'cache.%'
                  OR event_type LIKE 'state.%'
                  OR event_type LIKE 'network.%'
                  OR event_type LIKE 'asset.preload.%'
@@ -132,8 +133,22 @@ export function createPlayerTelemetryRepository(pool) {
           LIMIT $4`,
         [id, since, until, max + 1]
       );
+      // Include the last known server-side connection edge before the range,
+      // otherwise a TV disconnected before 10:00 and recovered at 10:15
+      // would appear online for the whole business interval.
+      const prior = await pool.query(
+        `SELECT device_id, boot_id, seq, device_timestamp, server_received_at,
+                level, event_type, context_revision, metadata
+           FROM tv_player_logs
+          WHERE device_id = $1 AND server_received_at < $2::timestamptz
+            AND boot_id LIKE 'server-%'
+            AND event_type IN ('connection.offline', 'connection.online')
+          ORDER BY server_received_at DESC, boot_id DESC, seq DESC
+          LIMIT 1`,
+        [id, since]
+      );
       return {
-        events: rows.slice(0, max).map(rowMetadata).reverse(),
+        events: [...prior.rows.map(rowMetadata), ...rows.slice(0, max).map(rowMetadata).reverse()],
         truncated: rows.length > max
       };
     },
