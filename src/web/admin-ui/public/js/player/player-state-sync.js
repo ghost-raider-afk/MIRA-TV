@@ -251,6 +251,9 @@ export function createPlayerStateSync({
   let syncRetryDelayMs = 5000;
   let syncFailed = false;
   let revoked = false;
+  let cacheStageInProgress = false;
+  let cachePersistInProgress = false;
+  let lastHttpOkAt = null;
   const currentBootId = bootId();
   const diagnosticBootId = `${currentBootId.slice(0, 57)}-diag`;
   let runtime = {
@@ -421,11 +424,22 @@ export function createPlayerStateSync({
 
   async function applyCandidate(context, metadata, changedNames, source) {
     let stagedManifest;
+    const stageStartedAt = performance.now();
+    cacheStageInProgress = true;
+    log('cache.stage.started', { revision:String(metadata.revision || '').slice(0, 80) });
     try {
       stagedManifest = await stageCandidateAssets(context, metadata);
+      log('cache.stage.ready', {
+        revision:String(metadata.revision || '').slice(0, 80),
+        assets:stagedManifest.assets.length,
+        duration_ms:Math.round(performance.now()-stageStartedAt)
+      });
     } catch (error) {
       error.miraPhase = 'critical-assets';
+      log('cache.stage.failed', diagnosticData(error, { phase:'critical-assets' }), 'warn');
       throw error;
+    } finally {
+      cacheStageInProgress = false;
     }
     if (revoked) return;
 
@@ -452,12 +466,20 @@ export function createPlayerStateSync({
     };
     updateRuntime(context);
 
+    cachePersistInProgress = true;
     try {
       await persistLastKnownGood();
       await commitCandidateAssets(stagedManifest);
       onLastKnownGood?.(context);
+      log('cache.commit.ready', { revision:String(metadata.revision || '').slice(0, 80) });
     } catch (error) {
+      // The visible TV scene is already applied; preserve it and expose the
+      // storage failure instead of misclassifying it as a network outage.
+      log('cache.persist.failed', diagnosticData(error, { phase:'persist-local-first' }), 'warn');
+      reportDiagnostic('cache.persist.failed', diagnosticData(error, { phase:'persist-local-first' }), 'warn');
       console.warn('MIRA-TV could not persist Local-first Player state', error);
+    } finally {
+      cachePersistInProgress = false;
     }
 
     log('state.applied', {
@@ -522,6 +544,7 @@ export function createPlayerStateSync({
         };
         await applyCandidate(context, metadata, [...ALL_COMPONENTS], reason === 'boot' ? 'snapshot' : reason);
         onConnectivity?.('online');
+        lastHttpOkAt = new Date().toISOString();
         noteHttpFallbackSuccess(reason);
         void flushLogs();
         return { ok: true, changed: true, hasContext: true };
@@ -536,6 +559,7 @@ export function createPlayerStateSync({
       if (body.unchanged || changedNames.length === 0) {
         if (active) active = { ...active, ...metadata };
         onConnectivity?.('online');
+        lastHttpOkAt = new Date().toISOString();
         noteHttpFallbackSuccess(reason);
         void flushLogs();
         return { ok: true, changed: false, hasContext: Boolean(active?.context) };
@@ -544,6 +568,7 @@ export function createPlayerStateSync({
       const context = mergeDelta(active?.context, body.changed, metadata);
       await applyCandidate(context, metadata, changedNames, reason);
       onConnectivity?.('online');
+      lastHttpOkAt = new Date().toISOString();
       noteHttpFallbackSuccess(reason);
       void flushLogs();
       return { ok: true, changed: true, hasContext: true };
@@ -608,7 +633,16 @@ export function createPlayerStateSync({
     onDisconnected(details = {}) {
       const wasConnected = websocketConnected;
       websocketConnected = false;
-      if (wasConnected) log('websocket.disconnected', details, 'warn');
+      if (wasConnected) log('websocket.disconnected', {
+        ...details,
+        navigator_online:navigator.onLine === true,
+        visibility_state:document.visibilityState || 'unknown',
+        sw_controller:Boolean(navigator.serviceWorker?.controller),
+        cache_stage_in_progress:cacheStageInProgress,
+        cache_persist_in_progress:cachePersistInProgress,
+        sync_in_progress:Boolean(syncPromise),
+        last_http_ok_at:lastHttpOkAt
+      }, 'warn');
       if (!navigator.onLine) onConnectivity?.('offline');
       // Repeated failed handshakes must not postpone an already-scheduled REST fallback.
       if (wasConnected) clearFallbackTimer();
@@ -643,6 +677,7 @@ export function createPlayerStateSync({
     try {
       if (await restoreStoredRecord(current, 'last-known-good', manifests)) return true;
     } catch (error) {
+      log('cache.restore.failed', diagnosticData(error, { source:'active' }), 'warn');
       console.warn('MIRA-TV active Last Known Good state could not be restored', error);
     }
 
@@ -653,6 +688,7 @@ export function createPlayerStateSync({
         return true;
       }
     } catch (error) {
+      log('cache.restore.failed', diagnosticData(error, { source:'previous' }), 'warn');
       console.warn('MIRA-TV previous Last Known Good state could not be restored', error);
     }
     active = null;
