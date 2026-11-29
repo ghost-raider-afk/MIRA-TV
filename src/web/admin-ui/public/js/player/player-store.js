@@ -14,6 +14,8 @@ const STAGING_ASSET_MANIFEST_KEY = 'asset-manifest-staging';
 const STORE_OPEN_TIMEOUT_MS = 3000;
 const STORE_TRANSACTION_TIMEOUT_MS = 5000;
 let databasePromise = null;
+let reopenAfter = 0;
+let openFailure = null;
 
 function storageTimeout(operation) {
   const error = new Error('Player IndexedDB ' + operation + ' timed out.');
@@ -45,7 +47,9 @@ function runTransaction(db, stores, mode, work) {
       try { tx.abort(); } catch {}
     }, STORE_TRANSACTION_TIMEOUT_MS);
   });
-  const result = Promise.resolve().then(() => work(tx));
+  let result;
+  try { result = Promise.resolve(work(tx)); }
+  catch (error) { result = Promise.reject(error); }
   // Observe both promises immediately, including aborts before a request
   // resolves. Never leave a transaction running after a failed operation.
   return Promise.all([result, completion]).then(([value]) => value).catch((error) => {
@@ -58,6 +62,7 @@ function runTransaction(db, stores, mode, work) {
 export function openPlayerStore() {
   if (!('indexedDB' in globalThis)) return Promise.resolve(null);
   if (databasePromise) return databasePromise;
+  if (Date.now() < reopenAfter) return Promise.reject(openFailure);
   const opening = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
     let expired = false;
@@ -93,13 +98,19 @@ export function openPlayerStore() {
       };
       db.onversionchange = () => { db.close(); invalidate(); };
       db.onclose = invalidate;
+      reopenAfter = 0;
+      openFailure = null;
       resolve(db);
     };
     request.onerror = () => fail(request.error || new Error('MIRA-TV IndexedDB could not be opened.'));
   });
   databasePromise = opening;
-  void opening.catch(() => {
-    if (databasePromise === opening) databasePromise = null;
+  void opening.catch((error) => {
+    if (databasePromise !== opening) return;
+    databasePromise = null;
+    // Do not repeatedly queue open requests while a browser database is blocked.
+    openFailure = error;
+    reopenAfter = Date.now() + STORE_TRANSACTION_TIMEOUT_MS;
   });
   return opening;
 }
