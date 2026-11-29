@@ -170,10 +170,10 @@ export async function commitPlayerSnapshot(record, manifest) {
   if (!db) throw new Error('Player IndexedDB unavailable.');
   return runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
-    await promoteRevision(state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record);
+    const previousRecord = await promoteRevision(state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record);
     const previous = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest);
     state.delete(STAGING_ASSET_MANIFEST_KEY);
-    return { active:manifest, previous, staging:null };
+    return { active:manifest, previous, staging:null, previousRecord };
   });
 }
 

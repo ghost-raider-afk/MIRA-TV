@@ -262,3 +262,36 @@ for (const outcome of ['authorized', 'unauthorized', 'revoked']) {
     }
   });
 }
+
+
+test('restore only warms assets and a legacy previous scene remains protected at commit',async({page})=>{
+  await page.goto('/signin');
+  const result=await page.evaluate(async()=>{
+    const store=await import('/js/player/player-store.js');
+    const {createPlayerStateSync}=await import('/js/player/player-state-sync.js');
+    const {commitCandidateAssets}=await import('/js/player/player-asset-cache.js');
+    const messages=[];
+    const controller={postMessage(message,ports){
+      messages.push(message);
+      ports?.[0]?.postMessage(message.type==='mira:player-cache-capabilities'
+        ?{local_first:true,protocol:1}:{ok:true});
+    }};
+    Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{controller}});
+    const url='/site-assets/scene/legacy.png';
+    const oldContext={revision:'legacy',schema_version:7,hashes:{},screen:{id:17},
+      draft:{settings:{background_image_url:url}},scene:{elements:[]}};
+    await store.saveLastKnownGood({revision:'legacy',schema_version:7,context:oldContext});
+    const sync=createPlayerStateSync({applyContext:async()=>{}});
+    const restored=await sync.restoreLastKnownGood();
+    const next={revision:'new',schema_version:7,context:{revision:'new'}};
+    await commitCandidateAssets(next,{version:1,revision:'new',assets:[]});
+    const commands=messages.filter(message=>message.type!=='mira:player-cache-capabilities');
+    return {restored,commands:commands.map(m=>m.type),
+      previous:commands.find(m=>m.type==='mira:player-commit-assets')?.previous?.assets};
+  });
+  expect(result.restored).toBe(true);
+  expect(result.commands.filter(type=>type==='mira:player-commit-assets')).toHaveLength(1);
+  expect(result.commands).toContain('mira:player-stage-assets');
+  expect(result.commands).not.toContain('mira:player-active-assets');
+  expect(result.previous).toEqual([{url:expect.stringMatching(/\/site-assets\/scene\/legacy\.png$/),required:true}]);
+});

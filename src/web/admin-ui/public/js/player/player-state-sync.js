@@ -1,7 +1,7 @@
 import { createPlayerRealtimeClient } from './player-realtime-client.js';
 import { fetchWithTimeout } from './fetch-timeout.js';
 import { createPlayerTelemetry } from './player-telemetry.js';
-import { stageCandidateAssets, commitCandidateAssets, publishActiveAssets, serviceWorkerRequest } from './player-asset-cache.js';
+import { stageCandidateAssets, commitCandidateAssets, publishActiveAssets } from './player-asset-cache.js';
 import {
   clearAssetManifests,
   clearLastKnownGood,
@@ -481,20 +481,12 @@ export function createPlayerStateSync({
     }
   });
 
-  async function restoreStoredRecord(record, source, manifests) {
+  async function restoreStoredRecord(record, source) {
     if (!record) return false;
     active = record;
     updateRuntime(record.context);
     await applyContext(record.context, [...ALL_COMPONENTS], { source });
-    if (manifests?.active) {
-      void serviceWorkerRequest({
-        type:'mira:player-commit-assets',
-        active:manifests.active,
-        previous:manifests.previous
-      }, 30_000).catch(() => undefined);
-    } else {
-      publishActiveAssets(record.context);
-    }
+    publishActiveAssets(record.context);
     onLastKnownGood?.(record.context);
     log('state.restored', { saved:true, source });
     onConnectivity?.('offline');
@@ -512,10 +504,9 @@ export function createPlayerStateSync({
       reportDiagnostic('cache.restore.failed', data, 'warn');
       return false;
     }
-    const { manifests } = snapshot;
     const current = stateFromRecord(snapshot.current);
     try {
-      if (await restoreStoredRecord(current, 'last-known-good', manifests)) return true;
+      if (await restoreStoredRecord(current, 'last-known-good')) return true;
     } catch (error) {
       log('cache.restore.failed', diagnosticData(error, { source:'active' }), 'warn');
       console.warn('MIRA-TV active Last Known Good state could not be restored', error);
@@ -523,7 +514,7 @@ export function createPlayerStateSync({
 
     const previous = stateFromRecord(snapshot.previous);
     try {
-      if (await restoreStoredRecord(previous, 'previous-known-good', manifests)) {
+      if (await restoreStoredRecord(previous, 'previous-known-good')) {
         reportDiagnostic('state.rollback.previous', { revision:previous.revision }, 'warn');
         return true;
       }

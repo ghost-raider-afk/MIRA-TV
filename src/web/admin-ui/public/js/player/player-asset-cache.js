@@ -143,13 +143,22 @@ export async function stageCandidateAssets(context, metadata, onStorageError) {
 }
 
 export async function commitCandidateAssets(record, manifest) {
-  const manifests = await commitPlayerSnapshot(record, manifest);
+  const { previousRecord, ...manifests } = await commitPlayerSnapshot(record, manifest);
+  // A legacy LKG may have no separately stored manifest. Derive its
+  // protected assets from the previous scene before allowing any cleanup.
+  const previous = previousRecord?.context
+    ? activeAssetManifest(previousRecord.context, previousRecord.revision)
+    : manifests.previous;
+  if (previous && manifests.previous) {
+    const assets = new Map([...manifests.previous.assets, ...previous.assets].map(asset => [asset.url, asset]));
+    previous.assets = [...assets.values()];
+  }
   let cleanupError = null;
   try {
     const result = await serviceWorkerRequest({
       type:'mira:player-commit-assets',
       active:manifests.active,
-      previous:manifests.previous
+      previous
     }, 30_000);
     if (result && result.ok !== true) throw new Error('Player asset cache commit was not confirmed.');
   } catch (error) {
@@ -162,9 +171,8 @@ export async function commitCandidateAssets(record, manifest) {
 export function publishActiveAssets(context) {
   if (!('serviceWorker' in navigator)) return;
   const manifest = activeAssetManifest(context);
-  const message = { type: 'mira:player-active-assets', assets: manifest.assets.map((asset) => asset.url) };
-  void activePlayerServiceWorker()
-    .then((target) => target?.postMessage(message))
-    .catch(() => undefined);
+  // Restore is not a commit. Even older workers support additive staging;
+  // never send the legacy single-generation destructive message.
+  void serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }).catch(() => undefined);
 }
 
