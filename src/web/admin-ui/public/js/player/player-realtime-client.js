@@ -1,6 +1,7 @@
 const BACKOFF_MS = [1000, 2000, 4000, 8000, 15000, 30000];
 const REPROVISION_PARAM = 'reprovision';
 const CONNECT_TIMEOUT_MS = 15_000;
+const HEALTH_CHECK_TIMEOUT_MS = 5_000;
 
 function validCommandId(value) {
   const id = String(value || '').trim();
@@ -24,6 +25,42 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
   let connectTimer = null;
   let attempt = 0;
   let stopped = true;
+  let healthSequence = 0;
+  let pendingHealth = null;
+  let activeDisconnect = null;
+  let healthProtocolSupported = false;
+
+  function clearHealthCheck() {
+    if (!pendingHealth) return;
+    clearTimeout(pendingHealth.timer);
+    pendingHealth = null;
+  }
+
+  // Invoked only after an existing successful HTTP fallback/resume; it adds
+  // no polling loop. A browser OPEN flag is not proof of a working transport.
+  function verifyTransport() {
+    const target = socket;
+    if (stopped || !healthProtocolSupported || !target || target.readyState !== WebSocket.OPEN || pendingHealth) return false;
+    const seq = ++healthSequence;
+    const disconnect = activeDisconnect;
+    const timer = setTimeout(() => {
+      if (pendingHealth?.target !== target || pendingHealth.seq !== seq) return;
+      clearHealthCheck();
+      if (socket !== target) return;
+      // Old Chromium may never emit close/error on a half-open TCP connection.
+      disconnect?.({ code:0, reason:'health_check_timeout', wasClean:false });
+      try { target.close(); } catch {}
+    }, HEALTH_CHECK_TIMEOUT_MS);
+    pendingHealth = { target, seq, timer };
+    try {
+      target.send(JSON.stringify({ type:'health.check', seq }));
+    } catch {
+      clearHealthCheck();
+      disconnect?.({ code:0, reason:'health_check_send_failed', wasClean:false });
+      try { target.close(); } catch {}
+    }
+    return true;
+  }
 
   function clearRetry() {
     if (retryTimer) clearTimeout(retryTimer);
@@ -73,6 +110,8 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
       if (socket !== next) return;
       socket = null;
       clearConnectTimer();
+      clearHealthCheck();
+      healthProtocolSupported = false;
       onDisconnected?.({
         code:Number(event?.code) || 0,
         reason:String(event?.reason || '').slice(0, 80),
@@ -81,6 +120,8 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
       window.dispatchEvent(new CustomEvent('mira:player-realtime-disconnected'));
       scheduleReconnect();
     }
+    activeDisconnect = disconnect;
+    healthProtocolSupported = false;
 
     // Some old Chromium builds can remain CONNECTING forever without error/close.
     connectTimer = setTimeout(() => {
@@ -101,6 +142,14 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
       if (socket !== next || typeof event.data !== 'string') return;
       try {
         const message = JSON.parse(event.data);
+        if (message?.type === 'ready') {
+          healthProtocolSupported = message.transport_health_protocol === 1;
+          return;
+        }
+        if (message?.type === 'health.ack') {
+          if (pendingHealth?.target === next && pendingHealth.seq === message.seq) clearHealthCheck();
+          return;
+        }
         if (message?.type === 'context.changed') {
           window.dispatchEvent(new CustomEvent('mira:player-realtime-change', { detail: message }));
           const reprovision = validCommandId(message.force_reprovision);
@@ -123,6 +172,9 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
     });
     next.addEventListener('close', disconnect);
     next.addEventListener('error', () => {
+      // Some old Chromium builds never follow error with a close event.
+      // Reconnect through the same disconnect path, without waiting forever.
+      disconnect({ code:0, reason:'websocket_error', wasClean:false });
       try { next.close(); } catch {}
     });
   }
@@ -151,6 +203,9 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
     stopped = true;
     clearRetry();
     clearConnectTimer();
+    clearHealthCheck();
+    activeDisconnect = null;
+    healthProtocolSupported = false;
     window.removeEventListener('online', handleOnline);
     window.removeEventListener('offline', handleOffline);
     const current = socket;
@@ -160,5 +215,5 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
     }
   }
 
-  return Object.freeze({ start, stop, get connected() { return socket?.readyState === WebSocket.OPEN; } });
+  return Object.freeze({ start, stop, verifyTransport, get connected() { return socket?.readyState === WebSocket.OPEN; } });
 }
