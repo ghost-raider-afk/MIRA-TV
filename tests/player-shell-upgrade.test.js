@@ -4,6 +4,8 @@ import test from 'node:test';
 import vm from 'node:vm';
 
 const source = await readFile(new URL('../src/web/admin-ui/public/player-sw.js', import.meta.url), 'utf8');
+const shellVersion=Number(source.match(/^const SHELL_CACHE = 'mira-tv-player-shell-v(\d+)';$/m)?.[1]);
+const shell=(version)=>'mira-tv-player-shell-v'+version;
 
 function serviceWorkerHarness(cacheNames, overrides = {}) {
   const handlers = new Map();
@@ -78,21 +80,21 @@ async function sendMessage(harness, type, data = {}) {
 
 test('upgraded Offline Player shell keeps active clients and the previous working shell', async () => {
   const harness = serviceWorkerHarness([
-    'mira-tv-player-shell-v86',
-    'mira-tv-player-shell-v87',
-    'mira-tv-player-shell-v88',
-    'mira-tv-player-shell-v89',
-    'mira-tv-player-shell-v90',
+    shell(shellVersion-4),
+    shell(shellVersion-3),
+    shell(shellVersion-2),
+    shell(shellVersion-1),
+    shell(shellVersion),
     'mira-tv-player-data-v18'
   ]);
   await activate(harness);
   assert.equal(harness.claimed(), 1);
   assert.deepEqual(harness.navigated, []);
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v90'), false, 'active shell must survive activation');
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v89'), false, 'previous shell must survive activation');
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v88'), true, 'outdated previous shell is retired');
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v87'), true, 'older shell is retired');
-  assert.equal(harness.deleted.includes('mira-tv-player-shell-v86'), true, 'older shell is retired');
+  assert.equal(harness.deleted.includes(shell(shellVersion)), false, 'active shell must survive activation');
+  assert.equal(harness.deleted.includes(shell(shellVersion-1)), false, 'previous shell must survive activation');
+  assert.equal(harness.deleted.includes(shell(shellVersion-2)), true, 'outdated previous shell is retired');
+  assert.equal(harness.deleted.includes(shell(shellVersion-3)), true, 'older shell is retired');
+  assert.equal(harness.deleted.includes(shell(shellVersion-4)), true, 'older shell is retired');
 });
 
 test('first Offline Player shell install does not reload the Player', async () => {
@@ -106,7 +108,7 @@ test('first Offline Player shell install does not reload the Player', async () =
 
 test('Local-first handshake checks for a newer shell without a polling loop', async () => {
   const harness = serviceWorkerHarness([
-    'mira-tv-player-shell-v90',
+    shell(shellVersion),
     'mira-tv-player-data-v18'
   ]);
   const first = await sendMessage(harness, 'mira:player-cache-capabilities');
@@ -184,4 +186,29 @@ test('cache failure reports incomplete staging instead of leaving the message un
   const result=await sendMessage(harness,'mira:player-stage-assets',{manifest:{assets:[{url}]}});
   assert.equal(result.ok,false);
   assert.equal(result.failed[0],url);
+});
+
+
+test('shell installation caps concurrent downloads and tolerates optional failures',async()=>{
+  let inflight=0,peak=0,skipped=0,installed=0;
+  const harness=serviceWorkerHarness([],{
+    Request:class extends Request{
+      constructor(input,options){super(new URL(input,'https://tv.example'),options);}
+    },
+    fetch:async request=>{
+      inflight++;peak=Math.max(peak,inflight);
+      await new Promise(resolve=>setImmediate(resolve));
+      inflight--;
+      const path=new URL(request.url).pathname;
+      if(path==='/brand/player-icon-192.png')return new Response('',{status:404});
+      const type=path.endsWith('.js')?'application/javascript':path.endsWith('.css')?'text/css':'text/html';
+      return new Response('asset',{headers:{'content-type':type}});
+    },
+    caches:{open:async()=>({async put(){installed++;}})}
+  });
+  let work;
+  harness.handlers.get('install')({waitUntil(promise){work=promise;}});
+  await work;
+  assert.equal(peak,4);
+  assert.ok(installed>30);
 });

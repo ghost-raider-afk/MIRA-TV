@@ -295,3 +295,49 @@ test('restore only warms assets and a legacy previous scene remains protected at
   expect(result.commands).not.toContain('mira:player-active-assets');
   expect(result.previous).toEqual([{url:expect.stringMatching(/\/site-assets\/scene\/legacy\.png$/),required:true}]);
 });
+
+
+test('repeated unchanged deltas do not stage assets, write a scene or render again',async({page})=>{
+  await page.goto('/signin');
+  let deltas=0;
+  const snapshot={schema_version:7,revision:'stable-scene',hashes:{},
+    screen:{id:17,name:'TV',resolution:'1920x1080'},
+    draft:{rows:[],settings:{}},products:[],packaging:[],
+    scene:{version:1,elements:[]},
+    content_manifest:{version:1,revision:'stable-scene',assets:[]}};
+  await page.route('**/api/device/player-delta',route=>route.fulfill({
+    status:200,contentType:'application/json',
+    body:JSON.stringify(++deltas===1?{full_snapshot_required:true,context:snapshot}:
+      {schema_version:7,revision:'stable-scene',hashes:{},changed:{},unchanged:true})
+  }));
+  await page.route('**/api/device/player-logs',route=>route.fulfill({
+    status:202,contentType:'application/json',body:JSON.stringify({accepted_through:100000})
+  }));
+  const outcome=await page.evaluate(async()=>{
+    const {createPlayerStateSync}=await import('/js/player/player-state-sync.js');
+    const commands=[];
+    const controller={postMessage(message,ports){
+      commands.push(message.type);
+      ports?.[0]?.postMessage(message.type==='mira:player-cache-capabilities'
+        ?{local_first:true,protocol:1}:{ok:true});
+    }};
+    Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{controller}});
+    let renders=0,sceneWrites=0;
+    const original=IDBObjectStore.prototype.put;
+    IDBObjectStore.prototype.put=function(value,...args){
+      if(value?.key==='last-known-good')sceneWrites++;
+      return original.call(this,value,...args);
+    };
+    const sync=createPlayerStateSync({applyContext:async()=>{renders++;}});
+    try{
+      const first=await sync.syncNow('boot');
+      const results=[];
+      for(let i=0;i<30;i++)results.push(await sync.syncNow('fallback'));
+      return {first:first.ok,unchanged:results.every(result=>result.ok&&!result.changed),
+        renders,sceneWrites,stages:commands.filter(type=>type==='mira:player-stage-assets').length,
+        commits:commands.filter(type=>type==='mira:player-commit-assets').length};
+    }finally{IDBObjectStore.prototype.put=original;sync.stop();}
+  });
+  expect(outcome).toEqual({first:true,unchanged:true,renders:1,sceneWrites:1,stages:1,commits:1});
+  expect(deltas).toBe(31);
+});

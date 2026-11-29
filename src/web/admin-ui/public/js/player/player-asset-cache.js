@@ -128,7 +128,7 @@ export async function stageCandidateAssets(context, metadata, onStorageError) {
   // Failure to record STAGING metadata must not prevent validation of
   // actual resources. ACTIVE/PREVIOUS are untouched until the atomic commit.
   await stageAssetManifest(manifest).catch(onStorageError);
-  const workerResult = await serviceWorkerRequest({ type:'mira:player-stage-assets', manifest });
+  const workerResult = await serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }, 125_000);
   if (workerResult) {
     if (workerResult.ok !== true) {
       const error = new Error(`Player asset staging incomplete: ${workerResult.failed?.length || 0} asset(s) unavailable.`);

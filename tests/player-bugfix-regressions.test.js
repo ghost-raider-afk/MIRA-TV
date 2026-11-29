@@ -77,8 +77,9 @@ test('Player shell activation is not blocked by optional theme or font assets', 
   const source = await readFile(new URL('../src/web/admin-ui/public/player-sw.js', import.meta.url), 'utf8');
   assert.match(source, /const CORE_SHELL_ASSETS = \[/);
   assert.match(source, /const OPTIONAL_SHELL_ASSETS = \[/);
-  assert.match(source, /CORE_SHELL_ASSETS\.map\(\(path\) => cacheShellAsset\(cache, path, true\)\)/);
-  assert.match(source, /OPTIONAL_SHELL_ASSETS\.map\(\(path\) => cacheShellAsset\(cache, path, false\)\)/);
+  assert.match(source, /await cacheShellAssets\(cache, CORE_SHELL_ASSETS, true\)/);
+  assert.match(source, /await cacheShellAssets\(cache, OPTIONAL_SHELL_ASSETS, false\)/);
+  assert.match(source, /paths\.slice\(offset, offset \+ SHELL_DOWNLOAD_CONCURRENCY\)/);
   assert.match(source, /if \(required\) throw error;/);
   assert.doesNotMatch(source, /cache\.addAll\(SHELL_ASSETS\)/);
 });

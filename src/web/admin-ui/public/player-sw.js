@@ -1,11 +1,12 @@
-const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v89';
+const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v90';
 const LEGACY_SHELL_CACHE = 'mira-tv-player-shell-v42';
-const SHELL_CACHE = 'mira-tv-player-shell-v90';
+const SHELL_CACHE = 'mira-tv-player-shell-v91';
 const DATA_CACHE = 'mira-tv-player-data-v18';
 const SHELL_UPDATE_CHECK_MIN_MS = 60 * 60 * 1000;
 const ASSET_CACHE_TIMEOUT_MS = 5000;
 const ASSET_DOWNLOAD_TIMEOUT_MS = 30_000;
 const ASSET_STAGE_TIMEOUT_MS = 120_000;
+const SHELL_DOWNLOAD_CONCURRENCY = 4;
 // Install the versioned Player bootstrap atomically; retain the previous offline shell.
 const CORE_SHELL_ASSETS = [
   '/player.html',
@@ -82,15 +83,16 @@ let shellUpdateCheckedAt = 0;
 async function cacheShellAsset(cache, path, required) {
   try {
     const request = new Request(path, { method:'GET', credentials:'same-origin', cache:'reload' });
-    const response = await fetch(request);
-    const type = response.headers.get('content-type') || '';
-    const executable = path.endsWith('.js') || path.endsWith('.css') || path.endsWith('.html');
-    const expectedType = path.endsWith('.js') ? /javascript|ecmascript/
-      : path.endsWith('.css') ? /text\/css/ : /text\/html/;
-    if (!response.ok || (executable && !expectedType.test(type))) {
-      throw new Error(`Player shell asset unavailable or invalid: ${path} HTTP ${response.status}`);
-    }
-    await cache.put(path, response.clone());
+    await networkWithTimeout(request, ASSET_DOWNLOAD_TIMEOUT_MS, 'reload', async (response) => {
+      const type = response.headers.get('content-type') || '';
+      const executable = path.endsWith('.js') || path.endsWith('.css') || path.endsWith('.html');
+      const expectedType = path.endsWith('.js') ? /javascript|ecmascript/
+        : path.endsWith('.css') ? /text\/css/ : /text\/html/;
+      if (!response.ok || (executable && !expectedType.test(type))) {
+        throw new Error(`Player shell asset unavailable or invalid: ${path} HTTP ${response.status}`);
+      }
+      await cache.put(path, response);
+    });
     return true;
   } catch (error) {
     if (required) throw error;
@@ -98,11 +100,19 @@ async function cacheShellAsset(cache, path, required) {
   }
 }
 
+async function cacheShellAssets(cache, paths, required) {
+  // Avoid a burst of simultaneous downloads when a fleet upgrades.
+  for (let offset = 0; offset < paths.length; offset += SHELL_DOWNLOAD_CONCURRENCY) {
+    await Promise.all(paths.slice(offset, offset + SHELL_DOWNLOAD_CONCURRENCY)
+      .map((path) => cacheShellAsset(cache, path, required)));
+  }
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(SHELL_CACHE);
-    await Promise.all(CORE_SHELL_ASSETS.map((path) => cacheShellAsset(cache, path, true)));
-    await Promise.all(OPTIONAL_SHELL_ASSETS.map((path) => cacheShellAsset(cache, path, false)));
+    await cacheShellAssets(cache, CORE_SHELL_ASSETS, true);
+    await cacheShellAssets(cache, OPTIONAL_SHELL_ASSETS, false);
     await self.skipWaiting();
   })());
 });
