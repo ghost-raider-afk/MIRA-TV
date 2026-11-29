@@ -14,6 +14,7 @@ const STAGING_ASSET_MANIFEST_KEY = 'asset-manifest-staging';
 const STORE_OPEN_TIMEOUT_MS = 3000;
 const STORE_TRANSACTION_TIMEOUT_MS = 5000;
 let databasePromise = null;
+let openRequestPending = false;
 let reopenAfter = 0;
 let openFailure = null;
 
@@ -32,39 +33,35 @@ function requestResult(request) {
 
 function runTransaction(db, stores, mode, work) {
   const tx = db.transaction(stores, mode);
-  let timer;
   const completion = new Promise((resolve, reject) => {
-    const finish = (error) => {
-      clearTimeout(timer);
-      if (error) reject(error);
-      else resolve();
-    };
-    tx.oncomplete = () => finish();
-    tx.onabort = () => finish(tx.error || new Error('IndexedDB transaction aborted.'));
-    timer = setTimeout(() => {
-      const error = storageTimeout('transaction');
-      finish(error);
-      try { tx.abort(); } catch {}
-    }, STORE_TRANSACTION_TIMEOUT_MS);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || new Error('IndexedDB transaction aborted.'));
+  });
+  let timer;
+  const deadline = new Promise((_, reject) => {
+    timer = setTimeout(() => reject(storageTimeout('transaction')), STORE_TRANSACTION_TIMEOUT_MS);
   });
   let result;
   try { result = Promise.resolve(work(tx)); }
   catch (error) { result = Promise.reject(error); }
-  // Observe both promises immediately, including aborts before a request
-  // resolves. Never leave a transaction running after a failed operation.
-  return Promise.all([result, completion]).then(([value]) => value).catch((error) => {
-    clearTimeout(timer);
-    try { tx.abort(); } catch {}
-    throw error;
-  });
+  // Both the requests and transaction completion must finish. On timeout,
+  // abort the transaction itself so a stale write cannot commit afterwards.
+  return Promise.race([Promise.all([result, completion]), deadline])
+    .then(([value]) => value)
+    .catch((error) => {
+      try { tx.abort(); } catch {}
+      throw error;
+    })
+    .finally(() => clearTimeout(timer));
 }
 
 export function openPlayerStore() {
   if (!('indexedDB' in globalThis)) return Promise.resolve(null);
   if (databasePromise) return databasePromise;
-  if (Date.now() < reopenAfter) return Promise.reject(openFailure);
+  if (openRequestPending || Date.now() < reopenAfter) return Promise.reject(openFailure);
   const opening = new Promise((resolve, reject) => {
     const request = indexedDB.open(DB_NAME, DB_VERSION);
+    openRequestPending = true;
     let expired = false;
     const fail = (error) => {
       if (expired) return;
@@ -87,9 +84,11 @@ export function openPlayerStore() {
       }
     };
     request.onsuccess = () => {
+      openRequestPending = false;
       const db = request.result;
       if (expired) {
         db.close();
+        reopenAfter = 0;
         return;
       }
       clearTimeout(timer);
@@ -102,7 +101,10 @@ export function openPlayerStore() {
       openFailure = null;
       resolve(db);
     };
-    request.onerror = () => fail(request.error || new Error('MIRA-TV IndexedDB could not be opened.'));
+    request.onerror = () => {
+      openRequestPending = false;
+      fail(request.error || new Error('MIRA-TV IndexedDB could not be opened.'));
+    };
   });
   databasePromise = opening;
   void opening.catch((error) => {
@@ -141,8 +143,11 @@ export async function loadPreviousKnownGood() {
 }
 
 async function promoteRevision(state, activeKey, previousKey, value) {
-  const current = (await requestResult(state.get(activeKey)))?.value || null;
-  let previous = (await requestResult(state.get(previousKey)))?.value || null;
+  const [activeRecord, previousRecord] = await Promise.all([
+    requestResult(state.get(activeKey)), requestResult(state.get(previousKey))
+  ]);
+  const current = activeRecord?.value || null;
+  let previous = previousRecord?.value || null;
   if (current && String(current.revision || '') !== String(value?.revision || '')) {
     previous = current;
     state.put({ key:previousKey, value:current });
