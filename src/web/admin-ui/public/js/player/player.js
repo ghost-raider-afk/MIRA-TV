@@ -683,17 +683,18 @@ async function fetchDeviceSession(timeoutMs = 3500) {
   const headers = {};
   if (deviceInfo.manufacturer) headers['x-mira-device-manufacturer'] = deviceInfo.manufacturer;
   if (deviceInfo.model) headers['x-mira-device-model'] = deviceInfo.model;
-  const response = await fetchWithTimeout('/api/device/session', {
+  return fetchWithTimeout('/api/device/session', {
     cache: 'no-store',
     credentials: 'include',
     headers
-  }, timeoutMs);
-  if (response.status === 401 || response.status === 403) return {
-    unauthorized: true,
-    revoked: response.headers.get('x-mira-device-revoked') === '1'
-  };
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  return { session: await response.json().catch(() => null) };
+  }, timeoutMs, async (response) => {
+    if (response.status === 401 || response.status === 403) return {
+      unauthorized: true,
+      revoked: response.headers.get('x-mira-device-revoked') === '1'
+    };
+    if (!response.ok) throw new Error(`HTTP ${response.status}`);
+    return { session: await response.json().catch(() => null) };
+  });
 }
 
 async function loadPlayer({ fallbackToActivation = true } = {}) {
