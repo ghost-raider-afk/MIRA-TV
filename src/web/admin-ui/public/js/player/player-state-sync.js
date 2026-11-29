@@ -77,6 +77,7 @@ export function createPlayerStateSync({
   let revoked = false;
   let cacheStageInProgress = false;
   let cachePersistInProgress = false;
+  let pendingPersist = null;
   let lastHttpOkAt = null;
   let runtime = {
     fallbackPollMs: DEFAULT_FALLBACK_POLL_MS,
@@ -177,6 +178,34 @@ export function createPlayerStateSync({
     };
   }
 
+  async function persistPendingSnapshot() {
+    const pending = pendingPersist;
+    if (!pending || revoked) return;
+    cachePersistInProgress = true;
+    try {
+      const result = await commitCandidateAssets(pending.record, pending.manifest);
+      if (pendingPersist === pending) pendingPersist = null;
+      if (revoked) return;
+      onLastKnownGood?.(pending.record.context);
+      if (result.cleanupError) {
+        const data = diagnosticData(result.cleanupError, { phase:'worker-commit' });
+        log('cache.commit.degraded', data, 'warn');
+        reportDiagnostic('cache.commit.degraded', data, 'warn');
+      } else {
+        log('cache.commit.ready', { revision:String(pending.record.revision || '').slice(0, 80) });
+      }
+    } catch (error) {
+      // Keep the visible scene and previous disk snapshot. Retry on the next
+      // existing successful delta, even when that delta contains no changes.
+      const data = diagnosticData(error, { phase:'persist-local-first' });
+      log('cache.persist.failed', data, 'warn');
+      reportDiagnostic('cache.persist.failed', data, 'warn');
+      console.warn('MIRA-TV could not persist Local-first Player state', error);
+    } finally {
+      cachePersistInProgress = false;
+    }
+  }
+
   async function applyCandidate(context, metadata, changedNames, source) {
     let stagedManifest;
     const stageStartedAt = performance.now();
@@ -225,20 +254,8 @@ export function createPlayerStateSync({
     };
     updateRuntime(context);
 
-    cachePersistInProgress = true;
-    try {
-      await commitCandidateAssets(lastKnownGoodRecord(), stagedManifest);
-      onLastKnownGood?.(context);
-      log('cache.commit.ready', { revision:String(metadata.revision || '').slice(0, 80) });
-    } catch (error) {
-      // The visible TV scene is already applied; preserve it and expose the
-      // storage failure instead of misclassifying it as a network outage.
-      log('cache.persist.failed', diagnosticData(error, { phase:'persist-local-first' }), 'warn');
-      reportDiagnostic('cache.persist.failed', diagnosticData(error, { phase:'persist-local-first' }), 'warn');
-      console.warn('MIRA-TV could not persist Local-first Player state', error);
-    } finally {
-      cachePersistInProgress = false;
-    }
+    pendingPersist = { record:lastKnownGoodRecord(), manifest:stagedManifest };
+    await persistPendingSnapshot();
 
     log('state.applied', {
       source,
@@ -318,6 +335,7 @@ export function createPlayerStateSync({
       const changedNames = Object.keys(body.changed || {});
       if (body.unchanged || changedNames.length === 0) {
         if (active) active = { ...active, ...metadata };
+        await persistPendingSnapshot();
         onConnectivity?.('online');
         return { ok: true, changed: false, hasContext: Boolean(active?.context) };
       }
@@ -480,6 +498,7 @@ export function createPlayerStateSync({
   async function reset() {
     stop();
     active = null;
+    pendingPersist = null;
     await clearLastKnownGood().catch(() => undefined);
     await clearAssetManifests().catch(() => undefined);
   }
