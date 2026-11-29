@@ -4,7 +4,10 @@ const WINDOW_START_HOUR = 10;
 const WINDOW_END_HOUR = 22;
 const KEYS = Object.freeze([
   'cause', 'close_code', 'code', 'reason', 'was_clean', 'uptime_ms',
-  'kind', 'phase', 'message', 'http', 'websocket', 'local_first'
+  'kind', 'phase', 'message', 'http', 'websocket', 'local_first',
+  'assets', 'duration_ms', 'revision', 'navigator_online',
+  'visibility_state', 'sw_controller', 'cache_stage_in_progress',
+  'cache_persist_in_progress', 'sync_in_progress', 'last_http_ok_at'
 ]);
 const SERVER_EVENT = (entry) =>
   String(entry.boot_id || '').startsWith('server-') &&
@@ -196,6 +199,8 @@ export function buildConnectionSelfTest({
     `Подтверждённое суммарное время без WebSocket в рабочие часы: ${Math.round(confirmedEnds.reduce((sum, item) => sum + item.durationMs, 0) / 1000)} с (неполные интервалы не включены)`,
     `Успешная работа HTTP при отсутствии WebSocket: ${fallback.length} свидетельств`,
     `Ошибки синхронизации: ${failures.length}`,
+    `Ошибки Local-first/Cache: ${workingEvents.filter(e => /^cache\\..*(failed|degraded)$/.test(e.event_type)).length}`,
+    `Этапы подготовки кэша: ${workingEvents.filter(e => e.event_type === 'cache.stage.started').length}`,
     `Событий в рабочие часы: ${workingEvents.length}`,
     `Время Player недостоверно в ${timestampUncertainty.length} событии(ях), использовано время получения сервером.`,
     `Ограничение выгрузки: ${truncated ? 'ДА, журнал обрезан; выводы неполные' : 'нет'}`,
