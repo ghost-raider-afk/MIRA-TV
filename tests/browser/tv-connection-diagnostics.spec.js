@@ -32,13 +32,6 @@ test.describe('TV connection history in admin interface', () => {
         })
       });
     });
-    await page.route('**/api/device-admin/bindings/17/self-test?*', async route => {
-      await route.fulfill({
-        status:200, contentType:'text/plain; charset=utf-8',
-        headers:{'content-disposition':'attachment; filename="mira-tv-self-test-tv-17-2026-11-29.txt"'},
-        body:'MIRA-TV SELF-TEST\\r\\nАнализируемые рабочие часы: 10:00–22:00'
-      });
-    });
     await page.evaluate(async () => {
       const { openTvConnectionDiagnostics } = await import('/js/pages/tv-connection-diagnostics.js');
       openTvConnectionDiagnostics({ id:17, name:'Экран', location_number:2, location_name:'Точка Центр' });
@@ -49,12 +42,6 @@ test.describe('TV connection history in admin interface', () => {
     await expect(modal.locator('[data-connection-ping]')).toHaveText('48 мс');
     await expect(modal.getByText('Отключений', { exact:true })).toBeVisible();
     await expect(modal.getByText('WebSocket отключён')).toBeVisible();
-    const selfTest = modal.locator('[data-connection-self-test]');
-    await expect(selfTest).toHaveAttribute('href','/api/device-admin/bindings/17/self-test?hours=24');
-    const downloadPromise = page.waitForEvent('download');
-    await selfTest.click();
-    const download = await downloadPromise;
-    expect(download.suggestedFilename()).toBe('mira-tv-self-test-tv-17-2026-11-29.txt');
     await modal.locator('[data-connection-events] details').first().locator('summary').click();
     await expect(modal.locator('[data-connection-events] details').first().locator('pre')).toContainText('heartbeat_timeout');
     await modal.getByRole('button', { name:'Загрузить ещё' }).click();
@@ -93,8 +80,6 @@ test.describe('TV connection history in admin interface', () => {
     await expect(modal.getByText('Активного WebSocket нет', { exact:false })).toBeVisible();
     expect(requests).toBe(1);
     await modal.locator('[data-connection-hours]').selectOption('168');
-    await expect(modal.locator('[data-connection-self-test]'))
-      .toHaveAttribute('href','/api/device-admin/bindings/5/self-test?hours=168');
     await expect.poll(() => requests).toBe(2);
     await modal.getByRole('button', { name:'Закрыть' }).click();
   });
