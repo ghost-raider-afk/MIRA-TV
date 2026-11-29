@@ -36,8 +36,8 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
     pendingHealth = null;
   }
 
-  // Invoked only after an existing successful HTTP fallback/resume; it adds
-  // no polling loop. A browser OPEN flag is not proof of a working transport.
+  // Invoked by the existing safety check or network recovery, independently
+  // of content synchronization. OPEN alone is not proof of a working transport.
   function verifyTransport() {
     const target = socket;
     if (stopped || !healthProtocolSupported || !target || target.readyState !== WebSocket.OPEN || pendingHealth) return false;

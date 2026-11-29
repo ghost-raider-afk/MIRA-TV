@@ -162,3 +162,103 @@ test('durable storage recovery retries the same scene on unchanged delta without
   expect(outcome).toEqual({firstOk:true,secondOk:true,renders:1,before:null,
     revision:'persist-retry',manifest:'persist-retry'});
 });
+
+
+for (const outcome of ['authorized', 'unauthorized', 'revoked']) {
+  test('HTTP safety probe during stalled asset staging: '+outcome, async ({page}) => {
+    await page.goto('/signin');
+    const context={
+      schema_version:7,revision:'busy-stage',hashes:{},
+      screen:{id:17,name:'TV',resolution:'1920x1080'},
+      draft:{rows:[],settings:{}},products:[],packaging:[],
+      scene:{version:1,elements:[]},
+      content_manifest:{version:1,revision:'busy-stage',assets:[]}
+    };
+    let deltas=0,probes=0;
+    const events=[];
+    let releaseProbe;
+    const probeGate=new Promise(resolve=>{releaseProbe=resolve;});
+    await page.route('**/api/device/player-delta',route=>route.fulfill({
+      status:200,contentType:'application/json',
+      body:JSON.stringify(++deltas===1?{full_snapshot_required:true,context}:
+        {schema_version:7,revision:'busy-stage',hashes:{},changed:{},unchanged:true})
+    }));
+    await page.route('**/api/device/session',async route=>{
+      probes++;
+      await probeGate;
+      await route.fulfill({
+        status:outcome==='authorized'?200:401,
+        contentType:'application/json',
+        headers:outcome==='revoked'?{'x-mira-device-revoked':'1'}:{},
+        body:JSON.stringify({authorized:outcome==='authorized'})
+      });
+    });
+    await page.route('**/api/device/player-logs',route=>{
+      events.push(...(route.request().postDataJSON().events||[]));
+      return route.fulfill({status:202,contentType:'application/json',body:JSON.stringify({accepted_through:100000})});
+    });
+    await page.evaluate(async ()=>{
+      const {createPlayerStateSync}=await import('/js/player/player-state-sync.js');
+      const controller={
+        postMessage(message,ports){
+          if(message.type==='mira:player-cache-capabilities'){
+            ports[0].postMessage({local_first:true,protocol:1});
+          }else if(message.type==='mira:player-stage-assets'){
+            window.__releaseStage=()=>ports[0].postMessage({ok:true});
+          }else{
+            ports[0].postMessage({ok:true});
+          }
+        }
+      };
+      Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{controller}});
+      class OfflineSocket extends EventTarget {
+        static OPEN=1;
+        readyState=0;
+        close(){this.readyState=3;}
+      }
+      Object.defineProperty(window,'WebSocket',{configurable:true,value:OfflineSocket});
+      const stats=window.__probeStats={renders:0,revocations:0,unauthorized:0,online:0,done:false};
+      const sync=window.__probeSync=createPlayerStateSync({
+        applyContext:async()=>{stats.renders++;},
+        onRevoked:()=>{stats.revocations++;},
+        onUnauthorized:()=>{stats.unauthorized++;},
+        onConnectivity:state=>{if(state==='online')stats.online++;}
+      });
+      sync.start();
+      void sync.syncNow('boot').then(result=>{stats.done=true;stats.result=result;});
+    });
+    await expect.poll(()=>page.evaluate(()=>typeof window.__releaseStage==='function')).toBe(true);
+    await page.evaluate(()=>{
+      void window.__probeSync.syncNow('fallback');
+      void window.__probeSync.syncNow('resume');
+    });
+    await expect.poll(()=>probes).toBe(1);
+    expect(deltas).toBe(1);
+    expect(await page.evaluate(()=>window.__probeStats.done)).toBe(false);
+    await page.evaluate(()=>{void window.__probeSync.syncNow('network-online');});
+    releaseProbe();
+    if(outcome==='revoked'){
+      await expect.poll(()=>page.evaluate(()=>window.__probeStats.revocations)).toBe(1);
+    }else{
+      const type=outcome==='authorized'?'connection.http_fallback_ok':'connection.http_probe_failed';
+      await expect.poll(()=>events.some(event=>event.type===type)).toBe(true);
+    }
+    expect(probes).toBe(1);
+    expect(await page.evaluate(()=>window.__probeStats.renders)).toBe(0);
+    await page.evaluate(()=>window.__releaseStage());
+    await expect.poll(()=>page.evaluate(()=>window.__probeStats.done)).toBe(true);
+    if(outcome!=='revoked') await expect.poll(()=>deltas).toBe(2);
+    const stats=await page.evaluate(()=>{
+      window.__probeSync.stop();
+      return window.__probeStats;
+    });
+    expect(stats.unauthorized).toBe(0);
+    expect(stats.revocations).toBe(outcome==='revoked'?1:0);
+    expect(stats.renders).toBe(outcome==='revoked'?0:1);
+    expect(stats.result.ok).toBe(outcome!=='revoked');
+    if(outcome==='revoked'){
+      expect(deltas).toBe(1);
+      expect(stats.online).toBe(0);
+    }
+  });
+}

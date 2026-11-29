@@ -121,5 +121,7 @@ test('offline shell includes each extracted runtime module and diagnostics are n
   assert.match(sync,/createPlayerTelemetry\(/);
   assert.match(sync,/from '\.\/player-asset-cache\.js'/);
   assert.doesNotMatch(sync,/await flushLogs\(/);
-  assert.match(sync,/if \(syncPromise && websocketConnected\) realtime\.verifyTransport\(\)/);
+  assert.match(sync,/if \(!started \|\| revoked \|\| busyProbePromise\) return;/);
+  assert.match(sync,/function probeWhileSyncBusy\(reason\) \{[\s\S]*?fetchWithTimeout\('\/api\/device\/session'/);
+  assert.match(sync,/if \(syncPromise\) \{[\s\S]*?probeWhileSyncBusy\(reason\);[\s\S]*?return syncPromise;/);
 });

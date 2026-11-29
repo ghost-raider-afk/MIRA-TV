@@ -79,6 +79,9 @@ export function createPlayerStateSync({
   let cachePersistInProgress = false;
   let pendingPersist = null;
   let lastHttpOkAt = null;
+  let busyProbePromise = null;
+  let busyProbeFailed = false;
+  let lifecycleEpoch = 0;
   let runtime = {
     fallbackPollMs: DEFAULT_FALLBACK_POLL_MS,
     logBatchSize: DEFAULT_LOG_BATCH_SIZE,
@@ -115,16 +118,72 @@ export function createPlayerStateSync({
     };
   }
 
-  function noteHttpFallbackSuccess(reason) {
+  function noteHttpFallbackSuccess(reason, verifySocket = true) {
     if (websocketConnected && (reason === 'fallback' || reason === 'network-online' || reason === 'resume')) {
       // Existing HTTP check succeeded: verify the WebSocket also delivers an
       // application reply instead of trusting old Chromium's stale OPEN flag.
-      realtime.verifyTransport();
+      if (verifySocket) realtime.verifyTransport();
       return;
     }
     if (reason !== 'fallback' || websocketConnected || httpFallbackReported) return;
     httpFallbackReported = true;
     log('connection.http_fallback_ok', { websocket:'unavailable', http:'ok' });
+  }
+
+  function revokePlayer() {
+    if (revoked) return;
+    revoked = true;
+    syncQueued = false;
+    pendingPersist = null;
+    stop();
+    active = null;
+    void onRevoked?.();
+  }
+
+  // A blocked asset transaction must never block the authenticated HTTP
+  // safety check. Reuse the session endpoint only when delta is already busy.
+  // This is a single-flight request, not an additional polling loop.
+  function probeWhileSyncBusy(reason) {
+    if (!started || revoked || busyProbePromise) return;
+    const epoch = lifecycleEpoch;
+    const isCurrent = () => started && !revoked && epoch === lifecycleEpoch;
+    // The two transports can fail independently. Do not wait for HTTP
+    // before challenging an apparently OPEN WebSocket.
+    if (websocketConnected) realtime.verifyTransport();
+    busyProbePromise = fetchWithTimeout('/api/device/session', {
+      method:'GET', credentials:'include', cache:'no-store'
+    }, 5000, async (response) => {
+      if ((response.status === 401 || response.status === 403) &&
+          response.headers.get('x-mira-device-revoked') === '1') {
+        return { revoked:true };
+      }
+      if (!response.ok) throw new Error('Player session probe failed: HTTP ' + response.status);
+      const body = await response.json();
+      if (body?.authorized !== true) throw new Error('Player session probe was not authorized');
+      return { revoked:false };
+    }).then((result) => {
+      if (!isCurrent()) return;
+      if (result.revoked) {
+        revokePlayer();
+        return;
+      }
+      lastHttpOkAt = new Date().toISOString();
+      noteHttpFallbackSuccess(reason, false);
+      if (busyProbeFailed) {
+        busyProbeFailed = false;
+        log('connection.http_probe_ok', { reason, phase:'session-probe' });
+      }
+      void flushLogs();
+      // HTTP reachability is not proof that the new scene was applied.
+    }).catch((error) => {
+      if (!isCurrent() || busyProbeFailed) return;
+      busyProbeFailed = true;
+      const data = diagnosticData(error, { reason, phase:'session-probe' });
+      log('connection.http_probe_failed', data, 'warn');
+      // A generic 401 can race session rotation. Never revoke or erase LKG.
+    }).finally(() => {
+      busyProbePromise = null;
+    });
   }
 
   function clearFallbackTimer() {
@@ -143,7 +202,6 @@ export function createPlayerStateSync({
       fallbackTimer = null;
       if (!started) return;
       // The safety timer belongs to connectivity, not the content promise.
-      if (syncPromise && websocketConnected) realtime.verifyTransport();
       void syncNow('fallback').catch(() => undefined);
       scheduleFallbackPoll();
     }, delay);
@@ -238,6 +296,8 @@ export function createPlayerStateSync({
       throw error;
     }
 
+    if (revoked) return;
+
     try {
       await applyContext(context, changedNames, { source });
     } catch (error) {
@@ -256,6 +316,7 @@ export function createPlayerStateSync({
 
     pendingPersist = { record:lastKnownGoodRecord(), manifest:stagedManifest };
     await persistPendingSnapshot();
+    if (revoked) return;
 
     log('state.applied', {
       source,
@@ -296,10 +357,7 @@ export function createPlayerStateSync({
       if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
       if (result.unauthorized) {
         if (result.revoked) {
-          revoked = true;
-          stop();
-          active = null;
-          void onRevoked?.();
+          revokePlayer();
           return { ok:false, unauthorized:true, revoked:true, hasContext:false };
         }
         // Expired sessions and transient authorization failures never erase the LKG.
@@ -323,6 +381,7 @@ export function createPlayerStateSync({
           hashes: context?.hashes || {}
         };
         await applyCandidate(context, metadata, [...ALL_COMPONENTS], reason === 'boot' ? 'snapshot' : reason);
+        if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
         onConnectivity?.('online');
         return { ok: true, changed: true, hasContext: true };
       }
@@ -336,15 +395,18 @@ export function createPlayerStateSync({
       if (body.unchanged || changedNames.length === 0) {
         if (active) active = { ...active, ...metadata };
         await persistPendingSnapshot();
+        if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
         onConnectivity?.('online');
         return { ok: true, changed: false, hasContext: Boolean(active?.context) };
       }
 
       const context = mergeDelta(active?.context, body.changed, metadata);
       await applyCandidate(context, metadata, changedNames, reason);
+      if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
       onConnectivity?.('online');
       return { ok: true, changed: true, hasContext: true };
     } catch (error) {
+      if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
       if (error?.name !== 'AbortError') console.warn('MIRA-TV Player synchronization failed', error);
       const phase = String(error?.miraPhase || 'player-delta');
       const data = diagnosticData(error, { reason, phase });
@@ -360,6 +422,7 @@ export function createPlayerStateSync({
     if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
     if (syncPromise) {
       syncQueued = true;
+      if (reason === 'fallback' || reason === 'network-online' || reason === 'resume') probeWhileSyncBusy(reason);
       return syncPromise;
     }
     syncPromise = performSync(reason).then((result) => {
@@ -396,11 +459,7 @@ export function createPlayerStateSync({
       void flushLogs();
     },
     onRevoked() {
-      if (revoked) return;
-      revoked = true;
-      stop();
-      active = null;
-      void onRevoked?.();
+      revokePlayer();
     },
     onDisconnected(details = {}) {
       const wasConnected = websocketConnected;
@@ -488,6 +547,9 @@ export function createPlayerStateSync({
   function stop() {
     if (!started && !fallbackTimer) return;
     started = false;
+    lifecycleEpoch += 1;
+    busyProbeFailed = false;
+    syncQueued = false;
     websocketConnected = false;
     clearFallbackTimer();
     telemetry.stop();
