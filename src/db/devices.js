@@ -70,7 +70,7 @@ export function createDevicesRepository(pool) {
   async function activeBindingByScreen(screenId, { lock = false } = {}) {
     const { rows } = await pool.query(
       `SELECT b.id AS binding_id, b.device_id, b.screen_id, b.active, b.bound_by, b.bound_at,
-              d.device_key, d.label, d.last_seen_at AS device_last_seen_at
+              d.device_key, d.label, d.manufacturer, d.model, d.last_seen_at AS device_last_seen_at
          FROM tv_device_bindings b
          JOIN tv_devices d ON d.id = b.device_id
         WHERE b.screen_id = $1 AND b.active = TRUE
