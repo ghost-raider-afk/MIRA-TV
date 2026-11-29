@@ -3,6 +3,7 @@ import express from 'express';
 import { positiveId } from '../../contracts/input.js';
 import { parseReserveCode, parseScanPayload, tokenHash } from '../../services/device-session-service.js';
 import { activity, conflict, notFound } from '../helpers.js';
+import { buildConnectionSelfTest } from '../../services/tv-connection-self-test.js';
 
 function activationId(value) {
   const id = String(value || '').trim();
@@ -19,7 +20,7 @@ function activationSummary(record) {
   };
 }
 
-export function createDeviceAdminRouter({ store, realtime }) {
+export function createDeviceAdminRouter({ store, realtime, config }) {
   const router = express.Router();
 
   router.post('/resolve', async (request, response) => {
@@ -170,6 +171,35 @@ export function createDeviceAdminRouter({ store, realtime }) {
       hours,
       ...history
     });
+  });
+
+  router.get('/bindings/:screenId/self-test', async (request, response) => {
+    const screenId = positiveId(request.params.screenId, 'screen_id');
+    const hours = Number(request.query.hours ?? 168);
+    if (![24, 168, 720].includes(hours)) {
+      return response.status(400).json({ error:'Допустимый период self-test: 24 часа, 7 или 30 дней.' });
+    }
+    const [screen, binding, settings] = await Promise.all([
+      store.getScreen(screenId),
+      store.getActiveDeviceBindingByScreen(screenId),
+      store.getSiteSettings()
+    ]);
+    if (!screen || !binding) throw notFound('Подключённый телевизор для self-test не найден.');
+    const until = new Date();
+    const since = new Date(until.getTime() - hours * 3600000);
+    const snapshot = await store.getDeviceSelfTestEvents(binding.device_id, {
+      since:since.toISOString(), until:until.toISOString()
+    });
+    const text = buildConnectionSelfTest({
+      screen, binding, ...snapshot, since:since.toISOString(), until:until.toISOString(),
+      generatedAt:until.toISOString(), timeZone:settings.timezone,
+      online:realtime?.presenceForScreen(screenId)?.online === true,
+      appVersion:config?.appVersion || ''
+    });
+    const filename = `mira-tv-self-test-tv-${screenId}-${until.toISOString().slice(0, 10)}.txt`;
+    response.setHeader('Cache-Control', 'private, no-store');
+    response.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
+    return response.type('text/plain; charset=utf-8').send('\ufeff' + text);
   });
 
   router.post('/bindings/:screenId/apply', async (request, response) => {
