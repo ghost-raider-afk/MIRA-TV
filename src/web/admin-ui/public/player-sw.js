@@ -1,4 +1,4 @@
-const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v88';
+const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v90';
 const LEGACY_SHELL_CACHE = 'mira-tv-player-shell-v42';
 const SHELL_CACHE = 'mira-tv-player-shell-v89';
 const DATA_CACHE = 'mira-tv-player-data-v18';
