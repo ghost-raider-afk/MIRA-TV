@@ -52,19 +52,41 @@ export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, 
       return Number.isFinite(ms) && inWindows(ms,windows);
     });
     records += relevant.length;
-    const outages = relevant.filter((e) => e.event_type === 'connection.offline'
-      && String(e.boot_id || '').startsWith('server-'));
-    const failures = relevant.filter(cacheFailure);
-    cacheFaults += failures.length;
-    for (const outage of outages) {
-      const at = Date.parse(outage.server_received_at);
+    const serverEdges = (unit.events || []).filter((e) =>
+      String(e.boot_id || '').startsWith('server-') &&
+      (e.event_type === 'connection.online' || e.event_type === 'connection.offline')
+    ).sort((a,b) => eventMs(a) - eventMs(b));
+    // Include a server outage that started before 10:00 and is still active
+    // when the trading day begins. The 10:00 boundary becomes its impact time.
+    const failures = (unit.events || []).filter(cacheFailure);
+    cacheFaults += relevant.filter(cacheFailure).length;
+    let down = null;
+    const impacted = [];
+    for (const edge of serverEdges) {
+      if (edge.event_type === 'connection.offline') {
+        if (down) impacted.push([down, null]);
+        down = edge;
+      } else if (down) {
+        impacted.push([down,edge]);
+        down = null;
+      }
+    }
+    if (down) impacted.push([down,null]);
+    for (const [outage, recovery] of impacted) {
+      const start = eventMs(outage);
+      const finish = recovery ? eventMs(recovery) : Date.parse(until);
+      if (!Number.isFinite(start) || !Number.isFinite(finish) || finish <= start) continue;
+      const window = windows.find(([from,to]) => Math.max(start,from) < Math.min(finish,to));
+      if (!window) continue;
+      const at = Math.max(start,window[0]);
       offline.push({
         deviceId:Number(unit.binding.device_id),
         screenId:Number(unit.binding.screen_id),
         point:String(unit.binding.location_name || ''),
         at
       });
-      const nearby = failures.filter((e) => Math.abs(eventMs(e)-at) <= CORRELATION_MS);
+      const nearby = failures.filter((e) => Math.abs(eventMs(e)-start) <= CORRELATION_MS ||
+        Math.abs(eventMs(e)-at) <= CORRELATION_MS);
       if (nearby.length) cacheCases.push({
         unit,at, events:nearby
       });
@@ -124,7 +146,7 @@ export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, 
   output.push(
     '',
     'КАК ИНТЕРПРЕТИРОВАТЬ',
-    '1. Серверный connection.offline означает прекращение WebSocket, но НЕ доказывает потерю интернета или причину у провайдера.',
+    '1. Серверный connection.offline означает прекращение WebSocket, но НЕ доказывает потерю интернета или причину у провайдера. Учитываются также отключения до 10:00, продолжающиеся в рабочие часы.',
     '2. HTTP fallback OK при отключённом WebSocket доказывает, что в этот момент у Player был рабочий HTTP до MIRA-TV.',
     '3. cache.stage.failed / cache.persist.failed / cache.commit.degraded подтверждают проблему локального кэша или хранения, но сами по себе не доказывают, что именно она разорвала WebSocket.',
     '4. Одновременные сбои на разных торговых точках — основание проверить сервер, Traefik и общий канал; для точной причины нужны их журналы.',
