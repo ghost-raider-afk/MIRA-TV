@@ -28,7 +28,7 @@ test('product detail exposes persisted field history, usage, archive and recover
   const created = await page.request.post('/api/catalog/products', { data: productData(name) });
   expect(created.status()).toBe(201);
   const product = await created.json();
-  const updated = await page.request.put(`/api/catalog/products/${product.id}`, { data: productData(name, '240') });
+  const updated = await page.request.put(`/api/catalog/products/${product.id}`, { data: {...productData(name, '240'),beverage_color:'light',filtration:'filtered'} });
   expect(updated.ok()).toBeTruthy();
 
   const historyResponse = await page.request.get(`/api/catalog/products/${product.id}/history`);
@@ -53,11 +53,23 @@ test('product detail exposes persisted field history, usage, archive and recover
     expect(bounds.x).toBeGreaterThanOrEqual(-1);
     expect(bounds.x + bounds.width).toBeLessThanOrEqual(width + 1);
   }
-  await dialog.getByRole('tab', { name: 'История' }).click();
+  await expect(dialog.getByRole('tabpanel', {name:'Данные'})).toBeVisible();
+  await expect(dialog.locator('#product-detail-info')).toContainText('Светлое');
+  await expect(dialog.locator('#product-detail-info')).toContainText('Фильтрованное');
+  await dialog.getByRole('tab', {name:'Данные'}).focus();
+  await dialog.getByRole('tab', {name:'Данные'}).press('ArrowRight');
+  await expect(dialog.getByRole('tab', {name:'История'})).toBeFocused();
+  await expect(dialog.locator('#product-detail-info')).toBeHidden();
+  await expect(dialog.getByRole('tabpanel', {name:'История'})).toBeVisible();
   await expect(dialog.locator('.catalog-history-event')).toHaveCount(2);
   await expect(dialog).toContainText('210 → 240');
+  await expect(dialog).toContainText('Не задан → Светлое');
+  await expect(dialog).toContainText('Не задана → Фильтрованное');
   await dialog.getByRole('tab', { name: 'Где используется' }).click();
   await expect(dialog).toContainText('Товар сейчас не используется');
+  await expect(dialog.locator('#product-detail-info')).toBeHidden();
+  await expect(dialog.locator('#product-panel-history')).toBeHidden();
+  await expect(dialog.getByRole('tabpanel',{name:'Где используется'})).toBeVisible();
 
   await dialog.locator('#product-detail-archive').click();
   await expect(dialog.locator('#product-detail-subtitle')).toContainText('В архиве');

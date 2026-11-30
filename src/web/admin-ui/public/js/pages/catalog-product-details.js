@@ -3,6 +3,7 @@ import { api } from '../core/api.js';
 import { element, price, setMessage } from '../core/dom.js';
 import { state } from '../core/state.js';
 import { formatDate } from '../core/presentation.js';
+import { catalogValueLabel, CATALOG_OPTIONS } from '../core/catalog-presentation.js';
 
 const FIELD_NAMES = Object.freeze({
   name: 'Название', producer: 'Производитель', address: 'Адрес',
@@ -22,7 +23,8 @@ function dateTime(value) {
   return formatDate(value, { seconds:true }) || 'Не указано';
 }
 
-function valueText(value) {
+function valueText(value, field) {
+  if (Object.hasOwn(CATALOG_OPTIONS, field)) return catalogValueLabel(field, value);
   if (value === null || value === undefined || value === '') return '—';
   if (value === true) return 'Да';
   if (value === false) return 'Нет';
@@ -30,13 +32,13 @@ function valueText(value) {
   return String(value);
 }
 
-function detailRow(label, value) {
+function detailRow(label, value, field) {
   const row = document.createElement('div');
   row.className = 'catalog-detail-field';
   const key = document.createElement('dt');
   key.textContent = label;
   const text = document.createElement('dd');
-  text.textContent = valueText(value);
+  text.textContent = valueText(value, field);
   row.append(key, text);
   return row;
 }
@@ -57,6 +59,7 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
   let cursor = null;
   let historyLoaded = false;
   let usageLoaded = false;
+  let usageLoading = false;
   let historyLoading = false;
   let detailVersion = 0;
 
@@ -78,8 +81,8 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
       detailRow('Цена за 1 л', price(product.price_primary)),
       detailRow('Цена за 1,5 л (расчётная)', price(product.price_secondary)),
       detailRow('Алкогольная', product.alcoholic),
-      detailRow('Цвет напитка', product.beverage_color),
-      detailRow('Фильтрация', product.filtration),
+      detailRow('Цвет напитка', product.beverage_color, 'beverage_color'),
+      detailRow('Фильтрация', product.filtration, 'filtration'),
       detailRow('Создан', dateTime(product.created_at)),
       detailRow('Изменён', dateTime(product.updated_at)),
       ...(product.archived_at ? [detailRow('Архивирован', dateTime(product.archived_at))] : [])
@@ -103,7 +106,7 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
     for (const [field, diff] of Object.entries(entry.changes || {})) {
       if (!Object.hasOwn(FIELD_NAMES, field)) continue;
       const line = document.createElement('p');
-      line.textContent = `${FIELD_NAMES[field]}: ${valueText(diff?.before)} → ${valueText(diff?.after)}`;
+      line.textContent = `${FIELD_NAMES[field]}: ${valueText(diff?.before, field)} → ${valueText(diff?.after, field)}`;
       node.append(line);
     }
     return node;
@@ -114,18 +117,23 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
     const requestedId = selectedId;
     const requestedVersion = detailVersion;
     historyLoading = true;
+    if (!historyLoaded) history.textContent = 'Загрузка истории…';
     loadMore.disabled = true;
     try {
       const url = `${API.products}/${selectedId}/history${cursor ? `?before=${cursor}` : ''}`;
       const result = await api.get(url);
       if (requestedId !== selectedId || requestedVersion !== detailVersion) return;
+      if (!historyLoaded) history.replaceChildren();
       history.append(...(result.items || []).map(historyEvent));
-      cursor = result.next_cursor;
+      cursor = result.next_cursor ?? null;
       historyLoaded = true;
       loadMore.hidden = !cursor;
       if (!history.children.length) history.textContent = 'История изменений пока отсутствует.';
     } catch (error) {
-      setMessage('product-message', error.message);
+      if (requestedId === selectedId && requestedVersion === detailVersion && dialog.open) {
+        if (!historyLoaded) history.textContent = 'Не удалось загрузить историю. Переключите вкладку для повтора.';
+        setMessage('product-message', error.message);
+      }
     } finally {
       if (requestedId === selectedId && requestedVersion === detailVersion) {
         historyLoading = false;
@@ -135,9 +143,11 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
   }
 
   async function loadUsage() {
-    if (usageLoaded) return;
+    if (usageLoaded || usageLoading) return;
     const requestedId = selectedId;
     const requestedVersion = detailVersion;
+    usageLoading = true;
+    usage.textContent = 'Загрузка…';
     try {
       const screens = await api.get(`${API.products}/${selectedId}/usage`);
       if (requestedId !== selectedId || requestedVersion !== detailVersion) return;
@@ -165,7 +175,12 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
       else usage.replaceChildren(...nodes);
       usageLoaded = true;
     } catch (error) {
-      setMessage('product-message', error.message);
+      if (requestedId === selectedId && requestedVersion === detailVersion && dialog.open) {
+        usage.textContent = 'Не удалось загрузить данные. Переключите вкладку для повтора.';
+        setMessage('product-message', error.message);
+      }
+    } finally {
+      if (requestedId === selectedId && requestedVersion === detailVersion) usageLoading = false;
     }
   }
 
@@ -174,6 +189,7 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
       const selected = button.dataset.productDetailTab === tab;
       button.classList.toggle('is-active', selected);
       button.setAttribute('aria-selected', String(selected));
+      button.tabIndex = selected ? 0 : -1;
     });
     panels.forEach((panel) => { panel.hidden = panel.dataset.productDetailPanel !== tab; });
     if (tab === 'history') void loadHistory();
@@ -186,6 +202,7 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
     cursor = null;
     historyLoaded = false;
     usageLoaded = false;
+    usageLoading = false;
     historyLoading = false;
     history.replaceChildren();
     usage.replaceChildren();
@@ -209,7 +226,19 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
     }
   }
 
-  tabs.forEach((tab) => tab.addEventListener('click', () => activateTab(tab.dataset.productDetailTab)));
+  tabs.forEach((tab, index) => {
+    tab.addEventListener('click', () => activateTab(tab.dataset.productDetailTab));
+    tab.addEventListener('keydown', (event) => {
+      const next = event.key === 'ArrowRight' ? (index + 1) % tabs.length
+        : event.key === 'ArrowLeft' ? (index + tabs.length - 1) % tabs.length
+        : event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : -1;
+      if (next === -1) return;
+      event.preventDefault();
+      activateTab(tabs[next].dataset.productDetailTab);
+      tabs[next].focus();
+    });
+  });
+  dialog.addEventListener('close', () => { detailVersion += 1; });
   loadMore.addEventListener('click', () => void loadHistory());
   archive.addEventListener('click', () => void changeArchive());
   element('product-detail-edit')?.addEventListener('click', () => {
