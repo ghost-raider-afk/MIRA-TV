@@ -14,6 +14,18 @@ test('Settings groups site controls and stays overflow-free from desktop to phon
   await expect(page.locator('.settings-section')).toHaveCount(3);
   await expect(page.locator('#site-ui-scale')).toBeVisible();
   await expect(page.locator('#site-settings-submit')).toBeVisible();
+  for(const [id,name,description] of [
+    ['site-logo-file','Логотип','PNG, JPEG или WebP'],
+    ['site-favicon-file','Favicon','PNG или ICO']
+  ]){
+    const input=page.locator('#'+id);
+    await expect(input).toHaveAccessibleName(name);
+    await expect(input).toHaveAccessibleDescription(new RegExp(description));
+    await input.focus();
+    await expect(input).toBeFocused();
+  }
+  await expect(page.getByRole('button',{name:'Загрузить логотип',exact:true})).toBeVisible();
+  await expect(page.getByRole('button',{name:'Загрузить favicon',exact:true})).toBeVisible();
 
   await page.setViewportSize({width:390,height:844});
   expect(await page.evaluate(()=>document.documentElement.scrollWidth<=document.documentElement.clientWidth+1)).toBe(true);

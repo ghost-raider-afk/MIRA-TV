@@ -2,7 +2,7 @@ import { API } from '../core/config.js';
 import { api } from '../core/api.js';
 import { clearMessage, element, setMessage, setPending } from '../core/dom.js';
 import { showToast } from '../core/toasts.js';
-import { formatDate } from '../core/presentation.js';
+import { formatDate, siteCalendarDay } from '../core/presentation.js';
 
 const SEVERITY_LABELS = Object.freeze({ success: 'Успешно', warning: 'Предупреждение', error: 'Ошибка', info: 'Информация' });
 const CATEGORY_LABELS = Object.freeze({
@@ -100,18 +100,10 @@ function eventCard(event) {
   return article;
 }
 
-function eventDay(event) {
-  const date = new Date(event?.created_at || 0);
-  if (!Number.isFinite(date.getTime())) return { key:'unknown', label:'Без даты' };
-  const key = [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const label = new Intl.DateTimeFormat('ru-RU',{ day:'2-digit',month:'long',year:'numeric' }).format(date);
-  return { key,label };
-}
-
 function groupedEvents(items) {
   const groups = [];
   for (const item of items) {
-    const day = eventDay(item);
+    const day = siteCalendarDay(item.created_at);
     let group = groups[groups.length - 1];
     if (!group || group.key !== day.key) {
       group = { ...day, items:[] };

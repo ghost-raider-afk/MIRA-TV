@@ -2,6 +2,7 @@ import { API } from '../core/config.js';
 import { api } from '../core/api.js';
 import { element, price, setMessage } from '../core/dom.js';
 import { state } from '../core/state.js';
+import { formatDate } from '../core/presentation.js';
 
 const FIELD_NAMES = Object.freeze({
   name: 'Название', producer: 'Производитель', address: 'Адрес',
@@ -18,8 +19,7 @@ const ACTION_NAMES = Object.freeze({
 });
 
 function dateTime(value) {
-  const parsed = Date.parse(value || '');
-  return Number.isFinite(parsed) ? new Date(parsed).toLocaleString('ru-RU') : 'Не указано';
+  return formatDate(value, { seconds:true }) || 'Не указано';
 }
 
 function valueText(value) {
