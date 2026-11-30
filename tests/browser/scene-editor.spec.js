@@ -113,8 +113,8 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   await expect(tableProductSelect).toHaveAttribute('role', 'combobox');
   expect(parseFloat(await tableProductSelect.evaluate((node) => getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(11);
   const compactRowHeight = (await page.locator('#scene-editor-table-edit-layer .scene-table-editor-row').first().boundingBox())?.height || 0;
-  expect(compactRowHeight).toBeGreaterThanOrEqual(24);
-  expect(compactRowHeight).toBeLessThanOrEqual(26);
+  expect(compactRowHeight).toBeGreaterThanOrEqual(32);
+  expect(compactRowHeight).toBeLessThanOrEqual(38);
   expect(await page.locator('#scene-editor-table-edit-layer .scene-table-editor-scroll').evaluate((node) => getComputedStyle(node).rowGap)).toBe('0px');
   expect(await tableEditorPanel.evaluate((node) => getComputedStyle(node).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
   await expect(page.locator('#scene-editor-table-edit-layer select[data-preview-product-select]')).toHaveCount(0);
@@ -473,16 +473,20 @@ test('Scene table editor stays readable and scrollable with a dense menu', async
   expect(density.scrollHeight).toBeGreaterThan(density.clientHeight);
   expect(density.rowGap).toBeLessThanOrEqual(1);
   expect(density.fontSizes.every((size) => size >= 11)).toBe(true);
-  expect(density.controlHeights.every((height) => height >= 24 && height <= 25)).toBe(true);
-  expect(density.boxes.every((box) => box.height >= 24 && box.height <= 26)).toBe(true);
+  expect(density.controlHeights.every((height) => height >= 32 && height <= 36)).toBe(true);
+  expect(density.boxes.every((box) => box.height >= 32 && box.height <= 38)).toBe(true);
   for (let index = 1; index < density.boxes.length; index += 1) {
     expect(density.boxes[index].top).toBeGreaterThanOrEqual(density.boxes[index - 1].bottom);
   }
 
   const sectionInput = page.locator('.scene-table-editor-row.is-section .editor-preview-section-input').first();
-  await sectionInput.fill('НОВОЕ НАЗВАНИЕ РАЗДЕЛА');
-  await expect(sectionInput).toHaveValue('НОВОЕ НАЗВАНИЕ РАЗДЕЛА');
+  const fullName = 'СВЕТЛОЕ ФИЛЬТРОВАННОЕ — ДЛИННОЕ НАЗВАНИЕ РАЗДЕЛА';
+  await sectionInput.fill(fullName);
+  await expect(sectionInput).toHaveValue(fullName);
   await expect(sectionInput).toBeFocused();
+  await expect(sectionInput).toHaveAttribute('title',fullName);
+  await expect(page.locator('.scene-table-editor-row.is-section .editor-preview-section-full-name').first()).toHaveText(fullName);
+  await expect(page.locator('.scene-table-editor-row.is-section .editor-preview-section-full-name').first()).toBeVisible();
 
   const productChoice = page.locator('.scene-table-editor-row.is-item [data-preview-product-select]').first();
   await productChoice.click();

@@ -31,9 +31,9 @@ body[data-page="scene"] .scene-table-editor-placement{
 }
 body[data-page="scene"] .scene-table-editor-placement-button{
   display:grid;
-  width:24px;
-  height:24px;
-  flex:0 0 24px;
+  width:30px;
+  height:32px;
+  flex:0 0 30px;
   place-items:center;
   padding:0;
   border:1px solid var(--ui-border);
@@ -62,7 +62,7 @@ body[data-page="scene"] .scene-editor-table-edit-layer .scene-table-editor-row .
 }
 body[data-page="scene"] .editor-preview-section-type{
   min-width:84px;
-  height:24px;
+  height:32px;
   padding:0 20px 0 6px;
   border:1px solid var(--ui-border);
   border-radius:5px;
@@ -91,4 +91,23 @@ body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .editor-previe
   body[data-page="scene"] .scene-editor-table-edit-layer .scene-table-editor-row .editor-preview-inline-section{grid-template-columns:minmax(0,1fr) auto}
   body[data-page="scene"] .editor-preview-inline-section .editor-preview-sort{display:none}
   body[data-page="scene"] .editor-preview-section-type{min-width:78px;height:34px;font-size:9px}
+}
+
+/* Section name gets the entire width of its existing column. Secondary
+   controls occupy the next line, without changing logical row placement. */
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .scene-table-editor-row.is-section{
+  grid-template-columns:minmax(0,1fr) auto auto auto;gap:3px;
+}
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section>.scene-table-editor-control,
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section .editor-preview-inline-section{display:contents}
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section .editor-preview-section-input{grid-column:1/-1;grid-row:1}
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section>.scene-table-editor-kind{grid-column:1;grid-row:2}
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section .editor-preview-section-type{grid-column:2;grid-row:2;min-width:0;max-width:100%}
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section .editor-preview-sort{grid-column:3;grid-row:2}
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section>.scene-table-editor-placement{grid-column:4;grid-row:2}
+body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section .editor-preview-section-full-name{grid-row:3}
+@media(max-width:760px){
+  body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .scene-table-editor-row.is-section{grid-template-columns:minmax(0,1fr) auto}
+  body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section .editor-preview-section-type{grid-column:1;width:100%;padding-right:14px}
+  body[data-page="scene"] .scene-table-editor-scroll.is-two-columns .is-section>.scene-table-editor-placement{grid-column:2}
 }

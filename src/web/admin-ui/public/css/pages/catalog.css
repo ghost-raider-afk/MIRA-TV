@@ -100,7 +100,8 @@ body[data-page="catalog"] .catalog-detail-actions .button{flex:1 1 100px}
 /* Keep the list compact while separating descriptive text and prices. */
 body[data-page="catalog"] .catalog-product-row{grid-template-columns:minmax(0,1fr) auto;gap:8px 18px}
 body[data-page="catalog"] .catalog-product-row>div:first-child{min-width:0;overflow-wrap:anywhere}
-body[data-page="catalog"] .catalog-product-row .record-meta{line-height:1.45}
+body[data-page="catalog"] .catalog-product-row .record-title{font-size:calc(12px * var(--ui-scale-factor));line-height:1.35}
+body[data-page="catalog"] .catalog-product-row .record-meta{font-size:calc(10px * var(--ui-scale-factor));line-height:1.45}
 body[data-page="catalog"] .catalog-product-prices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 16px;min-width:calc(220px * var(--ui-scale-factor));text-align:right;font-variant-numeric:tabular-nums}
 body[data-page="catalog"] .catalog-product-prices>span{display:grid;gap:2px;min-width:0}
 body[data-page="catalog"] .catalog-product-prices small{font-size:var(--ui-font-xs);color:var(--ui-text-muted)}
