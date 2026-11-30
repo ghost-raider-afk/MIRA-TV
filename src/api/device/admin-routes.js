@@ -20,6 +20,24 @@ function activationSummary(record) {
   };
 }
 
+// Capture the identity at the time of the operation, not from today's
+// screen/location mapping when an old journal entry is displayed.
+function screenActivity(store, request, screen, entry) {
+  const locationName = String(screen.location_name || '').trim();
+  return activity(store, request, {
+    ...entry,
+    entity_type:'screen',
+    entity_id:screen.id,
+    message:entry.message + ' Точка: ' + (locationName || 'не определена') + '. ID монитора: ' + screen.id + '.',
+    metadata:{
+      ...entry.metadata,
+      screen_name:screen.name || '',
+      location_id:screen.location_id ?? null,
+      location_name:locationName || null
+    }
+  });
+}
+
 export function createDeviceAdminRouter({ store, realtime, config }) {
   const router = express.Router();
 
@@ -73,10 +91,8 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
     });
 
     if (!result.screen) throw notFound('Монитор не найден.');
-    await activity(store, request, {
+    await screenActivity(store, request, result.screen, {
       action: result.replacesExisting ? 'device.reassigned' : 'device.authorized',
-      entity_type: 'screen',
-      entity_id: result.screen.id,
       message: result.replacesExisting
         ? `Подтверждена замена ТВ у монитора «${result.screen.name}».`
         : `Разрешено подключение телевизора к монитору «${result.screen.name}».`
@@ -236,10 +252,8 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
     const dispatched = realtime?.requestReprovision?.(screenId, revision.revision, commandId);
     if (!dispatched) throw conflict('Не удалось подготовить принудительную синхронизацию TV Player.');
 
-    await activity(store, request, {
+    await screenActivity(store, request, screen, {
       action: 'screen.force_applied',
-      entity_type: 'screen',
-      entity_id: screenId,
       message: `Запрошена полная синхронизация TV Player «${screen.name}» без повторной регистрации.`
     });
     return response.status(202).json({
@@ -295,10 +309,8 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
     if (revoked) {
       if (realtime?.revokeScreen) realtime.revokeScreen(screenId);
       else realtime?.disconnectScreen(screenId);
-      await activity(store, request, {
+      await screenActivity(store, request, screen, {
         action: 'device.revoked',
-        entity_type: 'screen',
-        entity_id: screen.id,
         message: `Отключён телевизор от монитора «${screen.name}».`
       });
     }

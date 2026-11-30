@@ -47,3 +47,23 @@ test('Event journal groups entries by day while preserving severity/category fil
   await expect(entry.locator('.event-severity')).toHaveText('Предупреждение');
   await expect(page.locator('.event-journal-day')).toHaveCount(1);
 });
+
+
+test('historical TV journal identifies the screen without inventing a missing location',async({page})=>{
+  await login(page);
+  const at=new Date().toISOString();
+  await page.route('**/api/notifications/events?*',route=>route.fulfill({json:{
+    items:[
+      {id:3,created_at:at,message:'Разрешено подключение ТВ 1.',action:'device.authorized',entity_type:'screen',entity_id:'42',metadata:{location_name:'Точка А'},severity:'success',category:'tv'},
+      {id:2,created_at:at,message:'Разрешено подключение ТВ 1.',action:'device.authorized',entity_type:'screen',entity_id:'43',metadata:{location_name:'Точка Б'},severity:'success',category:'tv'},
+      {id:1,created_at:at,message:'Старая запись ТВ 1.',action:'device.authorized',entity_type:'screen',entity_id:'44',metadata:{},severity:'success',category:'tv'}
+    ],stats:{total:3},retention_days:30,max_entries:5000
+  }}));
+  await page.goto('/events');
+  const entries=page.locator('.event-journal-entry');
+  await expect(entries).toHaveCount(3);
+  await expect(entries.nth(0).locator('.event-screen-context')).toContainText('Точка: Точка А · ID монитора: 42');
+  await expect(entries.nth(1).locator('.event-screen-context')).toContainText('Точка: Точка Б · ID монитора: 43');
+  await expect(entries.nth(2).locator('.event-screen-context')).toContainText('Точка: не определена · ID монитора: 44');
+  await expect(entries.nth(0).getByRole('link',{name:'Открыть монитор ID 42'})).toHaveAttribute('href','/screens?manage=42');
+});

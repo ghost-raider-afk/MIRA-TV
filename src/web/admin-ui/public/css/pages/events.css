@@ -8,3 +8,6 @@ body[data-page="events"] .event-journal-content{max-width:1180px}.event-journal-
 .event-journal-day-list{display:grid;gap:6px}
 .event-journal-day-list .event-journal-entry{padding-block:8px}
 @media(max-width:960px){.event-journal-toolbar-card{position:static}}
+
+.event-screen-context a{color:var(--ui-accent-text);text-decoration:underline;text-underline-offset:2px}
+.event-screen-context a:focus-visible{outline:2px solid var(--ui-accent-text);outline-offset:2px}

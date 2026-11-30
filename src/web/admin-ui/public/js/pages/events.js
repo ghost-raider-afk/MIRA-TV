@@ -29,7 +29,7 @@ function eventActionLabel(event) {
     const operation=action.split('.').pop();
     return CRM_ACTIONS[operation] || 'Работа с заявкой';
   }
-  return action;
+  return SCREEN_ACTIONS[action] || action;
 }
 function eventMessage(event) {
   const action=String(event.action || '');
@@ -46,6 +46,33 @@ function eventMessage(event) {
     return 'Заявка №'+id+' '+phrase+actor+'.';
   }
   return old;
+}
+
+const SCREEN_ACTIONS = Object.freeze({
+  'device.authorized':'Разрешение подключения ТВ',
+  'device.reassigned':'Замена ТВ',
+  'device.revoked':'Отключение ТВ',
+  'screen.force_applied':'Полная синхронизация ТВ'
+});
+
+function screenEventContext(event) {
+  if (event.entity_type !== 'screen' || !Object.hasOwn(SCREEN_ACTIONS, event.action)) return null;
+  const screenId = String(event.entity_id ?? '');
+  const location = String(metadataValue(event, 'location_name') || '').trim();
+  const context = document.createElement('span');
+  context.className = 'event-screen-context';
+  context.textContent = 'Точка: ' + (location || 'не определена');
+  if (/^[1-9][0-9]*$/.test(screenId) && Number.isSafeInteger(Number(screenId))) {
+    context.append(document.createTextNode(' · ID монитора: ' + screenId + ' · '));
+    const link = document.createElement('a');
+    link.href = '/screens?manage=' + encodeURIComponent(screenId);
+    link.textContent = 'Открыть монитор';
+    link.setAttribute('aria-label', 'Открыть монитор ID ' + screenId);
+    context.append(link);
+  } else {
+    context.append(document.createTextNode(' · ID монитора не указан'));
+  }
+  return context;
 }
 
 function eventCard(event) {
@@ -87,6 +114,8 @@ function eventCard(event) {
     meta.append(line);
   }
 
+  const screenContext = screenEventContext(event);
+  if (screenContext) meta.prepend(screenContext);
   article.append(head, message, meta);
   if (event.details) {
     const details = document.createElement('details');

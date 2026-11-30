@@ -77,6 +77,23 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
     });
     expect(authorizeResponse.ok()).toBeTruthy();
 
+    const journalResponse = await adminPage.request.get('/api/notifications/events?limit=500&category=tv&q=' + encodeURIComponent(location.name));
+    expect(journalResponse.ok()).toBe(true);
+    const journalEntry = (await journalResponse.json()).items.find(event =>
+      event.action==='device.authorized' && String(event.entity_id)===String(screenId));
+    expect(journalEntry).toBeTruthy();
+    expect(journalEntry.metadata).toMatchObject({location_name:location.name, screen_name:screen.name});
+    expect(String(journalEntry.metadata.location_id)).toBe(String(locationId));
+    expect(journalEntry.message).toContain('ID монитора: '+screenId);
+    await adminPage.goto('/events');
+    await adminPage.locator('#event-filter-query').fill(location.name);
+    const eventLink=adminPage.getByRole('link',{name:'Открыть монитор ID '+screenId});
+    await expect(eventLink).toHaveCount(1);
+    await eventLink.click();
+    await expect(adminPage.locator('.screen-tv-management-dialog')).toBeVisible();
+    await expect(adminPage.locator('[data-tv-management-location]')).toHaveText(location.name);
+    await adminPage.locator('[data-tv-management-cancel]').click();
+
     const pollResponse = await tvPage.request.get(`/api/device/activations/${activation.activation_id}/status`, {
       headers: { 'x-device-activation-secret': activation.poll_secret }
     });
