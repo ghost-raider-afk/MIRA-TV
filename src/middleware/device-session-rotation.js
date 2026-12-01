@@ -23,7 +23,8 @@ export function createDeviceSessionRotationMiddleware({ store, config }) {
           session.parent_session_id,
           session.device_id
         );
-        return next();
+        // A confirmed successor is also eligible for its own future rotation.
+        // Keep the ancestry for safe, idempotent confirmation of late requests.
       }
 
       if (!deviceSessionRotationDue(session, config)) return next();

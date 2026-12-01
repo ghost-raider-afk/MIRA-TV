@@ -9,6 +9,8 @@ import { migrateDeviceIdentification } from '../src/db/migrations/device-identif
 import { migrateDeviceSessionRotation } from '../src/db/migrations/device-session-rotation.js';
 import { createDevicesRepository } from '../src/db/devices.js';
 import { createDeviceSessionRotationRepository } from '../src/db/device-session-rotation.js';
+import { createDeviceSessionRotationMiddleware } from '../src/middleware/device-session-rotation.js';
+import { rotatedDeviceSessionToken, tokenHash } from '../src/services/device-session-service.js';
 
 async function seedScreen(pool) {
   const now = new Date().toISOString();
@@ -96,6 +98,42 @@ test('TV session rotation keeps the same device and monitor binding and revokes 
     const afterConfirm = await devices.getActiveDeviceBindingByScreen(screenId);
     assert.equal(afterConfirm.device_id, device.id, 'rotation must never unbind or replace the physical TV');
     assert.equal(afterConfirm.binding_id, beforeConfirm.binding_id, 'monitor binding identity must remain unchanged');
+
+    // Exercise the real middleware and SQL repository across further generations.
+    // Move the persisted expiration into the renewal window, without sleeping or
+    // changing the production TTL. Reuse the confirmed child from the first rotation.
+    const config = { sessionSecret:'test-only-rotation-secret', deviceSessionTtlDays:30, secureCookies:false };
+    let token = rotatedDeviceSessionToken(candidateSessionId, config);
+    await pool.query('UPDATE tv_device_sessions SET token_hash = $1 WHERE id = $2', [tokenHash(token), candidateSessionId]);
+    const middleware = createDeviceSessionRotationMiddleware({
+      store: { ...rotation, transaction: async callback => callback(rotation) }, config
+    });
+    async function request(rawToken) {
+      let cookie = null;
+      let nextCalls = 0;
+      await middleware({ headers:{ cookie:'mira_tv_device_session='+rawToken } },
+        { setHeader(name,value) { assert.equal(name,'Set-Cookie'); cookie=value; } },
+        error => { if (error) throw error; nextCalls++; });
+      assert.equal(nextCalls,1);
+      return cookie ? decodeURIComponent(cookie.split(';')[0].split('=')[1]) : null;
+    }
+    for (let generation=2; generation<=3; generation++) {
+      const current = await devices.getActiveDeviceSessionByHash(tokenHash(token));
+      assert.ok(current);
+      await pool.query('UPDATE tv_device_sessions SET expires_at = $1 WHERE id = $2',
+        [new Date(Date.now()+86400000).toISOString(),current.session_id]);
+      const nextToken = await request(token);
+      assert.ok(nextToken, 'confirmed generation '+generation+' must renew');
+      assert.equal(await request(token),nextToken, 'pending successor must be reused');
+      assert.ok(await devices.getActiveDeviceSessionByHash(tokenHash(token)));
+      assert.equal(await request(nextToken),null);
+      assert.equal(await devices.getActiveDeviceSessionByHash(tokenHash(token)),null);
+      const successor = await devices.getActiveDeviceSessionByHash(tokenHash(nextToken));
+      assert.equal(successor.device_id,device.id);
+      assert.equal(successor.screen_id,screenId);
+      assert.equal((await devices.getActiveDeviceBindingByScreen(screenId)).binding_id,beforeConfirm.binding_id);
+      token=nextToken;
+    }
   } finally {
     await pool.end();
   }
