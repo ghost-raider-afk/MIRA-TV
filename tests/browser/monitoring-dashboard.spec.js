@@ -71,3 +71,43 @@ test('Мониторинг displays scaled compact telemetry, respects gaps and 
   }));
   expect(widths.page).toBeLessThanOrEqual(widths.viewport+1);
 });
+
+
+for (const timezoneId of ['UTC','America/Los_Angeles']) {
+  test.describe('site timezone with browser '+timezoneId,()=>{
+    test.use({timezoneId});
+    test('dashboard and event calendar agree across midnight',async({page})=>{
+      const at='2026-11-29T14:05:00.000Z'; // 00:05 November 30 in Vladivostok.
+      const tv={screen_id:31,screen_name:'TV',label:'TV',location_name:'Точка',bound:true,online:true,last_metric_at:at};
+      await page.route('**/api/session/context',async route=>{
+        const response=await route.fetch();
+        const body=await response.json();
+        await route.fulfill({response,json:{...body,site:{...body.site,timezone:'Asia/Vladivostok',date_format:'DD.MM.YYYY'}}});
+      });
+      await page.route('**/api/overview**',route=>route.fulfill({json:{
+        generated_at:at,summary:{locations:1,screens:1,online:1,problems:0},tvs:[tv],selected_tv:tv,
+        telemetry:{sample_interval_seconds:60},problems:[],
+        player_metrics:{screen_id:31,points:[{at,fps_avg:59,memory_mb:100,player_load_percent:1,uptime_hours:1}]}
+      }}));
+      await login(page);
+      await expect(page.locator('[data-dashboard-updated]')).toHaveText('Обновлено 00:05 · Asia/Vladivostok');
+      await expect(page.locator('[data-dashboard-telemetry-status]')).toHaveText('Последний замер: 30.11.2026, 00:05');
+      await expect(page.locator('[data-dashboard-uptime-last]')).toHaveText('30.11.2026, 00:05');
+      const chart=page.locator('[data-dashboard-card="fps"] svg');
+      await expect(chart.locator('.dashboard-chart-axis-label').last()).toHaveText('00:05');
+      await expect(chart.locator('.dashboard-chart-axis-label').nth(-5)).toHaveText('23:05');
+      const box=await chart.boundingBox();
+      await page.mouse.move(box.x+box.width*.95,box.y+box.height*.4);
+      await expect(page.locator('[data-dashboard-card="fps"] .dashboard-chart-tooltip')).toContainText('30.11.2026, 00:05');
+      await page.route('**/api/notifications/events?*',route=>route.fulfill({json:{
+        items:[
+          {id:2,created_at:at,message:'После полуночи',severity:'info',category:'system'},
+          {id:1,created_at:'2026-11-29T13:55:00.000Z',message:'До полуночи',severity:'info',category:'system'}
+        ],stats:{total:2},retention_days:30,max_entries:5000
+      }}));
+      await page.goto('/events');
+      await expect(page.locator('[data-event-day="2026-11-30"]')).toContainText('После полуночи');
+      await expect(page.locator('[data-event-day="2026-11-29"]')).toContainText('До полуночи');
+    });
+  });
+}

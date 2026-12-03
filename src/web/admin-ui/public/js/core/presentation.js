@@ -146,12 +146,51 @@ export function applyTheme(theme) {
   }
 }
 
-export function formatDate(value) {
+// Administrative dates always use the configured site timezone, not the
+// operator's browser timezone. UTC is explicit before site settings load.
+export function siteTimezone() {
+  return state.site?.timezone || 'UTC';
+}
+
+function siteDate(value) {
+  if (value === null || value === undefined || value === '') return null;
   const date = new Date(value);
-  if (Number.isNaN(date.getTime())) return '';
-  const timezone = state.site?.timezone || undefined;
-  const parts = new Intl.DateTimeFormat('ru-RU', { timeZone: timezone, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).formatToParts(date);
-  const valueFor = (type) => parts.find((part) => part.type === type)?.value || '';
-  const calendar = state.site?.date_format === 'YYYY-MM-DD' ? `${valueFor('year')}-${valueFor('month')}-${valueFor('day')}` : `${valueFor('day')}.${valueFor('month')}.${valueFor('year')}`;
-  return `${calendar}, ${valueFor('hour')}:${valueFor('minute')}`;
+  return Number.isFinite(date.getTime()) ? date : null;
+}
+
+function siteFormatter(options) {
+  return new Intl.DateTimeFormat('ru-RU', { ...options, timeZone:siteTimezone(), hourCycle:'h23' });
+}
+
+export function formatSiteDateTime(value, options) {
+  const date = siteDate(value);
+  return date ? siteFormatter(options).format(date) : '';
+}
+
+function siteParts(date, options) {
+  const parts = siteFormatter(options).formatToParts(date);
+  return (type) => parts.find((part) => part.type === type)?.value || '';
+}
+
+export function siteCalendarDay(value) {
+  const date = siteDate(value);
+  if (!date) return { key:'unknown', label:'Без даты' };
+  const part = siteParts(date, { year:'numeric', month:'2-digit', day:'2-digit' });
+  return {
+    key:part('year') + '-' + part('month') + '-' + part('day'),
+    label:siteFormatter({ day:'2-digit', month:'long', year:'numeric' }).format(date)
+  };
+}
+
+export function formatDate(value, { seconds = false } = {}) {
+  const date = siteDate(value);
+  if (!date) return '';
+  const part = siteParts(date, {
+    day:'2-digit', month:'2-digit', year:'numeric', hour:'2-digit', minute:'2-digit',
+    ...(seconds ? {second:'2-digit'} : {})
+  });
+  const calendar = state.site?.date_format === 'YYYY-MM-DD'
+    ? part('year') + '-' + part('month') + '-' + part('day')
+    : part('day') + '.' + part('month') + '.' + part('year');
+  return calendar + ', ' + part('hour') + ':' + part('minute') + (seconds ? ':' + part('second') : '');
 }

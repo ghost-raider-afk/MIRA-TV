@@ -2,6 +2,7 @@ import { API } from '../core/config.js';
 import { api } from '../core/api.js';
 import { element, setMessage, clearMessage, setPending } from '../core/dom.js';
 import { decodeCsvFile } from './csv-decoder.js';
+import { CATALOG_OPTIONS, catalogValueLabel, catalogPropertyLabel } from '../core/catalog-presentation.js';
 
 const IMPORT_STATUS_LABELS = Object.freeze({ new: 'Новая', changed: 'Изменена', unchanged: 'Без изменений', error: 'Ошибка', excluded: 'Исключена' });
 const IMPORT_FIELDS = Object.freeze(['id', 'name', 'producer', 'address', 'characteristics', 'strength', 'price_primary', 'alcoholic', 'beverage_color', 'filtration', 'active']);
@@ -20,9 +21,7 @@ function escapeHtml(value) {
 }
 
 function importDisplayValue(field, value) {
-  if (field === 'alcoholic' || field === 'active') return value === true ? 'да' : value === false ? 'нет' : String(value ?? '');
-  if (field === 'beverage_color') return ({ none: 'не указан', light: 'светлый', dark: 'тёмный', white: 'белое', semi_dark: 'полутёмное', amber: 'янтарное', red: 'красное' })[value] || String(value ?? '');
-  if (field === 'filtration') return ({ none: 'не указана', filtered: 'фильтрованное', unfiltered: 'нефильтрованное' })[value] || String(value ?? '');
+  if (Object.hasOwn(CATALOG_OPTIONS, field)) return catalogValueLabel(field, value);
   return String(value ?? '');
 }
 
@@ -45,7 +44,7 @@ function importHintMarkup(row, field) {
 function importTextCell(row, field, { max = 180, inputmode = '' } = {}) {
   const error = importError(row, field);
   const value = row.values?.[field] ?? '';
-  return `<td class="catalog-import-edit-cell${error ? ' has-error' : ''}"><input data-import-field="${field}" aria-label="${escapeHtml(field)}" value="${escapeHtml(value)}" maxlength="${max}"${inputmode ? ` inputmode="${inputmode}"` : ''} ${row.excluded ? 'disabled' : ''}/>${importHintMarkup(row, field)}</td>`;
+  return `<td class="catalog-import-edit-cell${error ? ' has-error' : ''}"><input data-import-field="${field}" aria-label="${escapeHtml(field === 'id' ? 'ID товара' : catalogPropertyLabel(field))}" value="${escapeHtml(value)}" maxlength="${max}"${inputmode ? ` inputmode="${inputmode}"` : ''} ${row.excluded ? 'disabled' : ''}/>${importHintMarkup(row, field)}</td>`;
 }
 
 function selectOptions(current, options) {
@@ -58,7 +57,7 @@ function selectOptions(current, options) {
 function importSelectCell(row, field, options) {
   const error = importError(row, field);
   const value = row.values?.[field];
-  return `<td class="catalog-import-edit-cell${error ? ' has-error' : ''}"><select data-import-field="${field}" aria-label="${escapeHtml(field)}" ${row.excluded ? 'disabled' : ''}>${selectOptions(value, options)}</select>${importHintMarkup(row, field)}</td>`;
+  return `<td class="catalog-import-edit-cell${error ? ' has-error' : ''}"><select data-import-field="${field}" aria-label="${escapeHtml(field === 'id' ? 'ID товара' : catalogPropertyLabel(field))}" ${row.excluded ? 'disabled' : ''}>${selectOptions(value, options)}</select>${importHintMarkup(row, field)}</td>`;
 }
 
 function importStatusMarkup(row) {
@@ -79,8 +78,8 @@ function importRowMarkup(row) {
     ${importTextCell(row, 'price_primary', { max: 16, inputmode: 'decimal' })}
     <td class="catalog-import-calculated" aria-label="Цена 1,5 л, расчётная">${escapeHtml(secondary)} <small>расчётная</small></td>
     ${importSelectCell(row, 'alcoholic', [['false', 'нет'], ['true', 'да']])}
-    ${importSelectCell(row, 'beverage_color', [['none', 'не указан'], ['light', 'светлый'], ['dark', 'тёмный'], ['white', 'белое'], ['semi_dark', 'полутёмное'], ['amber', 'янтарное'], ['red', 'красное']])}
-    ${importSelectCell(row, 'filtration', [['none', 'не указана'], ['filtered', 'фильтрованное'], ['unfiltered', 'нефильтрованное']])}
+    ${importSelectCell(row, 'beverage_color', CATALOG_OPTIONS.beverage_color)}
+    ${importSelectCell(row, 'filtration', CATALOG_OPTIONS.filtration)}
     ${importSelectCell(row, 'active', [['true', 'да'], ['false', 'нет']])}
     <td class="catalog-import-exclude"><label><input type="checkbox" data-import-excluded aria-label="Исключить строку ${row.line} из импорта" ${row.excluded ? 'checked' : ''}/><span>${row.excluded ? 'Не импортировать' : 'Импортировать'}</span></label></td>
   </tr>`;

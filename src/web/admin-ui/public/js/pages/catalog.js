@@ -5,6 +5,7 @@ import { element, setMessage, clearMessage, setPending, makeButton, recordRow, r
 import { loadNotifications } from '../core/notifications.js';
 import { initialiseProductImport } from '../catalog/import-preview.js';
 import { initialiseProductDetails } from './catalog-product-details.js';
+import { catalogValueLabel } from '../core/catalog-presentation.js';
 
 let openProductDetails = () => {};
 
@@ -50,8 +51,19 @@ function renderCatalogProducts() {
   const rows = products.map((product) => {
     const row = recordRow(
       product.name,
-      [product.producer || 'Производитель не указан', product.address || 'Адрес не указан', product.characteristics || product.strength || 'Без характеристик', `1 л: ${price(product.price_primary)} · 1,5 л (расчётная): ${price(product.price_secondary)}`, product.archived_at ? 'в архиве' : product.active ? 'активна' : 'скрыта'].join(' · ')
+      [product.producer || 'Производитель не указан', product.address || 'Адрес не указан', product.characteristics || product.strength || 'Без характеристик', product.archived_at ? 'в архиве' : product.active ? 'активна' : 'скрыта'].join(' · ')
     );
+    const prices = row.querySelector('.record-actions');
+    prices.className = 'catalog-product-prices';
+    for (const [field, label] of [['price_primary','1 л'],['price_secondary','1,5 л (расчётная)']]) {
+      const cell = document.createElement('span');
+      const caption = document.createElement('small');
+      caption.textContent = label;
+      const amount = document.createElement('strong');
+      amount.textContent = catalogValueLabel(field, product[field]);
+      cell.append(caption, amount);
+      prices.append(cell);
+    }
     row.classList.add('catalog-product-row');
     row.tabIndex = 0;
     row.setAttribute('role', 'button');
