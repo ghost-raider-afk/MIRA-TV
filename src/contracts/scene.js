@@ -286,7 +286,8 @@ export function sceneInput(value, { maxWidth = 1920, maxHeight = 1080 } = {}) {
     if (ids.has(element.id)) throw new ValidationError('Идентификаторы элементов сцены должны быть уникальными.');
     ids.add(element.id);
   }
-  return Object.freeze({ version: SCENE_VERSION, elements });
+  const winterEffect = enumValue(source.winter_effect, 'scene.winter_effect', new Set(['off', 'snowbanks', 'snowbanks-and-snow']), 'off');
+  return Object.freeze({ version: SCENE_VERSION, elements, ...(winterEffect === 'off' ? {} : { winter_effect: winterEffect }) });
 }
 
 export const SCENE_ELEMENT_TYPES = Object.freeze([...ELEMENT_TYPES]);

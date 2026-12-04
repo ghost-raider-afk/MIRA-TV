@@ -115,7 +115,7 @@ function applyElementToScene(scene, sourceElement, typeIndex, targetScreenId, co
     }
     elements.push(nextElement);
   }
-  return sceneInput({ version: 1, elements }, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
+  return sceneInput({ ...scene, version: 1, elements }, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
 }
 
 
@@ -325,6 +325,9 @@ export function createScreensRouter({ store, config, realtime }) {
             background_color: background.background_color ?? nextSettings.background_color,
             background_image_url: background.background_image_url ?? nextSettings.background_image_url
           }, settingsOptions(config));
+          if (Object.hasOwn(background, 'winter_effect')) {
+            nextScene = sceneInput({ ...nextScene, winter_effect: background.winter_effect }, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
+          }
           if (previousBackground && previousBackground !== nextSettings.background_image_url) droppedBackgrounds.push(previousBackground);
         } else if (kind === 'theme') {
           const previousBackground = String(nextSettings.background_image_url || '');

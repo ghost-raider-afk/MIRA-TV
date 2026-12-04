@@ -699,3 +699,12 @@
 .player-scene-stage .menu-theme-footer[data-legal-variant="chalk"] .menu-theme-warning{
   color:#9C9E9B
 }
+
+/* Seasonal decoration is independent of menu geometry and never intercepts input. */
+.player-scene-stage .player-winter-effect{
+  position:absolute;top:0;right:0;bottom:0;left:0;z-index:0;overflow:hidden;pointer-events:none
+}
+.player-winter-banks{position:absolute;top:0;left:0;width:100%;height:100%;display:block}
+.player-winter-flake{position:absolute;top:-8px;border-radius:50%;background:#fff;opacity:.38;animation:player-winter-fall 20s linear infinite}
+@keyframes player-winter-fall{from{transform:translate3d(0,0,0)}to{transform:translate3d(22px,calc(var(--winter-fall-height, 1080px) + 16px),0)}}
+@media (prefers-reduced-motion:reduce){.player-winter-flake{display:none;animation:none}}

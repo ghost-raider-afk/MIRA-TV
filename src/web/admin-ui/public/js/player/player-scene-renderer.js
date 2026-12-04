@@ -51,6 +51,7 @@ function fitCanonicalStage(stage, viewport) {
   stage.style.transform = `translate3d(${offsetX}px,${offsetY}px,0) scale(${scale})`;
   stage.dataset.sceneViewportWidth = String(width);
   stage.dataset.sceneViewportHeight = String(height);
+  stage.style.setProperty('--winter-fall-height', `${height}px`);
   stage.dataset.sceneViewportScale = String(scale);
   stage.dataset.sceneViewportOffsetX = String(offsetX);
   stage.dataset.sceneViewportOffsetY = String(offsetY);
@@ -133,6 +134,35 @@ function sameOriginAsset(value) {
   } catch {
     return '';
   }
+}
+
+// A bounded, optional decoration below the existing menu/theme/element stack.
+function renderWinterEffect(stage, mode) {
+  const previous = stage.querySelector('[data-winter-effect]');
+  const enabled = mode === 'snowbanks' || mode === 'snowbanks-and-snow';
+  if (!enabled) {
+    previous?.remove();
+    return;
+  }
+  if (previous?.dataset.winterEffect === mode) return;
+  const layer = document.createElement('div');
+  layer.className = 'player-winter-effect';
+  layer.dataset.winterEffect = mode;
+  layer.setAttribute('aria-hidden', 'true');
+  layer.innerHTML = '<svg class="player-winter-banks" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1920 1080" preserveAspectRatio="none" focusable="false"><path fill="#C5D5E0" d="M0 1018 Q44 990 105 1026 Q159 1004 209 1045 Q258 1031 316 1057 Q370 1039 439 1066 Q500 1061 550 1080 H0Z M1920 1018 Q1876 990 1815 1026 Q1761 1004 1711 1045 Q1662 1031 1604 1057 Q1550 1039 1481 1066 Q1420 1061 1370 1080 H1920Z"/><path fill="#F6FAFC" d="M0 1034 Q51 1010 104 1040 Q153 1022 212 1058 Q270 1046 315 1069 Q378 1053 425 1080 H0Z M1920 1034 Q1869 1010 1816 1040 Q1767 1022 1708 1058 Q1650 1046 1605 1069 Q1542 1053 1495 1080 H1920Z"/></svg>';
+  if (mode === 'snowbanks-and-snow') {
+    for (let i = 0; i < 12; i += 1) {
+      const flake = document.createElement('span');
+      flake.className = 'player-winter-flake';
+      flake.style.left = `${(i * 37 + 5) % 97}%`;
+      flake.style.width = flake.style.height = `${3 + i % 4}px`;
+      flake.style.animationDuration = `${15 + i % 6 * 2}s`;
+      flake.style.animationDelay = `-${i * 3}s`;
+      layer.append(flake);
+    }
+  }
+  if (previous) previous.replaceWith(layer);
+  else stage.prepend(layer);
 }
 
 export class PlayerSceneRenderer {
@@ -242,6 +272,7 @@ export class PlayerSceneRenderer {
           ? source.elements.filter((element) => element?.enabled !== false && element?.type !== 'video')
           : []
       };
+      renderWinterEffect(this.stage, staticScene.winter_effect);
       this.sceneElementRenderer.render(staticScene);
       sceneElementLayer.setAttribute('aria-hidden','true');
 
@@ -267,6 +298,7 @@ export class PlayerSceneRenderer {
 
   reset() {
     if (this.destroyed) return;
+    renderWinterEffect(this.stage, 'off');
     this.sceneElementRenderer.clear();
     this.flatMenuRenderer.destroy();
   }
@@ -274,6 +306,7 @@ export class PlayerSceneRenderer {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    renderWinterEffect(this.stage, 'off');
     this.sceneElementRenderer.destroy();
     this.flatMenuRenderer.destroy();
     this.themeWeatherRuntime.destroy();

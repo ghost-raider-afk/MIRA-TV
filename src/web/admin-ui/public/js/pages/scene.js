@@ -575,7 +575,8 @@ export function initialiseSceneEditor() {
       } else if (kind === 'background') {
         payload.background = {
           background_color: state.settings.background_color || '#101828',
-          background_image_url: state.settings.background_image_url || ''
+          background_image_url: state.settings.background_image_url || '',
+          winter_effect: state.scene?.winter_effect || 'off'
         };
       } else if (kind !== 'saved-theme') {
         const current = state.scene?.elements?.find((item) => item.id === sceneElement?.id);
@@ -1366,7 +1367,30 @@ export function initialiseSceneEditor() {
     actions.append(upload, remove);
     appearancePanel.append(makeField('Изображение', file), status, actions);
     appearance.append(appearanceSummary, appearancePanel);
-    stack.append(appearance, multiScreenApplyGroup('background'));
+    const effects = document.createElement('details');
+    effects.className = 'scene-editor-inspector-group';
+    effects.open = true;
+    const effectsSummary = document.createElement('summary');
+    effectsSummary.textContent = 'Эффекты';
+    const effectsPanel = document.createElement('div');
+    effectsPanel.className = 'scene-editor-inspector-panel';
+    const winter = document.createElement('select');
+    winter.add(new Option('Выключен', 'off'));
+    winter.add(new Option('Сугробчики', 'snowbanks'));
+    winter.add(new Option('Сугробчики + лёгкий снег', 'snowbanks-and-snow'));
+    winter.value = state.scene?.winter_effect || 'off';
+    winter.addEventListener('change', () => {
+      history.checkpoint();
+      if (winter.value === 'off') delete state.scene.winter_effect;
+      else state.scene.winter_effect = winter.value;
+      state.dirty = true;
+      state.revision += 1;
+      setDirty();
+      scheduleSceneRender();
+    });
+    effectsPanel.append(makeField('Зимний декор', winter));
+    effects.append(effectsSummary, effectsPanel);
+    stack.append(appearance, effects, multiScreenApplyGroup('background'));
     propertiesRoot.append(stack);
   }
 

@@ -91,6 +91,7 @@ test('TV Player updates keyed generic scene elements from WebSocket invalidation
   let requests=0;
   const first=playerContext(1);
   const second=playerContext(2);
+  second.scene.winter_effect='snowbanks-and-snow';
 
   try {
     await page.route('**/api/device/session', route=>route.fulfill({
@@ -113,6 +114,7 @@ test('TV Player updates keyed generic scene elements from WebSocket invalidation
     const node=page.locator('[data-scene-element-id="parity-text"]');
     await expect(node.locator('[data-scene-text] span')).toHaveText('ПЕРВЫЙ ТЕКСТ');
     await expect(menu).toHaveCount(1);
+    await expect(page.locator('[data-winter-effect]')).toHaveCount(0);
     await menu.evaluate(n=>{n.dataset.identityProbe='stable-menu';});
     await node.evaluate(n=>{n.dataset.identityProbe='stable-scene';});
 
@@ -121,6 +123,7 @@ test('TV Player updates keyed generic scene elements from WebSocket invalidation
     await expect.poll(()=>requests).toBeGreaterThanOrEqual(3);
 
     await expect(node.locator('[data-scene-text] span')).toHaveText('НОВЫЙ ТЕКСТ');
+    await expect(page.locator('[data-winter-effect="snowbanks-and-snow"] .player-winter-flake')).toHaveCount(12);
     await expect(page.locator('[data-scene-element-id="parity-text"][data-identity-probe="stable-scene"]')).toHaveCount(1);
     await expect(page.locator('[data-player-menu-layer] svg.menu-table-svg[data-identity-probe="stable-menu"]')).toHaveCount(1);
     expect(Number.parseFloat(await node.evaluate(n=>n.style.left))).toBeCloseTo(1040/1920*100, 3);

@@ -123,3 +123,12 @@ test('scene contract persists independent content scaling controls', () => {
   assert.equal(element.content_reference_width, 520);
   assert.equal(element.content_reference_height, 360);
 });
+
+test('optional winter decoration is validated and legacy scenes stay unchanged', () => {
+  assert.deepEqual(sceneInput({}), { version:1, elements:[] });
+  assert.deepEqual(sceneInput({ winter_effect:'off' }), { version:1, elements:[] });
+  for (const mode of ['snowbanks', 'snowbanks-and-snow']) {
+    assert.equal(sceneInput({ winter_effect:mode }).winter_effect, mode);
+  }
+  assert.throws(() => sceneInput({ winter_effect:'unbounded' }), /неподдерживаемое значение/);
+});

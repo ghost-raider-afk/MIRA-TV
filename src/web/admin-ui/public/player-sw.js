@@ -1,6 +1,6 @@
-const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v91';
+const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v92';
 const LEGACY_SHELL_CACHE = 'mira-tv-player-shell-v42';
-const SHELL_CACHE = 'mira-tv-player-shell-v92';
+const SHELL_CACHE = 'mira-tv-player-shell-v93';
 const DATA_CACHE = 'mira-tv-player-data-v18';
 const SHELL_UPDATE_CHECK_MIN_MS = 60 * 60 * 1000;
 const ASSET_CACHE_TIMEOUT_MS = 5000;

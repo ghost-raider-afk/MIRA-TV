@@ -1076,3 +1076,31 @@ test('apply to monitors keeps readable independent rows and uses a single scroll
   await rows.first().getByRole('checkbox').check();
   await expect(multiApply.getByRole('button', { name:'Применить к выбранным' })).toBeEnabled();
 });
+
+test('winter decoration is optional, previewed, saved and removed in the scene editor', async ({ page }) => {
+  await page.setViewportSize({ width:1600, height:900 });
+  await login(page);
+  const { screen } = await fixture(page);
+  await page.goto(`/scene?screen=${screen.id}`);
+  const layer = page.locator('#scene-editor-stage [data-winter-effect]');
+  const select = page.getByLabel('Зимний декор');
+  await page.locator('#scene-editor-background-layer').click();
+  await expect(select).toHaveValue('off');
+  await expect(layer).toHaveCount(0);
+  await select.selectOption('snowbanks');
+  await expect(layer).toHaveAttribute('data-winter-effect', 'snowbanks');
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(0);
+  await select.selectOption('snowbanks-and-snow');
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(12);
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith(`/api/screens/${screen.id}/draft`) && r.request().method() === 'PUT' && r.ok()),
+    page.locator('#scene-editor-save').click()
+  ]);
+  const saved = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
+  expect(saved.draft.scene.winter_effect).toBe('snowbanks-and-snow');
+  await page.reload();
+  await page.locator('#scene-editor-background-layer').click();
+  await expect(select).toHaveValue('snowbanks-and-snow');
+  await select.selectOption('off');
+  await expect(layer).toHaveCount(0);
+});
