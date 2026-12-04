@@ -45,11 +45,17 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
     tex('frost2',x,y+h-edge*.25,w,edge,.7,180);
     tex('frost1',x-h/2,y+h/2-edge/2,h,edge,.76,-90);
     tex('frost2',x+w-h/2,y+h/2-edge/2,h,edge,.76,90);
-    tex('snow1',x-u(4),y-topH+u(6),w*.29,topH,.98);
-    tex('snow2',x+w*.30,y-topH*.55+u(4),w*.16,topH*.55,.91);
-    tex('snow3',x+w*.68,y-topH*.91+u(6),w*.32,topH*.91,.98);
-    tex('snow4',x,y+h-u(16),w*.20,u(20),.91);
-    tex('snow2',x+w*.80,y+h-u(15),w*.20,u(19),.92,0,true);
+    // Several small, irregular accumulations on each actual table edge.
+    const upper=[[0,.14,1],[.15,.095,.64],[.26,.12,.87],[.40,.08,.56],[.50,.14,.82],[.66,.13,.69],[.81,.19,.95]];
+    upper.forEach(([pos,width,height],i)=>{
+      const depth=topH*height;
+      tex('snow'+(i%4+1),x+w*pos-(i===0?u(4):0),y-depth+Math.min(u(4),depth*.5),w*width,depth,.95,0,i%2===1);
+    });
+    const lower=[[0,.15,1],[.21,.09,.65],[.42,.13,.8],[.65,.10,.7],[.85,.15,.95]];
+    lower.forEach(([pos,width,height],i)=>{
+      const depth=Math.min(u(20),h*.06)*height;
+      tex('snow'+((i+2)%4+1),x+w*pos,y+h-depth+Math.min(u(4),depth*.5),w*width,depth,.90,0,i%2===1);
+    });
   }
 
   // Small frost at row boundaries, capped irrespective of menu length.
@@ -59,11 +65,15 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
     const box=boxes[i], col=layout.horizontals?.[i] || layout.horizontal;
     if (!col || box.bottom >= layout.frame.y+layout.frame.height || box.bottom <= layout.frame.y) continue;
     const x=col.left,w=col.tableWidth,y=box.bottom-2*layout.vertical.scale;
-    const h=Math.min(u(7),box.height*.12);
+    const h=Math.min(u(10),box.height*.12);
     tex(i%2?'frost2':'frost1',x+u(3),y-h*.25,w-u(6),h,.51);
-    // Snow touches the outer edges only; do not cover the names/prices.
-    tex('snow1',x-u(3),y-h*.6,Math.min(w*.08,u(70)),h,.68);
-    tex('snow2',x+w-Math.min(w*.06,u(55)),y-h*.6,Math.min(w*.06,u(55)),h,.64,0,true);
+    // Small accents hug the separators; compact rows retain the lower node budget.
+    tex('snow'+(i%4+1),x-u(3),y-h*.8,Math.min(w*.065,u(78)),h,.82);
+    tex('snow'+((i+2)%4+1),x+w-Math.min(w*.06,u(70)),y-h*.8,Math.min(w*.06,u(70)),h,.80,0,true);
+    if(box.height>=u(35)){
+      tex('snow'+((i+1)%4+1),x+w*.12,y-h*.55,Math.min(w*.04,u(48)),h*.7,.68);
+      tex('snow'+((i+3)%4+1),x+w*.84,y-h*.55,Math.min(w*.04,u(48)),h*.7,.67,0,true);
+    }
   }
 
   function accent(rect) {
