@@ -92,7 +92,8 @@ test('TV Player updates keyed generic scene elements from WebSocket invalidation
   const first=playerContext(1);
   const second=playerContext(2);
   second.scene.winter_effect='snowbanks-and-snow';
-  second.scene.winter_snow_percent=50;
+  second.scene.winter_snow_percent=25;
+  second.scene.winter_piles_percent=75;
   second.scene.winter_frost_percent=0;
 
   try {

@@ -13,7 +13,7 @@ test('winter geometry follows canonical table and is bounded, independent of row
   assert.deepEqual(plan,winterDecorPlan({winter_effect:'snowbanks-and-snow'},viewport,layout,null));
 });
 test('winter intensities independently remove textures and bound flakes',()=>{
-  const plan=winterDecorPlan({winter_effect:'snowbanks-and-snow',winter_snow_percent:50,winter_frost_percent:0},viewport,layout,null);
+  const plan=winterDecorPlan({winter_effect:'snowbanks-and-snow',winter_snow_percent:25,winter_frost_percent:0},viewport,layout,null);
   assert.equal(plan.flakes,9);
   assert.ok(plan.textures.every(t=>t[0].startsWith('snow')));
   const frost=winterDecorPlan({winter_effect:'snowbanks-and-snow',winter_snow_percent:0},viewport,layout,null);
@@ -51,4 +51,31 @@ test('table edges have seven upper and five lower snow groups without increasing
   assert.equal(snow.filter(t=>t[2]>260&&t[2]<280).length,4);
   assert.equal(plan.flakes,18);
   assert.ok(plan.textures.length<=7+16+32*5);
+});
+
+test('all three controls preserve the approved 50% appearance and vary independently',()=>{
+  const roomy={...layout,vertical:{scale:1,boxes:[{height:80,bottom:280}]}};
+  const scene={winter_effect:'snowbanks-and-snow'};
+  const make=patch=>winterDecorPlan({...scene,...patch},viewport,roomy,null);
+  const snow=p=>p.textures.filter(t=>t[0].startsWith('snow'));
+  const frost=p=>p.textures.filter(t=>t[0].startsWith('frost'));
+  const base=make({});
+  assert.deepEqual(base,make({winter_snow_percent:50,winter_frost_percent:50,winter_piles_percent:50}));
+  assert.equal(base.flakes,18);
+  const fewer=make({winter_piles_percent:25}),more=make({winter_piles_percent:100}),none=make({winter_piles_percent:0});
+  assert.ok(snow(fewer).length< snow(base).length);
+  assert.ok(snow(more).length> snow(base).length);
+  assert.equal(snow(none).length,0);
+  for(const p of [fewer,more,none]) {assert.equal(p.flakes,18);assert.deepEqual(frost(p),frost(base));}
+  const thicker=make({winter_snow_percent:100});
+  assert.equal(snow(thicker).length,snow(base).length);
+  assert.ok(snow(thicker)[0][4]>snow(base)[0][4]);
+  assert.equal(thicker.flakes,24);
+  assert.deepEqual(frost(thicker),frost(base));
+  const stronger=make({winter_frost_percent:100});
+  assert.deepEqual(snow(stronger),snow(base));
+  assert.ok(frost(stronger)[0][4]>frost(base)[0][4]);
+  assert.equal(stronger.flakes,18);
+  const max=winterDecorPlan({...scene,winter_piles_percent:100,winter_snow_percent:100,winter_frost_percent:100},viewport,{...roomy,vertical:{scale:1,boxes:Array.from({length:100},(_,i)=>({height:80,bottom:280+i*5}))}},null);
+  assert.ok(max.textures.length<=9+24+32*7);
 });
