@@ -150,7 +150,8 @@ test('winter pile count is optional, defaults to midpoint and is persisted indep
   assert.equal(sceneInput({winter_effect:'snowbanks',winter_piles_percent:0}).winter_piles_percent,0);
 });
 
-test('snow pile density supports 0–200 while the other controls remain 0–100',()=>{
+test('snow pile density supports 0–400 while the other controls remain 0–100',()=>{
   assert.equal(sceneInput({winter_effect:'snowbanks',winter_piles_percent:200}).winter_piles_percent,200);
-  for(const amount of [-1,201]) assert.throws(()=>sceneInput({winter_effect:'snowbanks',winter_piles_percent:amount}), /от 0 до 200/);
+  assert.equal(sceneInput({winter_effect:'snowbanks',winter_piles_percent:400}).winter_piles_percent,400);
+  for(const amount of [-1,401]) assert.throws(()=>sceneInput({winter_effect:'snowbanks',winter_piles_percent:amount}), /от 0 до 400/);
 });

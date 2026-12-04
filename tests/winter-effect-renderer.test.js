@@ -89,7 +89,7 @@ test('extra piles retain base texture aspect ratio and material up to 200% densi
   const base=get(50), medium=get(100), maximum=get(200);
   assert.ok(piles(base).length<piles(medium).length);
   assert.ok(piles(medium).length<piles(maximum).length);
-  assert.deepEqual(get(250),maximum);
+  assert.ok(piles(get(250)).length>piles(maximum).length);
   assert.equal(maximum.flakes,base.flakes);
   assert.deepEqual(frost(maximum),frost(base));
   for (const original of piles(base)) assert.ok(piles(maximum).some(t=>JSON.stringify(t)===JSON.stringify(original)));
@@ -101,4 +101,26 @@ test('extra piles retain base texture aspect ratio and material up to 200% densi
   const denseBase=winterDecorPlan(scene,viewport,dense,null);
   const denseMax=winterDecorPlan({...scene,winter_piles_percent:200},viewport,dense,null);
   assert.ok(denseMax.textures.length-denseBase.textures.length<=120);
+});
+
+test('200% remains the existing density and 400% adds bounded proportional copies',()=>{
+  const roomy={...layout,vertical:{scale:1,boxes:[{height:80,bottom:280}]}};
+  const scene={winter_effect:'snowbanks-and-snow'};
+  const get=amount=>winterDecorPlan({...scene,winter_piles_percent:amount},viewport,roomy,null);
+  const snow=plan=>plan.textures.filter(t=>t[0].startsWith('snow'));
+  const frost=plan=>plan.textures.filter(t=>t[0].startsWith('frost'));
+  const base=get(50), midpoint=get(200), high=get(300), max=get(400);
+  assert.ok(snow(midpoint).length< snow(high).length);
+  assert.ok(snow(high).length< snow(max).length);
+  assert.deepEqual(get(450),max);
+  assert.equal(midpoint.flakes,max.flakes);
+  assert.deepEqual(frost(midpoint),frost(max));
+  for (const t of snow(midpoint)) assert.ok(snow(max).some(s=>JSON.stringify(s)===JSON.stringify(t)));
+  for (const t of snow(max)) assert.ok(snow(base).some(s=>t[0]===s[0] && t[5]===s[5] && t[6]===s[6] && t[7]===s[7] &&
+    Math.abs(t[3]/t[4]-s[3]/s[4])<1e-8 && Math.abs(t[2]+t[4]-s[2]-s[4])<1e-8));
+  const dense={...roomy,vertical:{scale:1,boxes:Array.from({length:100},(_,i)=>({height:80,bottom:280+i*5}))}};
+  const denseMid=winterDecorPlan({...scene,winter_piles_percent:200},viewport,dense,null);
+  const denseMax=winterDecorPlan({...scene,winter_piles_percent:400},viewport,dense,null);
+  assert.ok(denseMax.textures.length>denseMid.textures.length);
+  assert.ok(denseMax.textures.length-denseMid.textures.length<=60);
 });

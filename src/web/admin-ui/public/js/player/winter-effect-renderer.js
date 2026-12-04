@@ -4,6 +4,7 @@ const MAX_FLAKES = 24;
 const MAX_DIVIDERS = 32;
 const MAX_ELEMENT_ACCENTS = 12;
 const MAX_EXTRA_PILES = 120;
+const MAX_EXTENDED_PILES = 60;
 const TEXTURE_ROOT = '/brand/winter/';
 
 function percent(value, maximum = 100) {
@@ -16,7 +17,7 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
   if (mode !== 'snowbanks' && mode !== 'snowbanks-and-snow') return null;
   const snow = percent(scene.winter_snow_percent);
   const frost = percent(scene.winter_frost_percent);
-  const piles = percent(scene.winter_piles_percent, 200);
+  const piles = percent(scene.winter_piles_percent, 400);
   const flakes = mode === 'snowbanks-and-snow'
     ? Math.ceil(snow <= 1 ? BASE_FLAKES * snow : BASE_FLAKES + (MAX_FLAKES - BASE_FLAKES) * (snow - 1))
     : 0;
@@ -38,6 +39,7 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
   // Preserve the approved 50% layout. Additional piles are proportional
   // copies of the actual base textures, anchored to the same edge.
   let extraBudget = MAX_EXTRA_PILES;
+  let extendedBudget = MAX_EXTENDED_PILES;
   function snowGroups(base, maxExtra = base.length * 2) {
     if (!snow || !piles) return;
     const start = textures.length;
@@ -49,14 +51,20 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
     const maxX = Math.max(...originals.map(t=>t[1]+t[3]));
     const extraCount = Math.min(extraBudget, Math.ceil(maxExtra*Math.min(1,(piles-1)/3)));
     extraBudget -= extraCount;
-    for (let i=0; i<extraCount; i+=1) {
+    function copy(i, extended = false) {
       const k=i%originals.length, pass=Math.floor(i/originals.length);
       const [key,x,y,w,h,opacity,rotation,mirror]=originals[k%2===0?Math.floor(k/2):originals.length-1-Math.floor(k/2)];
-      const scale=pass%2===0?.88:.96, dir=(k+pass)%2===0?1:-1;
+      const scale=extended ? (pass%2===0?.92:.84) : (pass%2===0?.88:.96);
+      const dir=(k+pass)%2===0?1:-1;
       const width=w*scale, height=h*scale;
-      const nextX=Math.max(minX,Math.min(maxX-width,x+dir*w*.42+(w-width)/2));
+      const nextX=Math.max(minX,Math.min(maxX-width,x+dir*w*(extended?.24:.42)+(w-width)/2));
       textures.push([key,nextX,y+h-height,width,height,opacity,rotation,mirror]);
     }
+    for (let i=0; i<extraCount; i+=1) copy(i);
+    // Keep 0–200% exactly as before; the upper half has a separate bounded budget.
+    const extendedCount=Math.min(extendedBudget,Math.ceil(maxExtra*Math.max(0,Math.min(1,(piles-4)/4))));
+    extendedBudget-=extendedCount;
+    for (let i=0; i<extendedCount; i+=1) copy(i,true);
   }
   // Edge frost and snow stay in canonical scene coordinates.
   tex('frost2',0,0,W,u(51),.68);
