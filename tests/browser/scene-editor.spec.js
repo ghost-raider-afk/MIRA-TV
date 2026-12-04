@@ -1092,9 +1092,9 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   await expect(layer.locator('.player-winter-flake')).toHaveCount(0);
   await select.selectOption('snowbanks-and-snow');
   await expect(layer.locator('.player-winter-flake')).toHaveCount(18);
-  const snow = page.getByLabel('Интенсивность снега');
+  const snow = page.getByLabel('Высота снега');
   const frost = page.getByLabel('Морозный иней');
-  const piles = page.getByLabel('Плотность снежных отложений');
+  const piles = page.getByLabel('Плотность снега');
   for(const control of [snow,frost,piles]) await expect(control).toHaveValue('50');
   await piles.fill('0');
   await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);

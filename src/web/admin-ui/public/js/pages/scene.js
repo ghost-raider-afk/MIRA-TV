@@ -1409,8 +1409,8 @@ export function initialiseSceneEditor() {
       return field;
     }
     effectsPanel.append(makeField('Зимний декор', winter),
-      amountControl('Плотность снежных отложений', 'winter_piles_percent'),
-      amountControl('Интенсивность снега', 'winter_snow_percent'),
+      amountControl('Плотность снега', 'winter_piles_percent'),
+      amountControl('Высота снега', 'winter_snow_percent'),
       amountControl('Морозный иней', 'winter_frost_percent'));
     winter.addEventListener('change', () => {
       history.checkpoint();
