@@ -1095,13 +1095,16 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   const snow = page.getByLabel('Высота снега');
   const frost = page.getByLabel('Морозный иней');
   const piles = page.getByLabel('Плотность снега');
-  for(const control of [snow,frost,piles]) await expect(control).toHaveValue('50');
+  for(const control of [snow,frost]) await expect(control).toHaveValue('50');
+  await expect(piles).toHaveValue('12.5');
   await piles.fill('0');
   await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
   await expect(layer.locator('.player-winter-flake')).toHaveCount(18);
   await expect(piles).toHaveAttribute('min','0');
-  await expect(piles).toHaveAttribute('max','400');
-  await piles.fill('400');
+  await expect(piles).toHaveAttribute('max','100');
+  await piles.fill('50');
+  await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
+  await piles.fill('100');
   await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
   await snow.fill('0');
   await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
@@ -1124,7 +1127,7 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   await page.locator('#scene-editor-background-layer').click();
   await expect(select).toHaveValue('snowbanks-and-snow');
   await expect(snow).toHaveValue('25');
-  await expect(piles).toHaveValue('400');
+  await expect(piles).toHaveValue('100');
   await expect(frost).toHaveValue('0');
   await select.selectOption('off');
   await expect(layer).toHaveCount(0);

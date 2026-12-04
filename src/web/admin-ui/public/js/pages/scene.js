@@ -1390,18 +1390,22 @@ export function initialiseSceneEditor() {
       scheduleSceneRender();
     }
     function amountControl(label, key) {
-      const control = compactInput('range', state.scene?.[key] ?? 50, { min:0, max:key === 'winter_piles_percent' ? 400 : 100, step:5 });
+      // Density has an internal 0–400 range, but every visible control is 0–100.
+      const factor = key === 'winter_piles_percent' ? 4 : 1;
+      const defaultValue = 50 / factor;
+      const control = compactInput('range', undefined, { min:0, max:100, step:factor === 4 ? .25 : 5 });
+      control.value = String((state.scene?.[key] ?? 50) / factor);
       control.setAttribute('aria-label', label);
       const value = document.createElement('output');
       value.textContent = control.value + '%';
       const field = makeField(label, control);
       field.append(value);
       control.disabled = winter.value === 'off';
-      amountControls.push({control,value,key});
+      amountControls.push({control,value,key,defaultValue});
       checkpointControl(control);
       control.addEventListener('input', () => {
         value.textContent = control.value + '%';
-        const amount = Number(control.value);
+        const amount = Math.round(Number(control.value) * factor);
         if (amount === 50) delete state.scene[key];
         else state.scene[key] = amount;
         setWinterDirty();
@@ -1417,10 +1421,10 @@ export function initialiseSceneEditor() {
       const off = winter.value === 'off';
       if (off) {
         delete state.scene.winter_effect;
-        for (const {control,value,key} of amountControls) {
+        for (const {control,value,key,defaultValue} of amountControls) {
           delete state.scene[key];
-          control.value = '50';
-          value.textContent = '50%';
+          control.value = String(defaultValue);
+          value.textContent = control.value + '%';
         }
       } else state.scene.winter_effect = winter.value;
       amountControls.forEach(({control}) => { control.disabled = off; });
