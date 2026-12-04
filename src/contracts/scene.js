@@ -286,7 +286,16 @@ export function sceneInput(value, { maxWidth = 1920, maxHeight = 1080 } = {}) {
     if (ids.has(element.id)) throw new ValidationError('Идентификаторы элементов сцены должны быть уникальными.');
     ids.add(element.id);
   }
-  return Object.freeze({ version: SCENE_VERSION, elements });
+  const winterEffect = enumValue(source.winter_effect, 'scene.winter_effect', new Set(['off', 'snowbanks', 'snowbanks-and-snow']), 'off');
+  const snow = integer(source.winter_snow_percent, 'scene.winter_snow_percent', 50, 0, 100);
+  const frost = integer(source.winter_frost_percent, 'scene.winter_frost_percent', 50, 0, 100);
+  const piles = integer(source.winter_piles_percent, 'scene.winter_piles_percent', 50, 0, 400);
+  return Object.freeze({ version: SCENE_VERSION, elements, ...(winterEffect === 'off' ? {} : {
+    winter_effect: winterEffect,
+    ...(snow === 50 ? {} : { winter_snow_percent: snow }),
+    ...(frost === 50 ? {} : { winter_frost_percent: frost }),
+    ...(piles === 50 ? {} : { winter_piles_percent: piles })
+  }) });
 }
 
 export const SCENE_ELEMENT_TYPES = Object.freeze([...ELEMENT_TYPES]);

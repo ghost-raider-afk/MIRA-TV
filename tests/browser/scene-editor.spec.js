@@ -1076,3 +1076,59 @@ test('apply to monitors keeps readable independent rows and uses a single scroll
   await rows.first().getByRole('checkbox').check();
   await expect(multiApply.getByRole('button', { name:'Применить к выбранным' })).toBeEnabled();
 });
+
+test('winter decoration is optional, previewed, saved and removed in the scene editor', async ({ page }) => {
+  await page.setViewportSize({ width:1600, height:900 });
+  await login(page);
+  const { screen } = await fixture(page);
+  await page.goto(`/scene?screen=${screen.id}`);
+  const layer = page.locator('#scene-editor-stage [data-winter-effect]');
+  const select = page.getByLabel('Зимний декор');
+  await page.locator('#scene-editor-background-layer').click();
+  await expect(select).toHaveValue('off');
+  await expect(layer).toHaveCount(0);
+  await select.selectOption('snowbanks');
+  await expect(layer).toHaveAttribute('data-winter-effect', 'snowbanks');
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(0);
+  await select.selectOption('snowbanks-and-snow');
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(18);
+  const snow = page.getByLabel('Высота снега');
+  const frost = page.getByLabel('Морозный иней');
+  const piles = page.getByLabel('Плотность снега');
+  for(const control of [snow,frost]) await expect(control).toHaveValue('50');
+  await expect(piles).toHaveValue('12.5');
+  await piles.fill('0');
+  await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(18);
+  await expect(piles).toHaveAttribute('min','0');
+  await expect(piles).toHaveAttribute('max','100');
+  await piles.fill('50');
+  await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
+  await piles.fill('100');
+  await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
+  await snow.fill('0');
+  await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
+  await expect(layer.locator('[data-winter-kind="frost"]').first()).toBeVisible();
+  await snow.fill('25');
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(9);
+  await frost.fill('0');
+  await expect(layer.locator('[data-winter-kind="frost"]')).toHaveCount(0);
+  await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith(`/api/screens/${screen.id}/draft`) && r.request().method() === 'PUT' && r.ok()),
+    page.locator('#scene-editor-save').click()
+  ]);
+  const saved = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
+  expect(saved.draft.scene.winter_effect).toBe('snowbanks-and-snow');
+  expect(saved.draft.scene.winter_snow_percent).toBe(25);
+  expect(saved.draft.scene.winter_piles_percent).toBe(400);
+  expect(saved.draft.scene.winter_frost_percent).toBe(0);
+  await page.reload();
+  await page.locator('#scene-editor-background-layer').click();
+  await expect(select).toHaveValue('snowbanks-and-snow');
+  await expect(snow).toHaveValue('25');
+  await expect(piles).toHaveValue('100');
+  await expect(frost).toHaveValue('0');
+  await select.selectOption('off');
+  await expect(layer).toHaveCount(0);
+});

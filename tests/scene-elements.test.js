@@ -123,3 +123,35 @@ test('scene contract persists independent content scaling controls', () => {
   assert.equal(element.content_reference_width, 520);
   assert.equal(element.content_reference_height, 360);
 });
+
+test('optional winter decoration is validated and legacy scenes stay unchanged', () => {
+  assert.deepEqual(sceneInput({}), { version:1, elements:[] });
+  assert.deepEqual(sceneInput({ winter_effect:'off' }), { version:1, elements:[] });
+  for (const mode of ['snowbanks', 'snowbanks-and-snow']) {
+    assert.equal(sceneInput({ winter_effect:mode }).winter_effect, mode);
+  }
+  assert.throws(() => sceneInput({ winter_effect:'unbounded' }), /неподдерживаемое значение/);
+});
+
+test('winter intensity is independently bounded and omitted from disabled/default scenes', () => {
+  const scene=sceneInput({winter_effect:'snowbanks-and-snow',winter_snow_percent:0,winter_frost_percent:45});
+  assert.equal(scene.winter_snow_percent,0);
+  assert.equal(scene.winter_frost_percent,45);
+  assert.deepEqual(sceneInput({winter_effect:'off',winter_snow_percent:30,winter_frost_percent:40}),{version:1,elements:[]});
+  for(const key of ['winter_snow_percent','winter_frost_percent']) {
+    assert.throws(()=>sceneInput({winter_effect:'snowbanks',[key]:101}), /от 0 до 100/);
+    assert.throws(()=>sceneInput({winter_effect:'snowbanks',[key]:-1}), /от 0 до 100/);
+  }
+});
+
+test('winter pile count is optional, defaults to midpoint and is persisted independently',()=>{
+  assert.deepEqual(sceneInput({winter_effect:'snowbanks',winter_piles_percent:50,winter_snow_percent:50,winter_frost_percent:50}),{version:1,elements:[],winter_effect:'snowbanks'});
+  assert.equal(sceneInput({winter_effect:'snowbanks',winter_piles_percent:85}).winter_piles_percent,85);
+  assert.equal(sceneInput({winter_effect:'snowbanks',winter_piles_percent:0}).winter_piles_percent,0);
+});
+
+test('snow pile density supports 0–400 while the other controls remain 0–100',()=>{
+  assert.equal(sceneInput({winter_effect:'snowbanks',winter_piles_percent:200}).winter_piles_percent,200);
+  assert.equal(sceneInput({winter_effect:'snowbanks',winter_piles_percent:400}).winter_piles_percent,400);
+  for(const amount of [-1,401]) assert.throws(()=>sceneInput({winter_effect:'snowbanks',winter_piles_percent:amount}), /от 0 до 400/);
+});

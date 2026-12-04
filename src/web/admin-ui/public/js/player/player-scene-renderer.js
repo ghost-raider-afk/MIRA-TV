@@ -10,6 +10,7 @@ import { SceneElementRenderer } from './scene-element-renderer.js';
 import { PlayerWeatherRuntime } from './weather-bootstrap.js';
 import { resolveMenuThemeRuntime } from './menu-theme-runtime.js';
 import { MenuThemeRenderer } from './menu-theme-renderer.js';
+import { renderWinterEffect } from './winter-effect-renderer.js';
 
 export const ALL_PLAYER_COMPONENTS = Object.freeze([
   'screen',
@@ -51,6 +52,7 @@ function fitCanonicalStage(stage, viewport) {
   stage.style.transform = `translate3d(${offsetX}px,${offsetY}px,0) scale(${scale})`;
   stage.dataset.sceneViewportWidth = String(width);
   stage.dataset.sceneViewportHeight = String(height);
+  stage.style.setProperty('--winter-fall-height', `${height}px`);
   stage.dataset.sceneViewportScale = String(scale);
   stage.dataset.sceneViewportOffsetX = String(offsetX);
   stage.dataset.sceneViewportOffsetY = String(offsetY);
@@ -145,6 +147,7 @@ export class PlayerSceneRenderer {
     this.themeRenderer = new MenuThemeRenderer(this.sceneLayers.ensure('theme', { ariaHidden:true }));
     this.sceneElementRenderer = new SceneElementRenderer(this.sceneLayers.ensure('scene', { ariaHidden:true }));
     this.flatMenuRenderer = new FlatMenuRenderer();
+    this.winterLayout = null;
     this.viewport = Object.freeze({ width: 1920, height: 1080 });
     this.viewportObserver = typeof ResizeObserver === 'function' && stage.parentElement
       ? new ResizeObserver(() => this.fitViewport())
@@ -211,6 +214,7 @@ export class PlayerSceneRenderer {
         fallbackTitle:context.screen?.name || 'Меню'
       });
       const layout = buildRenderLayout(model, lines);
+      this.winterLayout = layout;
       const menuSvg = buildTableSvg(model, lines, layout);
       this.stage.dataset.menuFits = layout.vertical.fits ? 'true' : 'false';
       this.stage.dataset.fontScaleEffective = String(layout.vertical.effectivePercent);
@@ -242,6 +246,7 @@ export class PlayerSceneRenderer {
           ? source.elements.filter((element) => element?.enabled !== false && element?.type !== 'video')
           : []
       };
+      renderWinterEffect(this.stage, staticScene, canonicalViewport, this.winterLayout, themeRuntime.layout);
       this.sceneElementRenderer.render(staticScene);
       sceneElementLayer.setAttribute('aria-hidden','true');
 
@@ -267,6 +272,8 @@ export class PlayerSceneRenderer {
 
   reset() {
     if (this.destroyed) return;
+    renderWinterEffect(this.stage, null);
+    this.winterLayout = null;
     this.sceneElementRenderer.clear();
     this.flatMenuRenderer.destroy();
   }
@@ -274,6 +281,8 @@ export class PlayerSceneRenderer {
   destroy() {
     if (this.destroyed) return;
     this.destroyed = true;
+    renderWinterEffect(this.stage, null);
+    this.winterLayout = null;
     this.sceneElementRenderer.destroy();
     this.flatMenuRenderer.destroy();
     this.themeWeatherRuntime.destroy();

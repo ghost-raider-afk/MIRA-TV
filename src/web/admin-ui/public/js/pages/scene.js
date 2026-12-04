@@ -575,7 +575,11 @@ export function initialiseSceneEditor() {
       } else if (kind === 'background') {
         payload.background = {
           background_color: state.settings.background_color || '#101828',
-          background_image_url: state.settings.background_image_url || ''
+          background_image_url: state.settings.background_image_url || '',
+          winter_effect: state.scene?.winter_effect || 'off',
+          winter_snow_percent: state.scene?.winter_snow_percent ?? 50,
+          winter_frost_percent: state.scene?.winter_frost_percent ?? 50,
+          winter_piles_percent: state.scene?.winter_piles_percent ?? 50
         };
       } else if (kind !== 'saved-theme') {
         const current = state.scene?.elements?.find((item) => item.id === sceneElement?.id);
@@ -1366,7 +1370,68 @@ export function initialiseSceneEditor() {
     actions.append(upload, remove);
     appearancePanel.append(makeField('Изображение', file), status, actions);
     appearance.append(appearanceSummary, appearancePanel);
-    stack.append(appearance, multiScreenApplyGroup('background'));
+    const effects = document.createElement('details');
+    effects.className = 'scene-editor-inspector-group';
+    effects.open = true;
+    const effectsSummary = document.createElement('summary');
+    effectsSummary.textContent = 'Эффекты';
+    const effectsPanel = document.createElement('div');
+    effectsPanel.className = 'scene-editor-inspector-panel';
+    const winter = document.createElement('select');
+    winter.add(new Option('Выключен', 'off'));
+    winter.add(new Option('Сугробчики и иней', 'snowbanks'));
+    winter.add(new Option('Сугробчики, иней и лёгкий снег', 'snowbanks-and-snow'));
+    winter.value = state.scene?.winter_effect || 'off';
+    const amountControls = [];
+    function setWinterDirty() {
+      state.dirty = true;
+      state.revision += 1;
+      setDirty();
+      scheduleSceneRender();
+    }
+    function amountControl(label, key) {
+      // Density has an internal 0–400 range, but every visible control is 0–100.
+      const factor = key === 'winter_piles_percent' ? 4 : 1;
+      const defaultValue = 50 / factor;
+      const control = compactInput('range', undefined, { min:0, max:100, step:factor === 4 ? .25 : 5 });
+      control.value = String((state.scene?.[key] ?? 50) / factor);
+      control.setAttribute('aria-label', label);
+      const value = document.createElement('output');
+      value.textContent = control.value + '%';
+      const field = makeField(label, control);
+      field.append(value);
+      control.disabled = winter.value === 'off';
+      amountControls.push({control,value,key,defaultValue});
+      checkpointControl(control);
+      control.addEventListener('input', () => {
+        value.textContent = control.value + '%';
+        const amount = Math.round(Number(control.value) * factor);
+        if (amount === 50) delete state.scene[key];
+        else state.scene[key] = amount;
+        setWinterDirty();
+      });
+      return field;
+    }
+    effectsPanel.append(makeField('Зимний декор', winter),
+      amountControl('Плотность снега', 'winter_piles_percent'),
+      amountControl('Высота снега', 'winter_snow_percent'),
+      amountControl('Морозный иней', 'winter_frost_percent'));
+    winter.addEventListener('change', () => {
+      history.checkpoint();
+      const off = winter.value === 'off';
+      if (off) {
+        delete state.scene.winter_effect;
+        for (const {control,value,key,defaultValue} of amountControls) {
+          delete state.scene[key];
+          control.value = String(defaultValue);
+          value.textContent = control.value + '%';
+        }
+      } else state.scene.winter_effect = winter.value;
+      amountControls.forEach(({control}) => { control.disabled = off; });
+      setWinterDirty();
+    });
+    effects.append(effectsSummary, effectsPanel);
+    stack.append(appearance, effects, multiScreenApplyGroup('background'));
     propertiesRoot.append(stack);
   }
 

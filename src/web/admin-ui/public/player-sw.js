@@ -1,6 +1,6 @@
-const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v91';
+const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v92';
 const LEGACY_SHELL_CACHE = 'mira-tv-player-shell-v42';
-const SHELL_CACHE = 'mira-tv-player-shell-v92';
+const SHELL_CACHE = 'mira-tv-player-shell-v93';
 const DATA_CACHE = 'mira-tv-player-data-v18';
 const SHELL_UPDATE_CHECK_MIN_MS = 60 * 60 * 1000;
 const ASSET_CACHE_TIMEOUT_MS = 5000;
@@ -24,6 +24,13 @@ const CORE_SHELL_ASSETS = [
   '/js/player/player-preview-capture.js',
   '/js/player/player-metrics.js',
   '/js/player/player-scene-renderer.js',
+  '/js/player/winter-effect-renderer.js',
+  '/brand/winter/snow1.png',
+  '/brand/winter/snow2.png',
+  '/brand/winter/snow3.png',
+  '/brand/winter/snow4.png',
+  '/brand/winter/frost1.webp',
+  '/brand/winter/frost2.webp',
   '/js/player/menu-theme-runtime.js',
   '/js/player/menu-theme-renderer.js',
   '/js/themes/menu-theme-registry.js',
