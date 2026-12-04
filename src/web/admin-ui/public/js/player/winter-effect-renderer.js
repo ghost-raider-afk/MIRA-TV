@@ -32,25 +32,24 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
   tex('frost1',0,H-u(50),W,u(50),.55,180);
   tex('frost2',-H/2+u(22),H/2-u(22),H,u(43),.66,-90);
   tex('frost1',W-H/2-u(22),H/2-u(22),H,u(43),.66,90);
-  tex('snow4',-u(25),H-u(75),W*.344,u(94),.95);
-  tex('snow3',W*.729,H-u(65),W*.281,u(80),.95);
-  tex('snow1',W*.396,H-u(36),W*.177,u(43),.65);
-  tex('snow2',W*.781,H-u(151),W*.206,u(45),.75);
+  tex('snow4',-u(25),H-u(52),W*.344,u(61),.95);
+  tex('snow3',W*.729,H-u(44),W*.281,u(53),.95);
+  tex('snow1',W*.396,H-u(27),W*.177,u(35),.65);
 
   // The actual menu frame and column widths, not hard-coded preview rectangles.
   for (const column of layout?.columns || []) {
     const x=column.left, y=layout.frame.y, w=column.tableWidth, h=layout.frame.height;
     const edge=Math.min(u(14), w*.025, h*.04);
-    const topH=Math.min(u(62), h*.12, Math.max(edge, y+edge));
+    const topH=Math.min(u(44), h*.12, Math.max(edge, y+edge));
     tex('frost1',x,y-edge,w,edge*1.35,.85);
     tex('frost2',x,y+h-edge*.25,w,edge,.7,180);
     tex('frost1',x-h/2,y+h/2-edge/2,h,edge,.76,-90);
     tex('frost2',x+w-h/2,y+h/2-edge/2,h,edge,.76,90);
-    tex('snow1',x-u(4),y-topH+u(2),w*.29,topH,.98);
-    tex('snow2',x+w*.30,y-topH*.48+u(2),w*.16,topH*.48,.91);
-    tex('snow3',x+w*.68,y-topH*.88+u(2),w*.32,topH*.88,.98);
-    tex('snow4',x,y+h-u(2),w*.20,u(30),.91);
-    tex('snow2',x+w*.80,y+h-u(2),w*.20,u(28),.92,0,true);
+    tex('snow1',x-u(4),y-topH+u(6),w*.29,topH,.98);
+    tex('snow2',x+w*.30,y-topH*.55+u(4),w*.16,topH*.55,.91);
+    tex('snow3',x+w*.68,y-topH*.91+u(6),w*.32,topH*.91,.98);
+    tex('snow4',x,y+h-u(16),w*.20,u(20),.91);
+    tex('snow2',x+w*.80,y+h-u(15),w*.20,u(19),.92,0,true);
   }
 
   // Small frost at row boundaries, capped irrespective of menu length.
@@ -69,7 +68,7 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
 
   function accent(rect) {
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
-    const h=Math.min(u(25),rect.height*.12);
+    const h=Math.min(u(20),rect.height*.12);
     tex('frost1',rect.x,rect.y+rect.height-h*.2,rect.width,h*.55,.65);
     tex('snow3',rect.x+rect.width*.12,rect.y-h+u(1),rect.width*.55,h,.80);
   }
@@ -94,7 +93,7 @@ export function renderWinterEffect(stage, scene, viewport, layout, themeLayout) 
   for (const [name,x,y,w,h,opacity,rotation,mirror] of plan.textures) {
     const img=document.createElement('img');
     img.alt='';
-    img.src=TEXTURE_ROOT+name+'.webp';
+    img.src=TEXTURE_ROOT+name+(name.startsWith('snow')?'.png':'.webp');
     img.className='player-winter-texture';
     img.dataset.winterKind=name.startsWith('snow')?'snow':'frost';
     Object.assign(img.style,{left:x+'px',top:y+'px',width:w+'px',height:h+'px',opacity:String(opacity),transform:'rotate('+rotation+'deg) scaleX('+(mirror?-1:1)+')'});
