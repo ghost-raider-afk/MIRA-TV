@@ -1390,7 +1390,7 @@ export function initialiseSceneEditor() {
       scheduleSceneRender();
     }
     function amountControl(label, key) {
-      const control = compactInput('range', state.scene?.[key] ?? 50, { min:0, max:100, step:5 });
+      const control = compactInput('range', state.scene?.[key] ?? 50, { min:0, max:key === 'winter_piles_percent' ? 200 : 100, step:5 });
       control.setAttribute('aria-label', label);
       const value = document.createElement('output');
       value.textContent = control.value + '%';

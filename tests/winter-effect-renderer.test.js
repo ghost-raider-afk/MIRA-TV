@@ -77,5 +77,28 @@ test('all three controls preserve the approved 50% appearance and vary independe
   assert.ok(frost(stronger)[0][4]>frost(base)[0][4]);
   assert.equal(stronger.flakes,18);
   const max=winterDecorPlan({...scene,winter_piles_percent:100,winter_snow_percent:100,winter_frost_percent:100},viewport,{...roomy,vertical:{scale:1,boxes:Array.from({length:100},(_,i)=>({height:80,bottom:280+i*5}))}},null);
-  assert.ok(max.textures.length<=9+24+32*7);
+  assert.ok(max.textures.length<=7+16+32*5+120);
+});
+
+test('extra piles retain base texture aspect ratio and material up to 200% density',()=>{
+  const roomy={...layout,vertical:{scale:1,boxes:[{height:80,bottom:280}]}};
+  const scene={winter_effect:'snowbanks-and-snow'};
+  const get=amount=>winterDecorPlan({...scene,winter_piles_percent:amount},viewport,roomy,null);
+  const piles=plan=>plan.textures.filter(t=>t[0].startsWith('snow'));
+  const frost=plan=>plan.textures.filter(t=>t[0].startsWith('frost'));
+  const base=get(50), medium=get(100), maximum=get(200);
+  assert.ok(piles(base).length<piles(medium).length);
+  assert.ok(piles(medium).length<piles(maximum).length);
+  assert.deepEqual(get(250),maximum);
+  assert.equal(maximum.flakes,base.flakes);
+  assert.deepEqual(frost(maximum),frost(base));
+  for (const original of piles(base)) assert.ok(piles(maximum).some(t=>JSON.stringify(t)===JSON.stringify(original)));
+  for (const t of piles(maximum)) assert.ok(piles(base).some(s=>
+    t[0]===s[0] && t[5]===s[5] && t[6]===s[6] && t[7]===s[7] &&
+    Math.abs(t[3]/t[4]-s[3]/s[4])<1e-8 && Math.abs(t[2]+t[4]-s[2]-s[4])<1e-8
+  ));
+  const dense={...roomy,vertical:{scale:1,boxes:Array.from({length:100},(_,i)=>({height:80,bottom:280+i*5}))}};
+  const denseBase=winterDecorPlan(scene,viewport,dense,null);
+  const denseMax=winterDecorPlan({...scene,winter_piles_percent:200},viewport,dense,null);
+  assert.ok(denseMax.textures.length-denseBase.textures.length<=120);
 });

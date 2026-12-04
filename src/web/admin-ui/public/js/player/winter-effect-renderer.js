@@ -3,10 +3,11 @@ const BASE_FLAKES = 18;
 const MAX_FLAKES = 24;
 const MAX_DIVIDERS = 32;
 const MAX_ELEMENT_ACCENTS = 12;
+const MAX_EXTRA_PILES = 120;
 const TEXTURE_ROOT = '/brand/winter/';
 
-function percent(value) {
-  return Number.isInteger(value) ? Math.min(100, Math.max(0, value)) / 50 : 1;
+function percent(value, maximum = 100) {
+  return Number.isInteger(value) ? Math.min(maximum, Math.max(0, value)) / 50 : 1;
 }
 
 // Tuples are canonical stage coordinates; no DOM geometry reads or frame loop.
@@ -15,7 +16,7 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
   if (mode !== 'snowbanks' && mode !== 'snowbanks-and-snow') return null;
   const snow = percent(scene.winter_snow_percent);
   const frost = percent(scene.winter_frost_percent);
-  const piles = percent(scene.winter_piles_percent);
+  const piles = percent(scene.winter_piles_percent, 200);
   const flakes = mode === 'snowbanks-and-snow'
     ? Math.ceil(snow <= 1 ? BASE_FLAKES * snow : BASE_FLAKES + (MAX_FLAKES - BASE_FLAKES) * (snow - 1))
     : 0;
@@ -34,14 +35,28 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
     textures.push([key, x, y + (isSnow ? h - height : 0), w, height, Math.min(1, opacity * (isSnow ? .45 + .55 * amount : amount)), rotation, mirror]);
   }
   function u(v) { return v * unit; }
-  // 50% reproduces the approved layout. Lower values choose evenly spaced
-  // groups; higher values fill extra gaps without creating unbounded nodes.
-  function snowGroups(base, extra = []) {
+  // Preserve the approved 50% layout. Additional piles are proportional
+  // copies of the actual base textures, anchored to the same edge.
+  let extraBudget = MAX_EXTRA_PILES;
+  function snowGroups(base, maxExtra = base.length * 2) {
     if (!snow || !piles) return;
+    const start = textures.length;
     const count = Math.ceil(base.length * Math.min(1, piles));
     for (let i=0; i<count; i+=1) base[Math.floor(i*base.length/count)]();
-    const extraCount = Math.ceil(extra.length * Math.max(0, piles-1));
-    for (let i=0; i<extraCount; i+=1) extra[Math.floor(i*extra.length/extraCount)]();
+    const originals = textures.slice(start);
+    if (piles <= 1 || !originals.length) return;
+    const minX = Math.min(...originals.map(t=>t[1]));
+    const maxX = Math.max(...originals.map(t=>t[1]+t[3]));
+    const extraCount = Math.min(extraBudget, Math.ceil(maxExtra*Math.min(1,(piles-1)/3)));
+    extraBudget -= extraCount;
+    for (let i=0; i<extraCount; i+=1) {
+      const k=i%originals.length, pass=Math.floor(i/originals.length);
+      const [key,x,y,w,h,opacity,rotation,mirror]=originals[k%2===0?Math.floor(k/2):originals.length-1-Math.floor(k/2)];
+      const scale=pass%2===0?.88:.96, dir=(k+pass)%2===0?1:-1;
+      const width=w*scale, height=h*scale;
+      const nextX=Math.max(minX,Math.min(maxX-width,x+dir*w*.42+(w-width)/2));
+      textures.push([key,nextX,y+h-height,width,height,opacity,rotation,mirror]);
+    }
   }
   // Edge frost and snow stay in canonical scene coordinates.
   tex('frost2',0,0,W,u(51),.68);
@@ -52,9 +67,6 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
     ()=>tex('snow4',-u(25),H-u(52),W*.344,u(61),.95),
     ()=>tex('snow3',W*.729,H-u(44),W*.281,u(53),.95),
     ()=>tex('snow1',W*.396,H-u(27),W*.177,u(35),.65)
-  ],[
-    ()=>tex('snow2',W*.333,H-u(23),W*.058,u(25),.8),
-    ()=>tex('snow4',W*.603,H-u(24),W*.098,u(28),.82)
   ]);
 
   // The actual menu frame and column widths, not hard-coded preview rectangles.
@@ -68,19 +80,17 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
     tex('frost2',x+w-h/2,y+h/2-edge/2,h,edge,.76,90);
     // Several small, irregular accumulations on each actual table edge.
     const upper=[[0,.14,1],[.15,.095,.64],[.26,.12,.87],[.40,.08,.56],[.50,.14,.82],[.66,.13,.69],[.81,.19,.95]];
-    const upperExtra=[[.13,.035,.43],[.37,.04,.48],[.48,.036,.42],[.79,.035,.43]];
     const upperPile=([pos,width,height],i)=>()=>{
       const depth=topH*height;
       tex('snow'+(i%4+1),x+w*pos-(i===0?u(4):0),y-depth+Math.min(u(4),depth*.5),w*width,depth,.95,0,i%2===1);
     };
-    snowGroups(upper.map(upperPile),upperExtra.map((v,i)=>upperPile(v,i+7)));
+    snowGroups(upper.map(upperPile));
     const lower=[[0,.15,1],[.21,.09,.65],[.42,.13,.8],[.65,.10,.7],[.85,.15,.95]];
-    const lowerExtra=[[.16,.045,.58],[.32,.075,.68],[.57,.065,.63],[.76,.075,.7]];
     const lowerPile=([pos,width,height],i)=>()=>{
       const depth=Math.min(u(20),h*.06)*height;
       tex('snow'+((i+2)%4+1),x+w*pos,y+h-depth+Math.min(u(4),depth*.5),w*width,depth,.90,0,i%2===1);
     };
-    snowGroups(lower.map(lowerPile),lowerExtra.map((v,i)=>lowerPile(v,i+5)));
+    snowGroups(lower.map(lowerPile));
   }
 
   // Small frost at row boundaries, capped irrespective of menu length.
@@ -97,26 +107,20 @@ export function winterDecorPlan(scene, viewport, layout, themeLayout) {
       ()=>tex('snow'+(i%4+1),x-u(3),y-h*.8,Math.min(w*.065,u(78)),h,.82),
       ()=>tex('snow'+((i+2)%4+1),x+w-Math.min(w*.06,u(70)),y-h*.8,Math.min(w*.06,u(70)),h,.80,0,true)
     ];
-    const extra=[];
     if(box.height>=u(35)){
       rowPiles.push(
         ()=>tex('snow'+((i+1)%4+1),x+w*.12,y-h*.55,Math.min(w*.04,u(48)),h*.7,.68),
         ()=>tex('snow'+((i+3)%4+1),x+w*.84,y-h*.55,Math.min(w*.04,u(48)),h*.7,.67,0,true)
       );
-      extra.push(
-        ()=>tex('snow2',x+w*.07,y-h*.5,Math.min(w*.032,u(38)),h*.65,.72),
-        ()=>tex('snow4',x+w*.91,y-h*.5,Math.min(w*.032,u(38)),h*.65,.72,0,true)
-      );
     }
-    snowGroups(rowPiles,extra);
+    snowGroups(rowPiles,rowPiles.length);
   }
 
   function accent(rect) {
     if (!rect || rect.width <= 0 || rect.height <= 0) return;
     const h=Math.min(u(20),rect.height*.12);
     tex('frost1',rect.x,rect.y+rect.height-h*.2,rect.width,h*.55,.65);
-    snowGroups([()=>tex('snow3',rect.x+rect.width*.12,rect.y-h+u(1),rect.width*.55,h,.80)],
-      [()=>tex('snow2',rect.x+rect.width*.76,rect.y-h*.55+u(1),rect.width*.19,h*.55,.75)]);
+    snowGroups([()=>tex('snow3',rect.x+rect.width*.12,rect.y-h+u(1),rect.width*.55,h,.80)]);
   }
   for (const key of ['brand','logo','decor','weather','footer']) accent(themeLayout?.[key]);
   for (const element of (scene.elements || []).filter(e=>e.enabled!==false && !Number(e.rotation_deg) && ['logo','image','text','weather'].includes(e.type)).slice(0,MAX_ELEMENT_ACCENTS)) {

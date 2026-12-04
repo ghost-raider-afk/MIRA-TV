@@ -1099,7 +1099,8 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   await piles.fill('0');
   await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
   await expect(layer.locator('.player-winter-flake')).toHaveCount(18);
-  await piles.fill('75');
+  await expect(piles).toHaveAttribute('max','200');
+  await piles.fill('200');
   await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
   await snow.fill('0');
   await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
@@ -1116,13 +1117,13 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   const saved = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
   expect(saved.draft.scene.winter_effect).toBe('snowbanks-and-snow');
   expect(saved.draft.scene.winter_snow_percent).toBe(25);
-  expect(saved.draft.scene.winter_piles_percent).toBe(75);
+  expect(saved.draft.scene.winter_piles_percent).toBe(200);
   expect(saved.draft.scene.winter_frost_percent).toBe(0);
   await page.reload();
   await page.locator('#scene-editor-background-layer').click();
   await expect(select).toHaveValue('snowbanks-and-snow');
   await expect(snow).toHaveValue('25');
-  await expect(piles).toHaveValue('75');
+  await expect(piles).toHaveValue('200');
   await expect(frost).toHaveValue('0');
   await select.selectOption('off');
   await expect(layer).toHaveCount(0);
