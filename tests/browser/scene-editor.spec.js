@@ -1091,16 +1091,30 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   await expect(layer).toHaveAttribute('data-winter-effect', 'snowbanks');
   await expect(layer.locator('.player-winter-flake')).toHaveCount(0);
   await select.selectOption('snowbanks-and-snow');
-  await expect(layer.locator('.player-winter-flake')).toHaveCount(12);
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(18);
+  const snow = page.getByLabel('Количество снега');
+  const frost = page.getByLabel('Морозный иней');
+  await snow.fill('0');
+  await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
+  await expect(layer.locator('[data-winter-kind="frost"]').first()).toBeVisible();
+  await snow.fill('50');
+  await expect(layer.locator('.player-winter-flake')).toHaveCount(9);
+  await frost.fill('0');
+  await expect(layer.locator('[data-winter-kind="frost"]')).toHaveCount(0);
+  await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
   await Promise.all([
     page.waitForResponse(r => r.url().endsWith(`/api/screens/${screen.id}/draft`) && r.request().method() === 'PUT' && r.ok()),
     page.locator('#scene-editor-save').click()
   ]);
   const saved = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
   expect(saved.draft.scene.winter_effect).toBe('snowbanks-and-snow');
+  expect(saved.draft.scene.winter_snow_percent).toBe(50);
+  expect(saved.draft.scene.winter_frost_percent).toBe(0);
   await page.reload();
   await page.locator('#scene-editor-background-layer').click();
   await expect(select).toHaveValue('snowbanks-and-snow');
+  await expect(snow).toHaveValue('50');
+  await expect(frost).toHaveValue('0');
   await select.selectOption('off');
   await expect(layer).toHaveCount(0);
 });

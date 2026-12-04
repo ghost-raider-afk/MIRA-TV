@@ -132,3 +132,14 @@ test('optional winter decoration is validated and legacy scenes stay unchanged',
   }
   assert.throws(() => sceneInput({ winter_effect:'unbounded' }), /неподдерживаемое значение/);
 });
+
+test('winter intensity is independently bounded and omitted from disabled/default scenes', () => {
+  const scene=sceneInput({winter_effect:'snowbanks-and-snow',winter_snow_percent:0,winter_frost_percent:45});
+  assert.equal(scene.winter_snow_percent,0);
+  assert.equal(scene.winter_frost_percent,45);
+  assert.deepEqual(sceneInput({winter_effect:'off',winter_snow_percent:30,winter_frost_percent:40}),{version:1,elements:[]});
+  for(const key of ['winter_snow_percent','winter_frost_percent']) {
+    assert.throws(()=>sceneInput({winter_effect:'snowbanks',[key]:101}), /от 0 до 100/);
+    assert.throws(()=>sceneInput({winter_effect:'snowbanks',[key]:-1}), /от 0 до 100/);
+  }
+});

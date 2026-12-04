@@ -576,7 +576,9 @@ export function initialiseSceneEditor() {
         payload.background = {
           background_color: state.settings.background_color || '#101828',
           background_image_url: state.settings.background_image_url || '',
-          winter_effect: state.scene?.winter_effect || 'off'
+          winter_effect: state.scene?.winter_effect || 'off',
+          winter_snow_percent: state.scene?.winter_snow_percent ?? 100,
+          winter_frost_percent: state.scene?.winter_frost_percent ?? 100
         };
       } else if (kind !== 'saved-theme') {
         const current = state.scene?.elements?.find((item) => item.id === sceneElement?.id);
@@ -1376,19 +1378,52 @@ export function initialiseSceneEditor() {
     effectsPanel.className = 'scene-editor-inspector-panel';
     const winter = document.createElement('select');
     winter.add(new Option('Выключен', 'off'));
-    winter.add(new Option('Сугробчики', 'snowbanks'));
-    winter.add(new Option('Сугробчики + лёгкий снег', 'snowbanks-and-snow'));
+    winter.add(new Option('Сугробчики и иней', 'snowbanks'));
+    winter.add(new Option('Сугробчики, иней и лёгкий снег', 'snowbanks-and-snow'));
     winter.value = state.scene?.winter_effect || 'off';
-    winter.addEventListener('change', () => {
-      history.checkpoint();
-      if (winter.value === 'off') delete state.scene.winter_effect;
-      else state.scene.winter_effect = winter.value;
+    const amountControls = [];
+    function setWinterDirty() {
       state.dirty = true;
       state.revision += 1;
       setDirty();
       scheduleSceneRender();
+    }
+    function amountControl(label, key) {
+      const control = compactInput('range', state.scene?.[key] ?? 100, { min:0, max:100, step:5 });
+      control.setAttribute('aria-label', label);
+      const value = document.createElement('output');
+      value.textContent = control.value + '%';
+      const field = makeField(label, control);
+      field.append(value);
+      control.disabled = winter.value === 'off';
+      amountControls.push({control,value,key});
+      checkpointControl(control);
+      control.addEventListener('input', () => {
+        value.textContent = control.value + '%';
+        const amount = Number(control.value);
+        if (amount === 100) delete state.scene[key];
+        else state.scene[key] = amount;
+        setWinterDirty();
+      });
+      return field;
+    }
+    effectsPanel.append(makeField('Зимний декор', winter),
+      amountControl('Количество снега', 'winter_snow_percent'),
+      amountControl('Морозный иней', 'winter_frost_percent'));
+    winter.addEventListener('change', () => {
+      history.checkpoint();
+      const off = winter.value === 'off';
+      if (off) {
+        delete state.scene.winter_effect;
+        for (const {control,value,key} of amountControls) {
+          delete state.scene[key];
+          control.value = '100';
+          value.textContent = '100%';
+        }
+      } else state.scene.winter_effect = winter.value;
+      amountControls.forEach(({control}) => { control.disabled = off; });
+      setWinterDirty();
     });
-    effectsPanel.append(makeField('Зимний декор', winter));
     effects.append(effectsSummary, effectsPanel);
     stack.append(appearance, effects, multiScreenApplyGroup('background'));
     propertiesRoot.append(stack);

@@ -326,7 +326,11 @@ export function createScreensRouter({ store, config, realtime }) {
             background_image_url: background.background_image_url ?? nextSettings.background_image_url
           }, settingsOptions(config));
           if (Object.hasOwn(background, 'winter_effect')) {
-            nextScene = sceneInput({ ...nextScene, winter_effect: background.winter_effect }, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
+            nextScene = sceneInput({
+              ...nextScene, winter_effect: background.winter_effect,
+              winter_snow_percent: background.winter_snow_percent ?? 100,
+              winter_frost_percent: background.winter_frost_percent ?? 100
+            }, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
           }
           if (previousBackground && previousBackground !== nextSettings.background_image_url) droppedBackgrounds.push(previousBackground);
         } else if (kind === 'theme') {

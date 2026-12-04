@@ -287,7 +287,13 @@ export function sceneInput(value, { maxWidth = 1920, maxHeight = 1080 } = {}) {
     ids.add(element.id);
   }
   const winterEffect = enumValue(source.winter_effect, 'scene.winter_effect', new Set(['off', 'snowbanks', 'snowbanks-and-snow']), 'off');
-  return Object.freeze({ version: SCENE_VERSION, elements, ...(winterEffect === 'off' ? {} : { winter_effect: winterEffect }) });
+  const snow = integer(source.winter_snow_percent, 'scene.winter_snow_percent', 100, 0, 100);
+  const frost = integer(source.winter_frost_percent, 'scene.winter_frost_percent', 100, 0, 100);
+  return Object.freeze({ version: SCENE_VERSION, elements, ...(winterEffect === 'off' ? {} : {
+    winter_effect: winterEffect,
+    ...(snow === 100 ? {} : { winter_snow_percent: snow }),
+    ...(frost === 100 ? {} : { winter_frost_percent: frost })
+  }) });
 }
 
 export const SCENE_ELEMENT_TYPES = Object.freeze([...ELEMENT_TYPES]);
