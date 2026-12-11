@@ -2,7 +2,7 @@ import { API } from '../core/config.js';
 import { api } from '../core/api.js';
 import { clearMessage, element, setMessage, setPending } from '../core/dom.js';
 import { showToast } from '../core/toasts.js';
-import { formatDate } from '../core/presentation.js';
+import { formatDate, siteCalendarDay } from '../core/presentation.js';
 
 const SEVERITY_LABELS = Object.freeze({ success: 'Успешно', warning: 'Предупреждение', error: 'Ошибка', info: 'Информация' });
 const CATEGORY_LABELS = Object.freeze({
@@ -29,7 +29,7 @@ function eventActionLabel(event) {
     const operation=action.split('.').pop();
     return CRM_ACTIONS[operation] || 'Работа с заявкой';
   }
-  return action;
+  return SCREEN_ACTIONS[action] || action;
 }
 function eventMessage(event) {
   const action=String(event.action || '');
@@ -46,6 +46,33 @@ function eventMessage(event) {
     return 'Заявка №'+id+' '+phrase+actor+'.';
   }
   return old;
+}
+
+const SCREEN_ACTIONS = Object.freeze({
+  'device.authorized':'Разрешение подключения ТВ',
+  'device.reassigned':'Замена ТВ',
+  'device.revoked':'Отключение ТВ',
+  'screen.force_applied':'Полная синхронизация ТВ'
+});
+
+function screenEventContext(event) {
+  if (event.entity_type !== 'screen' || !Object.hasOwn(SCREEN_ACTIONS, event.action)) return null;
+  const screenId = String(event.entity_id ?? '');
+  const location = String(metadataValue(event, 'location_name') || '').trim();
+  const context = document.createElement('span');
+  context.className = 'event-screen-context';
+  context.textContent = 'Точка: ' + (location || 'не определена');
+  if (/^[1-9][0-9]*$/.test(screenId) && Number.isSafeInteger(Number(screenId))) {
+    context.append(document.createTextNode(' · ID монитора: ' + screenId + ' · '));
+    const link = document.createElement('a');
+    link.href = '/screens?manage=' + encodeURIComponent(screenId);
+    link.textContent = 'Открыть монитор';
+    link.setAttribute('aria-label', 'Открыть монитор ID ' + screenId);
+    context.append(link);
+  } else {
+    context.append(document.createTextNode(' · ID монитора не указан'));
+  }
+  return context;
 }
 
 function eventCard(event) {
@@ -87,6 +114,8 @@ function eventCard(event) {
     meta.append(line);
   }
 
+  const screenContext = screenEventContext(event);
+  if (screenContext) meta.prepend(screenContext);
   article.append(head, message, meta);
   if (event.details) {
     const details = document.createElement('details');
@@ -100,18 +129,10 @@ function eventCard(event) {
   return article;
 }
 
-function eventDay(event) {
-  const date = new Date(event?.created_at || 0);
-  if (!Number.isFinite(date.getTime())) return { key:'unknown', label:'Без даты' };
-  const key = [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const label = new Intl.DateTimeFormat('ru-RU',{ day:'2-digit',month:'long',year:'numeric' }).format(date);
-  return { key,label };
-}
-
 function groupedEvents(items) {
   const groups = [];
   for (const item of items) {
-    const day = eventDay(item);
+    const day = siteCalendarDay(item.created_at);
     let group = groups[groups.length - 1];
     if (!group || group.key !== day.key) {
       group = { ...day, items:[] };

@@ -24,16 +24,16 @@
                   <button class="button button-secondary" id="product-detail-delete" type="button">Удалить</button>
                 </div>
                 <div class="catalog-detail-tabs" role="tablist" aria-label="Раздел карточки">
-                  <button type="button" class="is-active" role="tab" data-product-detail-tab="info" aria-selected="true">Данные</button>
-                  <button type="button" role="tab" data-product-detail-tab="history" aria-selected="false">История</button>
-                  <button type="button" role="tab" data-product-detail-tab="usage" aria-selected="false">Где используется</button>
+                  <button type="button" class="is-active" role="tab" id="product-tab-info" data-product-detail-tab="info" aria-selected="true" aria-controls="product-panel-info" tabindex="0">Данные</button>
+                  <button type="button" role="tab" id="product-tab-history" data-product-detail-tab="history" aria-selected="false" aria-controls="product-panel-history" tabindex="-1">История</button>
+                  <button type="button" role="tab" id="product-tab-usage" data-product-detail-tab="usage" aria-selected="false" aria-controls="product-panel-usage" tabindex="-1">Где используется</button>
                 </div>
-                <dl class="catalog-detail-fields" data-product-detail-panel="info" id="product-detail-info"></dl>
-                <section class="catalog-detail-panel" data-product-detail-panel="history" hidden>
+                <section id="product-panel-info" role="tabpanel" aria-labelledby="product-tab-info" data-product-detail-panel="info" tabindex="0"><dl class="catalog-detail-fields" id="product-detail-info"></dl></section>
+                <section class="catalog-detail-panel" id="product-panel-history" role="tabpanel" aria-labelledby="product-tab-history" data-product-detail-panel="history" tabindex="0" hidden>
                   <div id="product-detail-history" class="catalog-history-list"></div>
                   <button class="button button-secondary" id="product-history-more" type="button" hidden>Показать ещё</button>
                 </section>
-                <section class="catalog-detail-panel" data-product-detail-panel="usage" hidden>
+                <section class="catalog-detail-panel" id="product-panel-usage" role="tabpanel" aria-labelledby="product-tab-usage" data-product-detail-panel="usage" tabindex="0" hidden>
                   <div id="product-detail-usage" class="catalog-usage-list"></div>
                 </section>
               </section>

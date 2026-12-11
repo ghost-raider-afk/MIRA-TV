@@ -1,7 +1,7 @@
 import { API } from '../core/config.js';
 import { api } from '../core/api.js';
 import { state } from '../core/state.js';
-import { formatDate } from '../core/presentation.js';
+import { formatDate, formatSiteDateTime, siteTimezone } from '../core/presentation.js';
 
 const RANGE_LABELS = Object.freeze({ '1h':'1 час', '24h':'24 часа', '7d':'7 дней', '30d':'30 дней' });
 let activeRange = '1h';
@@ -90,11 +90,10 @@ function axisValue(value, step) {
 }
 
 function axisTime(timestamp) {
-  const date = new Date(timestamp);
   if (activeRange === '7d' || activeRange === '30d') {
-    return date.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit' });
+    return formatSiteDateTime(timestamp, { day:'2-digit', month:'2-digit' });
   }
-  return date.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+  return formatSiteDateTime(timestamp, { hour:'2-digit', minute:'2-digit' });
 }
 
 // The same time and value geometry is used by all three telemetry graphs.
@@ -114,7 +113,7 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
   const svg = svgNode('svg', {
     viewBox:'0 0 ' + width + ' ' + height,
     role:'img',
-    'aria-label':config.aria
+    'aria-label':config.aria + ' · ' + siteTimezone()
   });
   svg.classList.add('dashboard-sparkline');
 
@@ -209,9 +208,7 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
       dot.setAttribute('cx', String(closest.x));
       dot.setAttribute('cy', String(closest.y));
       dot.setAttribute('visibility', 'visible');
-      tooltip.textContent = new Date(closest.time).toLocaleString('ru-RU', {
-        day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
-      }) + ' · ' + config.format(closest.value);
+      tooltip.textContent = formatDate(closest.time) + ' · ' + config.format(closest.value);
       tooltip.style.left = Math.max(22, Math.min(78, closest.x / width * 100)) + '%';
       tooltip.hidden = false;
     };
@@ -440,7 +437,7 @@ async function loadDashboard() {
   renderProblems(Array.isArray(data.problems) ? data.problems : []);
 
   const updated = document.querySelector('[data-dashboard-updated]');
-  if (updated) updated.textContent = `Обновлено ${new Date(data.generated_at || Date.now()).toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' })}`;
+  if (updated) updated.textContent = `Обновлено ${formatSiteDateTime(data.generated_at || Date.now(), { hour:'2-digit', minute:'2-digit' })} · ${siteTimezone()}`;
 }
 
 function scheduleRefresh() {

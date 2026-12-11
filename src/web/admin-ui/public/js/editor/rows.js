@@ -285,10 +285,18 @@ function sectionInlineControl(editorState, row, options) {
   input.dataset.previewSectionInput = row.id;
   input.maxLength = 100;
   input.value = row.name || '';
+  input.title = input.value;
   input.placeholder = 'Название раздела';
   input.setAttribute('aria-label', `Название раздела ${row.name || ''}`);
+  const fullName = document.createElement('span');
+  fullName.className = 'editor-preview-section-full-name';
+  fullName.textContent = input.value;
+  fullName.setAttribute('aria-hidden', 'true');
   input.addEventListener('focus', () => activateRow(editorState, row.id, options));
   input.addEventListener('input', () => {
+    input.title = input.value;
+    fullName.textContent = input.value;
+    input.setAttribute('aria-label', `Название раздела ${input.value}`);
     updateRow(editorState, row.id, { name: input.value });
     options.onVisualChange?.();
   });
@@ -315,7 +323,7 @@ function sectionInlineControl(editorState, row, options) {
     ));
   });
   sort.classList.add('editor-preview-sort');
-  shell.append(input, type, sort);
+  shell.append(input, type, sort, fullName);
   return shell;
 }
 
