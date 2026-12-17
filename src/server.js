@@ -229,13 +229,13 @@ export async function createApp(config = loadConfig(), { store: suppliedStore } 
   await initialiseStore(store, config);
   await recoverRuntimeState(store, config);
   const realtime = createPlayerRealtime({ store });
-  const requestNotifications = createRequestNotificationHub(store.pool);
+  const resolveSession = createSessionResolver(store, config);
+  const requestNotifications = createRequestNotificationHub(store.pool, { resolveSession });
   const weatherService = createWeatherService({ store, config, logger });
   const app = express();
   configureSecurity(app, config);
   mountPublicRoutes(app, { store, config, realtime, weatherService });
   app.use('/api/auth', protectStateChangingRequest, createAuthRouter({ store, config }));
-  const resolveSession = createSessionResolver(store, config);
   const { requireApiSession, requirePageSession, requireApiRole, requirePageRole } = createSessionMiddleware(resolveSession);
   const dependencies = { store, config, realtime, weatherService, requestNotifications };
   mountProtectedApi(app, dependencies, requireApiSession, requireApiRole);

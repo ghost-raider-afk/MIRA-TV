@@ -51,16 +51,16 @@ test('live push sends only to the authenticated username',async()=>{
   const client=new EventEmitter();
   client.query=async()=>({rows:[]});
   client.release=()=>{};
-  const hub=createRequestNotificationHub({connect:async()=>client});
+  const hub=createRequestNotificationHub({connect:async()=>client}, { resolveSession: async request => request.session });
   hub.start();
   await new Promise(resolve=>setImmediate(resolve));
   function subscribe(username) {
-    const request=new EventEmitter();
+    const request = { session: { sub: username, exp: Math.floor(Date.now() / 1000) + 3600 } };
     const output=[];
-    const response={
+    const response = Object.assign(new EventEmitter(), {
       status(){return this;},set(){return this;},flushHeaders(){},
-      write(value){output.push(value);},end(){}
-    };
+      write(value){output.push(value);return true;},end(){}
+    });
     hub.subscribe(username,request,response);
     return output;
   }
@@ -80,4 +80,93 @@ test('approved sound is generated in browser from fixed note synthesis only',()=
   assert.doesNotMatch(src,/\.mp3|\.wav|audio-cdn|microsoft\.com/);
   assert.match(src,/items\.forEach\(requestToast\)/);
   assert.match(src,/\.slice\(0,3\)/);
+});
+
+test('notification backpressure disconnects only the stalled web stream', async () => {
+  const client = new EventEmitter();
+  client.query = async () => ({ rows: [] });
+  client.release = () => {};
+  const hub = createRequestNotificationHub({ connect: async () => client }, {
+    resolveSession: async request => request.session
+  });
+  const subscribe = (username, slow = false) => {
+    const request = { session: { sub: username, exp: Math.floor(Date.now() / 1000) + 3600 } };
+    const response = Object.assign(new EventEmitter(), {
+      output: [],
+      destroyed: false,
+      status() { return this; },
+      set() { return this; },
+      flushHeaders() {},
+      write(value) {
+        this.output.push(value);
+        return !slow || !value.includes('event: changed');
+      },
+      destroy() { this.destroyed = true; this.emit('close'); },
+      end() { this.emit('close'); }
+    });
+    hub.subscribe(username, request, response);
+    return response;
+  };
+  hub.start();
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    const slow = subscribe('manager', true);
+    const healthy = subscribe('manager');
+    for (let i = 0; i < 3; i++) {
+      client.emit('notification', { channel: 'mira_request_notifications', payload: 'manager' });
+    }
+    assert.equal(slow.destroyed, true);
+    assert.equal(slow.output.filter(value => value.includes('event: changed')).length, 1);
+    assert.equal(healthy.destroyed, false);
+    assert.equal(healthy.output.filter(value => value.includes('event: changed')).length, 3);
+  } finally {
+    hub.close();
+  }
+});
+
+test('notification heartbeat revalidates existing web sessions and removes revoked streams', async (t) => {
+  t.mock.timers.enable({ apis: ['setInterval'] });
+  const client = new EventEmitter();
+  client.query = async () => ({ rows: [] });
+  client.release = () => {};
+  const revoked = new Set();
+  const hub = createRequestNotificationHub({ connect: async () => client }, {
+    resolveSession: async request => revoked.has(request.session.sub) ? null : request.session
+  });
+  function subscribe(username, exp = Math.floor(Date.now() / 1000) + 3600) {
+    const request = { session: { sub: username, exp } };
+    const response = Object.assign(new EventEmitter(), {
+      output: [],
+      ended: false,
+      status() { return this; },
+      set() { return this; },
+      flushHeaders() {},
+      write(value) { this.output.push(value); return true; },
+      end() { this.ended = true; this.emit('close'); }
+    });
+    hub.subscribe(username, request, response);
+    return { request, response };
+  }
+  hub.start();
+  try {
+    await new Promise(resolve => setImmediate(resolve));
+    const active = subscribe('active');
+    const invalid = subscribe('revoked');
+    const expired = subscribe('expired');
+    expired.request.session.exp = Math.floor(Date.now() / 1000) - 1;
+    revoked.add('revoked');
+    t.mock.timers.tick(45000);
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(invalid.response.ended, true);
+    assert.equal(expired.response.ended, true);
+    assert.equal(active.response.ended, false);
+    assert.ok(active.response.output.includes(': heartbeat\n\n'));
+    client.emit('notification', { channel: 'mira_request_notifications', payload: 'revoked' });
+    assert.equal(invalid.response.output.some(value => value.includes('event: changed')), false);
+    client.emit('notification', { channel: 'mira_request_notifications', payload: 'active' });
+    assert.ok(active.response.output.some(value => value.includes('event: changed')));
+  } finally {
+    hub.close();
+    t.mock.timers.reset();
+  }
 });
