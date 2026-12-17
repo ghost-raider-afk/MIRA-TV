@@ -9,6 +9,7 @@ import {
   effectiveDeviceSessionTtlDays,
   parseReserveCode,
   parseScanPayload,
+  remoteAddress,
   rotatedDeviceSessionToken,
   tokenHash
 } from '../src/services/device-session-service.js';
@@ -91,4 +92,15 @@ test('device cookie is HttpOnly, strict and secure independently from admin sess
   assert.match(cookie, /SameSite=Strict/);
   assert.match(cookie, /Secure/);
   assert.match(cookie, /Max-Age=2592000/);
+});
+
+test('device diagnostics use the trusted request address rather than raw forwarded headers', () => {
+  const request = {
+    headers: { 'x-forwarded-for': '203.0.113.11, 198.51.100.22' },
+    ip: '198.51.100.22',
+    socket: { remoteAddress: '192.0.2.33' }
+  };
+  assert.equal(remoteAddress(request), '198.51.100.22');
+  assert.equal(remoteAddress({ headers: request.headers, socket: request.socket }), '192.0.2.33');
+  assert.equal(remoteAddress({ headers: request.headers }), '');
 });
