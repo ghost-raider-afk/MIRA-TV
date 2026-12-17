@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import test from 'node:test';
 
@@ -110,4 +112,55 @@ test('failed update diagnostics are captured before rollback removes the unhealt
   );
   assert.match(source, /docker compose up -d --build --wait \|\| recover_failed_update 'docker compose up --build --wait'/);
   assert.match(source, /wait_ready \|\| recover_failed_update 'wait \/readyz'/);
+});
+
+test('fresh install records the selected release version, not the bootstrap version', async () => {
+  const source = await readFile('mira-tv.sh', 'utf8');
+  const writeEnv = source.match(/^write_env\(\) \{[\s\S]*?^\}/m)?.[0];
+  const mergeDefaults = source.match(/^merge_env_defaults\(\) \{[\s\S]*?^\}/m)?.[0];
+  assert.ok(writeEnv);
+  assert.ok(mergeDefaults);
+  assert.ok(source.includes('write_env "$domain" "$email" "$admin" "$admin_password" "${tag#v}"'));
+  const root = await mkdtemp(join(tmpdir(), 'mira-install-version-'));
+  try {
+    const installDir = join(root, 'install');
+    const persistDir = join(root, 'persist');
+    await mkdir(installDir);
+    await mkdir(persistDir);
+    const example = [
+      'MIRA_TV_VERSION=1.99.0',
+      'MIRA_TV_DOMAIN=example.test',
+      'MIRA_TV_ACME_EMAIL=admin@example.test',
+      'POSTGRES_PASSWORD=placeholder',
+      'SESSION_SECRET=placeholder',
+      'BOOTSTRAP_ADMIN_USERNAME=admin',
+      'BOOTSTRAP_ADMIN_PASSWORD=placeholder',
+      ''
+    ].join('\n');
+    await writeFile(join(installDir, '.env.example'), example);
+    const script = [
+      'set -Eeuo pipefail',
+      'SCRIPT_VERSION=1.98.0',
+      'INSTALL_DIR="$1"',
+      'PERSIST_DIR="$2"',
+      'PERSIST_ENV="$PERSIST_DIR/install.env"',
+      'random_hex() { printf test-generated-value; }',
+      'persist_env() { cp "$INSTALL_DIR/.env" "$PERSIST_ENV"; }',
+      mergeDefaults,
+      writeEnv,
+      'write_env mira.example.test admin@example.test admin test-password 1.99.0'
+    ].join('\n');
+    const run = () => spawnSync('bash', ['-c', script, 'test', installDir, persistDir], { encoding: 'utf8' });
+    const first = run();
+    assert.equal(first.status, 0, first.stderr);
+    assert.match(await readFile(join(installDir, '.env'), 'utf8'), /^MIRA_TV_VERSION=1\.99\.0$/m);
+    await writeFile(join(persistDir, 'install.env'), example.replace('1.99.0', '1.97.0').replace('POSTGRES_PASSWORD=placeholder', 'POSTGRES_PASSWORD=keep-existing'));
+    const restored = run();
+    assert.equal(restored.status, 0, restored.stderr);
+    const env = await readFile(join(installDir, '.env'), 'utf8');
+    assert.match(env, /^MIRA_TV_VERSION=1\.99\.0$/m);
+    assert.match(env, /^POSTGRES_PASSWORD=keep-existing$/m);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
 });
