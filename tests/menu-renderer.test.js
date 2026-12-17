@@ -222,3 +222,18 @@ test('approved branded theme retains two prices regardless of classic visibility
   const on=render();
   assert.equal(off,on);
 });
+
+test('canonical SVG escapes user-supplied catalog and section text rather than creating markup', () => {
+  const input = state(1);
+  input.rows[0].name = '<g onload="x">A&B</g>';
+  const model = buildRenderModel(input, { width: 1920, height: 1080 });
+  const lines = buildDisplayLines(model, {
+    products: [{ ...product, name: '<script>x</script>', producer: '<img onerror="x">' }]
+  });
+  const layout = buildRenderLayout(model, lines);
+  const svg = buildTableSvg(model, lines, layout);
+  assert.doesNotMatch(svg, /<script\b|<img\b|<g onload=|<\/script>/i);
+  assert.match(svg, /&lt;g onload=&quot;x&quot;&gt;A&amp;B&lt;\/g&gt;/);
+  assert.match(svg, /&lt;script&gt;x&lt;\/script&gt;/);
+  assert.match(svg, /&lt;img onerror=&quot;x&quot;&gt;/);
+});
