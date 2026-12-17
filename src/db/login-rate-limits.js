@@ -48,12 +48,11 @@ export function createLoginRateLimitsRepository(pool) {
       return rows.map(normaliseLimit);
     },
 
-    async clearLoginRateLimits(identityKeyHash, ipKeyHash) {
+    async clearLoginRateLimits(identityKeyHash) {
       const { rowCount } = await pool.query(
         `DELETE FROM login_rate_limits
-          WHERE (scope = 'identity' AND key_hash = $1)
-             OR (scope = 'ip' AND key_hash = $2)`,
-        [identityKeyHash, ipKeyHash]
+          WHERE scope = 'identity' AND key_hash = $1`,
+        [identityKeyHash]
       );
       return rowCount;
     }

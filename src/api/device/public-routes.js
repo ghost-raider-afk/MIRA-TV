@@ -6,6 +6,7 @@ import {
   createActivationCredentials,
   deterministicDeviceSessionToken,
   deviceSessionCookie,
+  deviceSessionExpiresAt,
   deviceSessionTokenFromRequest,
   remoteAddress,
   tokenHash,
@@ -183,7 +184,7 @@ async function resolveAuthorizedActivation(store, config, id, secret) {
       authorizedBy: activation.approved_by
     });
     const sessionId = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + config.deviceSessionTtlDays * 86_400_000).toISOString();
+    const expiresAt = deviceSessionExpiresAt(config);
     await tx.createDeviceSession({ id: sessionId, deviceId: device.id, tokenHash: rawTokenHash, expiresAt });
     const consumed = await tx.markDeviceActivationConsumed(activation.id, device.id, sessionId);
     if (!consumed) throw new Error('Не удалось завершить авторизацию телевизора.');

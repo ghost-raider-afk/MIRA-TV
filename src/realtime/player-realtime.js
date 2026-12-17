@@ -336,7 +336,10 @@ export function createPlayerRealtime({ store }) {
     server.on('upgrade', async (request, socket, head) => {
       try {
         const url = new URL(request.url || '/', 'http://localhost');
-        if (url.pathname !== '/ws/device') return;
+        if (url.pathname !== '/ws/device') {
+          socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n', () => socket.destroy());
+          return;
+        }
         const session = await authenticate(request);
         if (!session) {
           socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');

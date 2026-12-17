@@ -8,6 +8,7 @@ import { createUsersRepository } from '../src/db/users.js';
 import {
   createSessionCredentials,
   createSessionResolver,
+  parseCookies,
   SESSION_COOKIE,
   sessionCookie,
   verifySession
@@ -129,4 +130,20 @@ test('session cookie remains HttpOnly, strict and secure', () => {
   assert.match(cookie, /HttpOnly/);
   assert.match(cookie, /SameSite=Strict/);
   assert.match(cookie, /Secure/);
+});
+
+test('malformed cookies do not invalidate independent well-formed session cookies', async () => {
+  const user = { username: 'admin', session_version: 1 };
+  const credentials = createSessionCredentials(user, config);
+  const resolve = createSessionResolver({
+    async getActiveWebSessionByHash(hash) {
+      return hash === credentials.tokenHash ? user : null;
+    },
+    async getActiveUser() { return user; }
+  }, config);
+  const request = { headers: { cookie: `broken=%E0%A4%A; ${SESSION_COOKIE}=${credentials.token}; label=a%20b` } };
+  assert.equal(parseCookies(request).label, 'a b');
+  assert.equal(Object.hasOwn(parseCookies(request), 'broken'), false);
+  assert.equal((await resolve(request))?.sub, 'admin');
+  assert.equal(await resolve({ headers: { cookie: `${SESSION_COOKIE}=%ZZ` } }), null);
 });
