@@ -31,14 +31,13 @@ function persistentStoreMock() {
           : { scope, key_hash: hash, attempts: 1, expires_at: expiresAt, updated_at: now });
       }
     },
-    async clearLoginRateLimits(identityKeyHash, ipKeyHash) {
+    async clearLoginRateLimits(identityKeyHash) {
       entries.delete(key('identity', identityKeyHash));
-      entries.delete(key('ip', ipKeyHash));
     }
   };
 }
 
-test('login limiter blocks after configured number of failures and resets on success', async () => {
+test('login limiter blocks after configured number of failures and resets identity on success', async () => {
   const limiter = createLoginLimiter({
     store: persistentStoreMock(),
     keySecret: 'login-limiter-test-secret'.repeat(2),
@@ -65,4 +64,27 @@ test('login limiter blocks after configured number of failures and resets on suc
   const allowed = responseMock();
   await limiter.middleware(request, allowed, () => { nextCalls += 1; });
   assert.equal(nextCalls, 3);
+});
+
+test('successful login leaves the shared IP failure budget intact', async () => {
+  const limiter = createLoginLimiter({
+    store: persistentStoreMock(),
+    keySecret: 'login-limiter-test-secret'.repeat(2),
+    maxAttempts: 8,
+    ipMaxAttempts: 3,
+    windowMinutes: 15
+  });
+  const request = (username) => ({ ip: '127.0.0.1', body: { username } });
+  await limiter.recordFailure(request('first'));
+  await limiter.recordFailure(request('second'));
+  const allowed = responseMock();
+  let nextCalled = false;
+  await limiter.middleware(request('valid-user'), allowed, () => { nextCalled = true; });
+  assert.equal(nextCalled, true);
+  await limiter.recordSuccess(request('valid-user'));
+  await limiter.recordFailure(request('third'));
+
+  const blocked = responseMock();
+  await limiter.middleware(request('fourth'), blocked, () => assert.fail('IP limit was reset'));
+  assert.equal(blocked.statusCode, 429);
 });
