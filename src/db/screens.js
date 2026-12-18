@@ -146,12 +146,6 @@ export function createScreensRepository(pool) {
         jsonValue(row.settings_json, {}),
         jsonValue(row.scene_json, { version: 1, elements: [] })
       )))];
-    },
-    async screensUsingCatalog(kind, catalogId) {
-      const column = kind === 'product' ? 'product_id' : 'packaging_id';
-      const { rows } = await pool.query('SELECT d.screen_id, d.rows_json, s.name AS screen_name, l.name AS location_name FROM screen_drafts d JOIN screens s ON s.id=d.screen_id JOIN locations l ON l.id=s.location_id');
-      return rows.filter((row) => jsonValue(row.rows_json, []).some((item) => Number(item?.[column]) === Number(catalogId)))
-        .map((row) => ({ screen_id:Number(row.screen_id), screen_name:row.screen_name, location_name:row.location_name }));
     }
   });
 }
