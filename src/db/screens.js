@@ -19,13 +19,10 @@ function collectAssetUrls(value, prefixes, result = new Set()) {
   return result;
 }
 
-function sceneAssetUrls(scene) {
-  return [...collectAssetUrls(scene, ['/site-assets/scene/','/site-assets/content/'])];
-}
-
-function contentAssetUrls(...values) {
+function storedAssetUrls(row, prefixes) {
   const result = new Set();
-  for (const value of values) collectAssetUrls(value, ['/site-assets/content/'], result);
+  collectAssetUrls(jsonValue(row.settings_json, {}), prefixes, result);
+  collectAssetUrls(jsonValue(row.scene_json, { version: 1, elements: [] }), prefixes, result);
   return [...result];
 }
 
@@ -120,32 +117,26 @@ export function createScreensRepository(pool) {
     },
     async isScreenBackgroundReferenced(url) {
       if (!url) return false;
-      const { rows } = await pool.query('SELECT settings_json FROM screen_drafts UNION ALL SELECT settings_json FROM menu_theme_templates');
-      return rows.some((row) => jsonValue(row.settings_json, {}).background_image_url === url);
+      const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
+      return rows.some((row) => storedAssetUrls(row, ['/site-assets/screens/', '/site-assets/content/']).includes(url));
     },
     async isSceneAssetReferenced(url) {
       if (!url) return false;
-      const { rows } = await pool.query('SELECT scene_json FROM screen_drafts UNION ALL SELECT scene_json FROM menu_theme_templates');
-      return rows.some((row) => sceneAssetUrls(jsonValue(row.scene_json, { version: 1, elements: [] })).includes(url));
+      const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
+      return rows.some((row) => storedAssetUrls(row, ['/site-assets/scene/', '/site-assets/content/']).includes(url));
     },
     async listSceneAssetReferences() {
-      const { rows } = await pool.query('SELECT scene_json FROM screen_drafts UNION ALL SELECT scene_json FROM menu_theme_templates');
-      return [...new Set(rows.flatMap((row) => sceneAssetUrls(jsonValue(row.scene_json, { version: 1, elements: [] }))))];
+      const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
+      return [...new Set(rows.flatMap((row) => storedAssetUrls(row, ['/site-assets/scene/', '/site-assets/content/'])))];
     },
     async isContentAssetReferenced(url) {
       if (!url || !String(url).startsWith('/site-assets/content/')) return false;
       const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
-      return rows.some((row) => contentAssetUrls(
-        jsonValue(row.settings_json, {}),
-        jsonValue(row.scene_json, { version: 1, elements: [] })
-      ).includes(url));
+      return rows.some((row) => storedAssetUrls(row, ['/site-assets/content/']).includes(url));
     },
     async listContentAssetReferences() {
       const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
-      return [...new Set(rows.flatMap((row) => contentAssetUrls(
-        jsonValue(row.settings_json, {}),
-        jsonValue(row.scene_json, { version: 1, elements: [] })
-      )))];
+      return [...new Set(rows.flatMap((row) => storedAssetUrls(row, ['/site-assets/content/'])))];
     },
     async screensUsingCatalog(kind, catalogId) {
       const column = kind === 'product' ? 'product_id' : 'packaging_id';
