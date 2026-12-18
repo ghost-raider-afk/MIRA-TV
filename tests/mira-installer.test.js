@@ -58,9 +58,11 @@ test('installer opens the menu by default and can elevate a process-substitution
   assert.match(source, /sudo bash "\$tmp" "\$action"/);
   assert.match(source, /5\) Логи/);
 
-  const bootstrap = 'bash <(curl -Ls https://raw.githubusercontent.com/ghost-raider-afk/MIRA-TV/main/mira-tv.sh)';
-  assert.ok(readme.includes(bootstrap));
-  assert.ok(installation.includes(bootstrap));
+  for (const document of [readme, installation]) {
+    assert.match(document, /https:\/\/api\.github\.com\/repos\/ghost-raider-afk\/MIRA-TV\/releases\/latest/);
+    assert.ok(document.includes('https://raw.githubusercontent.com/ghost-raider-afk/MIRA-TV/$tag/mira-tv.sh'));
+    assert.doesNotMatch(document, /raw\.githubusercontent\.com\/ghost-raider-afk\/MIRA-TV\/main\/mira-tv\.sh/);
+  }
 });
 
 test('installer update is one guarded flow with temporary backup and automatic rollback', async () => {

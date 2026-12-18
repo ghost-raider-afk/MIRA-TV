@@ -9,10 +9,21 @@
 ## Первичная установка
 
 ~~~bash
-bash <(curl -Ls https://raw.githubusercontent.com/ghost-raider-afk/MIRA-TV/main/mira-tv.sh)
+bash -c '
+  set -euo pipefail
+  tag="$(curl -fsSL --proto "=https" --proto-redir "=https" https://api.github.com/repos/ghost-raider-afk/MIRA-TV/releases/latest |
+    sed -nE "s/.*\"tag_name\"[[:space:]]*:[[:space:]]*\"(v[0-9]+\.[0-9]+\.[0-9]+)\".*/\1/p")"
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Не найден стабильный релиз MIRA-TV." >&2; exit 1; }
+  script="$(mktemp -t mira-tv.install.XXXXXX.sh)"
+  cleanup() { rm -f -- "$script"; }
+  trap cleanup EXIT
+  curl -fsSL --proto "=https" --proto-redir "=https" "https://raw.githubusercontent.com/ghost-raider-afk/MIRA-TV/$tag/mira-tv.sh" -o "$script"
+  [[ -s "$script" ]]
+  bash "$script"
+'
 ~~~
 
-В меню выберите **1) Установить**. Скрипт запросит домен (без `https://`), email для сертификата и логин администратора. Пароль администратора, пароль PostgreSQL и сессионный секрет генерируются автоматически. Пароль администратора показывается после установки: сохраните его.
+Команда сначала определяет опубликованный стабильный тег, полностью скачивает установщик из этого тега и только после успешной загрузки запускает его. В меню выберите **1) Установить**. Скрипт запросит домен (без `https://`), email для сертификата и логин администратора. Пароль администратора, пароль PostgreSQL и сессионный секрет генерируются автоматически. Пароль администратора показывается после установки: сохраните его.
 
 После установки доступны:
 
