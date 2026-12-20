@@ -3,6 +3,7 @@ import { menuSettingsInput } from '../contracts/menu-settings.js';
 import { buildPlayerContentManifest } from './player-content-manifest-service.js';
 
 export const PLAYER_STATE_SCHEMA_VERSION = 7;
+export const PLAYER_COMPONENTS = Object.freeze(['screen', 'menu', 'scene', 'content_manifest', 'runtime']);
 
 function digest(value) {
   return crypto.createHash('sha256').update(JSON.stringify(value)).digest('base64url');
@@ -47,8 +48,37 @@ export function playerRuntimeComponent(config, renderRevision = 1) {
   };
 }
 
-export function playerRuntimeHash(config, renderRevision = 1) {
-  return digest(playerRuntimeComponent(config, renderRevision));
+// Runtime hashes are opaque validators for the complete state of one screen.
+// Two screens may have the same revision and runtime settings.
+function runtimeDigest(runtime, screenId) {
+  return digest({ screen_id: Number(screenId), runtime });
+}
+
+export function playerRuntimeHash(config, renderRevision, screenId) {
+  return runtimeDigest(playerRuntimeComponent(config, renderRevision), screenId);
+}
+
+export function playerContextEtag(screenId, renderRevision) {
+  return `"${PLAYER_STATE_SCHEMA_VERSION}:${Number(screenId)}:${renderRevision}"`;
+}
+
+function hasCompletePlayerHashes(known) {
+  return PLAYER_COMPONENTS.every((name) =>
+    Object.hasOwn(known?.hashes || {}, name) && typeof known.hashes[name] === 'string'
+      && /^[A-Za-z0-9_-]{20,128}$/.test(known.hashes[name]));
+}
+
+export function unchangedPlayerContext(config, screenId, renderRevision, known) {
+  if (known?.schema_version !== PLAYER_STATE_SCHEMA_VERSION || !hasCompletePlayerHashes(known)
+      || known.hashes.runtime !== playerRuntimeHash(config, renderRevision, screenId)) return null;
+  return {
+    schema_version: PLAYER_STATE_SCHEMA_VERSION,
+    revision: `${PLAYER_STATE_SCHEMA_VERSION}:${renderRevision}`,
+    render_revision: renderRevision,
+    hashes: known.hashes,
+    changed: {},
+    unchanged: true
+  };
 }
 
 export async function buildPlayerState(store, session, config, { renderRevision = null } = {}) {
@@ -89,7 +119,9 @@ export async function buildPlayerState(store, session, config, { renderRevision 
     content_manifest:contentManifest,
     runtime:playerRuntimeComponent(config, currentRenderRevision || 1)
   };
-  const hashes = Object.fromEntries(Object.entries(components).map(([name,value]) => [name,digest(value)]));
+  const hashes = Object.fromEntries(Object.entries(components).map(([name, value]) => [
+    name, name === 'runtime' ? runtimeDigest(value, session.screen_id) : digest(value)
+  ]));
   const revision = `${PLAYER_STATE_SCHEMA_VERSION}:${currentRenderRevision || 1}`;
   return { schema_version:PLAYER_STATE_SCHEMA_VERSION, revision, render_revision:currentRenderRevision || 1, hashes, components };
 }
@@ -114,7 +146,9 @@ export function fullPlayerContext(state) {
 export function deltaPlayerContext(state, known = {}) {
   const knownSchema = Number(known?.schema_version);
   const knownHashes = known?.hashes && typeof known.hashes === 'object' && !Array.isArray(known.hashes) ? known.hashes : {};
-  if (knownSchema !== PLAYER_STATE_SCHEMA_VERSION) return { full_snapshot_required:true, context:fullPlayerContext(state) };
+  if (knownSchema !== PLAYER_STATE_SCHEMA_VERSION || !hasCompletePlayerHashes(known)) {
+    return { full_snapshot_required:true, context:fullPlayerContext(state) };
+  }
   const changed = {};
   for (const [name,hash] of Object.entries(state.hashes)) {
     if (knownHashes[name] !== hash) changed[name] = state.components[name];

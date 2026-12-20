@@ -13,17 +13,17 @@ import {
   userAgent
 } from '../../services/device-session-service.js';
 import {
-  PLAYER_STATE_SCHEMA_VERSION,
+  PLAYER_COMPONENTS,
   buildPlayerState,
   deltaPlayerContext,
   fullPlayerContext,
-  playerRuntimeHash
+  playerContextEtag,
+  unchangedPlayerContext
 } from '../../services/player-context-service.js';
 import { hasWeatherCoordinates } from '../../services/weather-service.js';
 import { sceneWeatherSettings } from '../../contracts/scene.js';
 import { themeWeatherSettings } from '../../contracts/menu-theme.js';
 
-const PLAYER_COMPONENTS = new Set(['screen', 'menu', 'scene', 'content_manifest', 'runtime']);
 const LOG_LEVELS = new Set(['info', 'warn', 'error']);
 
 function activationId(value) {
@@ -71,7 +71,7 @@ function knownPlayerState(value) {
   const hashes = {};
   if (value.hashes && typeof value.hashes === 'object' && !Array.isArray(value.hashes)) {
     for (const [name, hash] of Object.entries(value.hashes)) {
-      if (PLAYER_COMPONENTS.has(name) && typeof hash === 'string' && /^[A-Za-z0-9_-]{20,128}$/.test(hash)) hashes[name] = hash;
+      if (PLAYER_COMPONENTS.includes(name) && typeof hash === 'string' && /^[A-Za-z0-9_-]{20,128}$/.test(hash)) hashes[name] = hash;
     }
   }
   return { schema_version: Number.isSafeInteger(schemaVersion) ? schemaVersion : 0, hashes };
@@ -334,7 +334,7 @@ export function createDevicePublicRouter({ store, config, realtime, weatherServi
     if (!session) return response.status(401).json({ error: 'Телевизор не авторизован.' });
     const currentRevision = await renderRevision(store, session.screen_id);
     if (!currentRevision) return response.status(401).json({ error: 'Монитор недоступен.' });
-    const etag = `"${PLAYER_STATE_SCHEMA_VERSION}:${currentRevision}"`;
+    const etag = playerContextEtag(session.screen_id, currentRevision);
     response.setHeader('Cache-Control', 'private, no-cache');
     response.setHeader('ETag', etag);
     if (request.get('if-none-match') === etag) return response.status(304).end();
@@ -349,19 +349,10 @@ export function createDevicePublicRouter({ store, config, realtime, weatherServi
     const known = knownPlayerState(request.body);
     const currentRevision = await renderRevision(store, session.screen_id);
     if (!currentRevision) return response.status(401).json({ error: 'Монитор недоступен.' });
-    const runtimeHash = playerRuntimeHash(config, currentRevision);
     response.setHeader('Cache-Control', 'private, no-store');
-    // Fast path: no screen revision change means no draft/catalog reads and no full hashing.
-    if (known.schema_version === PLAYER_STATE_SCHEMA_VERSION && known.hashes.runtime === runtimeHash) {
-      return response.json({
-        schema_version: PLAYER_STATE_SCHEMA_VERSION,
-        revision: `${PLAYER_STATE_SCHEMA_VERSION}:${currentRevision}`,
-        render_revision: currentRevision,
-        hashes: known.hashes,
-        changed: {},
-        unchanged: true
-      });
-    }
+    // Fast path: complete, screen-scoped validators avoid draft/catalog reads and full hashing.
+    const unchanged = unchangedPlayerContext(config, session.screen_id, currentRevision, known);
+    if (unchanged) return response.json(unchanged);
     const state = await buildPlayerState(store, session, config, { renderRevision: currentRevision });
     if (!state) return response.status(401).json({ error: 'Монитор недоступен.' });
     return response.json(deltaPlayerContext(state, known));

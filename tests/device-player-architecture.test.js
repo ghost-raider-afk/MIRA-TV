@@ -54,7 +54,8 @@ test('real TV Player uses one static renderer, WebSocket and Local-first state',
   assert.match(realtime, /new WebSocket\(/);
   assert.match(context, /PLAYER_STATE_SCHEMA_VERSION = 7/);
   assert.doesNotMatch(context, /scene_video:|scene_playlist:|animation:/);
-  assert.match(device, /playerRuntimeHash\(config, currentRevision\)/);
+  assert.match(device, /unchangedPlayerContext\(config, session\.screen_id, currentRevision, known\)/);
+  assert.match(context, /playerRuntimeHash\(config, renderRevision, screenId\)/);
   assert.doesNotMatch(device, /getBakedScene|sceneVideoToken/);
   assert.doesNotMatch(renderer, /SceneMotionRuntime|SceneVideoRuntime|ScenePlaylistRuntime/);
   assert.match(worker, /const SHELL_CACHE = 'mira-tv-player-shell-v\d+';/);
