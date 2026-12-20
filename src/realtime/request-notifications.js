@@ -1,7 +1,62 @@
 // One PG LISTEN connection distributes transactional invalidations to web users.
-export function createRequestNotificationHub(pool) {
+export function createRequestNotificationHub(pool, { resolveSession }) {
   const subscribers=new Map();
   let connection=null,closed=false,retry=null,heartbeat=null;
+
+  function remove(subscription) {
+    const clients = subscribers.get(subscription.username);
+    if (!clients?.delete(subscription)) return false;
+    if (!clients.size) subscribers.delete(subscription.username);
+    return true;
+  }
+
+  function disconnect(subscription, destroy = false) {
+    if (!remove(subscription)) return;
+    if (destroy) subscription.response.destroy();
+    else subscription.response.end();
+  }
+
+  function expired(subscription) {
+    return subscription.request.session.exp <= Math.floor(Date.now() / 1000);
+  }
+
+  function write(subscription, message) {
+    if (expired(subscription)) {
+      disconnect(subscription);
+      return;
+    }
+    try {
+      // The event only invalidates a snapshot. Reconnecting fetches fresh state,
+      // so retaining an unbounded queue for a stalled client is unnecessary.
+      if (subscription.response.write(message) === false) disconnect(subscription, true);
+    } catch {
+      disconnect(subscription, true);
+    }
+  }
+
+  async function heartbeatSubscriber(subscription) {
+    if (expired(subscription)) {
+      disconnect(subscription);
+      return;
+    }
+    if (subscription.checking) return;
+    subscription.checking = true;
+    try {
+      const session = await resolveSession(subscription.request);
+      if (!subscribers.get(subscription.username)?.has(subscription)) return;
+      if (!session || session.sub !== subscription.username) {
+        disconnect(subscription);
+        return;
+      }
+      write(subscription, ': heartbeat\n\n');
+    } catch {
+      // Only the web notification stream reconnects on a DB/authentication error.
+      disconnect(subscription);
+    } finally {
+      subscription.checking = false;
+    }
+  }
+
   function scheduleRetry() {
     if(closed||retry||!pool?.connect)return;
     retry=setTimeout(()=>{retry=null;void connect();},5000);
@@ -17,9 +72,8 @@ export function createRequestNotificationHub(pool) {
       connection=client;
       client.on('notification',({channel,payload})=>{
         if(channel!=='mira_request_notifications')return;
-        for(const response of subscribers.get(payload)||[]) {
-          try{response.write('event: changed\ndata: {}\n\n');}
-          catch{subscribers.get(payload)?.delete(response);}
+        for (const subscription of subscribers.get(payload) || []) {
+          write(subscription, 'event: changed\ndata: {}\n\n');
         }
       });
       const lost=()=>{
@@ -38,8 +92,8 @@ export function createRequestNotificationHub(pool) {
   function start() {
     if(!heartbeat) {
       heartbeat=setInterval(()=>{
-        for(const clients of subscribers.values())for(const response of clients) {
-          try{response.write(': heartbeat\n\n');}catch{clients.delete(response);}
+        for (const clients of subscribers.values()) {
+          for (const subscription of clients) void heartbeatSubscriber(subscription);
         }
       },45000);
       heartbeat.unref?.();
@@ -55,18 +109,21 @@ export function createRequestNotificationHub(pool) {
       'Connection':'keep-alive'
     });
     response.flushHeaders();
-    response.write('retry: 5000\n\n');
-    let clients=subscribers.get(username);
-    if(!clients){clients=new Set();subscribers.set(username,clients);}
-    clients.add(response);
-    request.once('close',()=>{
-      clients.delete(response);
-      if(!clients.size)subscribers.delete(username);
-    });
+    const subscription = { username, request, response, checking: false };
+    let clients = subscribers.get(username);
+    if (!clients) {
+      clients = new Set();
+      subscribers.set(username, clients);
+    }
+    clients.add(subscription);
+    response.once('close', () => remove(subscription));
+    write(subscription, 'retry: 5000\n\n');
   }
   function close() {
     closed=true;clearTimeout(retry);clearInterval(heartbeat);
-    for(const clients of subscribers.values())for(const response of clients)response.end();
+    for (const clients of subscribers.values()) {
+      for (const subscription of clients) disconnect(subscription);
+    }
     subscribers.clear();
     if(connection){const c=connection;connection=null;c.release();}
   }

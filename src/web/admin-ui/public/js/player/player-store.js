@@ -18,6 +18,14 @@ let openRequestPending = false;
 let reopenAfter = 0;
 let openFailure = null;
 
+function requireCurrent(isCurrent) {
+  if (!isCurrent()) {
+    const error = new Error('Player operation no longer current.');
+    error.name = 'AbortError';
+    throw error;
+  }
+}
+
 function storageTimeout(operation) {
   const error = new Error('Player IndexedDB ' + operation + ' timed out.');
   error.name = 'TimeoutError';
@@ -126,10 +134,13 @@ async function stateValue(key) {
   });
 }
 
-async function setStateValue(key, value) {
+async function setStateValue(key, value, isCurrent = () => true) {
+  requireCurrent(isCurrent);
   const db = await openPlayerStore();
+  requireCurrent(isCurrent);
   if (!db) return;
   await runTransaction(db, STATE_STORE, 'readwrite', (tx) => {
+    requireCurrent(isCurrent);
     tx.objectStore(STATE_STORE).put({ key, value });
   });
 }
@@ -142,10 +153,11 @@ export async function loadPreviousKnownGood() {
   return stateValue(PREVIOUS_KNOWN_GOOD_KEY);
 }
 
-async function promoteRevision(state, activeKey, previousKey, value) {
+async function promoteRevision(state, activeKey, previousKey, value, isCurrent = () => true) {
   const [activeRecord, previousRecord] = await Promise.all([
     requestResult(state.get(activeKey)), requestResult(state.get(previousKey))
   ]);
+  requireCurrent(isCurrent);
   const current = activeRecord?.value || null;
   let previous = previousRecord?.value || null;
   if (current && String(current.revision || '') !== String(value?.revision || '')) {
@@ -165,13 +177,16 @@ export async function saveLastKnownGood(record) {
 
 // The scene and its asset manifest describe the same revision. Commit them
 // together so an interruption cannot advance one without the other.
-export async function commitPlayerSnapshot(record, manifest) {
+export async function commitPlayerSnapshot(record, manifest, isCurrent = () => true) {
+  requireCurrent(isCurrent);
   const db = await openPlayerStore();
+  requireCurrent(isCurrent);
   if (!db) throw new Error('Player IndexedDB unavailable.');
   return runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
-    const previousRecord = await promoteRevision(state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record);
-    const previous = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest);
+    const previousRecord = await promoteRevision(state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record, isCurrent);
+    const previous = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest, isCurrent);
+    requireCurrent(isCurrent);
     state.delete(STAGING_ASSET_MANIFEST_KEY);
     return { active:manifest, previous, staging:null, previousRecord };
   });
@@ -225,8 +240,8 @@ export async function loadAssetManifests() {
   });
 }
 
-export async function stageAssetManifest(manifest) {
-  await setStateValue(STAGING_ASSET_MANIFEST_KEY, manifest);
+export async function stageAssetManifest(manifest, isCurrent = () => true) {
+  await setStateValue(STAGING_ASSET_MANIFEST_KEY, manifest, isCurrent);
 }
 
 export async function commitAssetManifest(manifest) {

@@ -1,7 +1,7 @@
 import express from 'express';
 import { packagingInput, positiveId, productInput } from '../../contracts/input.js';
 import { applyProductsImport, importProductsCsv, previewProductsImport, productsToCsv } from '../../services/catalog-csv-service.js';
-import { markCatalogScreensChanged, notifyCatalogEntityChanged } from '../../services/catalog-render-notifier.js';
+import { markCatalogScreensChanged, markCatalogEntityChanged, notifyCatalogRevisions } from '../../services/catalog-render-notifier.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
 async function catalogWrite(operation, entity, name) {
@@ -19,30 +19,32 @@ async function withProductActor(store, username, operation) {
   });
 }
 
-function trackedProductImportStore(store, updatedIds, actor) {
+function trackedProductImportStore(store, actor, revisions) {
   return {
     transaction(run) {
-      return withProductActor(store, actor, (tx) => run(new Proxy(tx, {
-        get(target, property, receiver) {
-          const value = Reflect.get(target, property, receiver);
-          if (property === 'updateProduct') {
-            return async (id, product) => {
-              const updated = await value.call(target, id, product);
-              if (updated) updatedIds.add(Number(id));
-              return updated;
-            };
+      return withProductActor(store, actor, async (tx) => {
+        const updatedIds = new Set();
+        const result = await run(new Proxy(tx, {
+          get(target, property, receiver) {
+            const value = Reflect.get(target, property, receiver);
+            if (property === 'updateProduct') {
+              return async (id, product) => {
+                const updated = await value.call(target, id, product);
+                if (updated) updatedIds.add(Number(id));
+                return updated;
+              };
+            }
+            return typeof value === 'function' ? value.bind(target) : value;
           }
-          return typeof value === 'function' ? value.bind(target) : value;
+        }));
+        if (updatedIds.size) {
+          const affected = await tx.screensUsingCatalogIds('product', [...updatedIds]);
+          revisions.push(...await markCatalogScreensChanged(tx, affected, 'catalog.products.imported', actor));
         }
-      })));
+        return result;
+      });
     }
   };
-}
-
-async function notifyProductImportScreens(store, realtime, updatedIds, actor) {
-  if (updatedIds.size === 0) return;
-  const affected = await store.screensUsingCatalogIds('product', [...updatedIds]);
-  await markCatalogScreensChanged(store, realtime, affected, 'catalog.products.imported', actor);
 }
 
 export function createCatalogRouter({ store, realtime }) {
@@ -71,16 +73,16 @@ export function createCatalogRouter({ store, realtime }) {
     response.json(await previewProductsImport(store, request.body));
   });
   router.post('/products/import', async (request, response) => {
-    const updatedIds = new Set();
-    const trackedStore = trackedProductImportStore(store, updatedIds, request.session.sub);
+    const revisions = [];
+    const trackedStore = trackedProductImportStore(store, request.session.sub, revisions);
     const result = Array.isArray(request.body?.rows)
       ? await applyProductsImport(trackedStore, request.body.rows)
       : await importProductsCsv(trackedStore, request.body?.csv);
+    notifyCatalogRevisions(realtime, revisions);
     await activity(store, request, {
       action: 'catalog.products.imported', entity_type: 'catalog_product', entity_id: null,
       message: `Импортирована продукция: создано ${result.created}, обновлено ${result.updated}.`
     });
-    await notifyProductImportScreens(store, realtime, updatedIds, request.session.sub);
     response.json(result);
   });
   router.post('/products', async (request, response) => {
@@ -92,10 +94,14 @@ export function createCatalogRouter({ store, realtime }) {
   router.put('/products/:id', async (request, response) => {
     const id = positiveId(request.params.id, 'id');
     const input = productInput(request.body);
-    const product = await catalogWrite(() => withProductActor(store, request.session.sub, (tx) => tx.updateProduct(id, input)), 'Продукция', input.name);
-    if (!product) throw notFound();
+    const { product, revisions } = await catalogWrite(() => withProductActor(store, request.session.sub, async (tx) => {
+      const product = await tx.updateProduct(id, input);
+      if (!product) throw notFound();
+      const revisions = await markCatalogEntityChanged(tx, 'product', id, 'catalog.product.updated', request.session.sub);
+      return { product, revisions };
+    }), 'Продукция', input.name);
+    notifyCatalogRevisions(realtime, revisions);
     await activity(store, request, { action: 'catalog.product.updated', entity_type: 'catalog_product', entity_id: product.id, message: `Обновлена продукция «${product.name}».` });
-    await notifyCatalogEntityChanged(store, realtime, 'product', id, 'catalog.product.updated', request.session.sub);
     response.json(product);
   });
   router.post('/products/:id/archive', async (request, response) => {
@@ -103,8 +109,11 @@ export function createCatalogRouter({ store, realtime }) {
     const product = await store.getProduct(id);
     if (!product) throw notFound();
     if (product.archived_at) throw conflict('Продукция уже архивирована.');
-    const updated = await withProductActor(store, request.session.sub, (tx) => tx.archiveProduct(id, request.session.sub));
-    if (!updated) throw conflict('Продукция изменена другим пользователем.');
+    const revisions = await withProductActor(store, request.session.sub, async (tx) => {
+      if (!await tx.archiveProduct(id, request.session.sub)) throw conflict('Продукция изменена другим пользователем.');
+      return markCatalogEntityChanged(tx, 'product', id, 'catalog.product.archived', request.session.sub);
+    });
+    notifyCatalogRevisions(realtime, revisions);
     await activity(store, request, { action: 'catalog.product.archived', entity_type: 'catalog_product', entity_id: id, message: `Архивирована продукция «${product.name}».` });
     response.json(await store.getProduct(id));
   });
@@ -113,8 +122,11 @@ export function createCatalogRouter({ store, realtime }) {
     const product = await store.getProduct(id);
     if (!product) throw notFound();
     if (!product.archived_at) throw conflict('Продукция не архивирована.');
-    const updated = await withProductActor(store, request.session.sub, (tx) => tx.unarchiveProduct(id));
-    if (!updated) throw conflict('Продукция изменена другим пользователем.');
+    const revisions = await withProductActor(store, request.session.sub, async (tx) => {
+      if (!await tx.unarchiveProduct(id)) throw conflict('Продукция изменена другим пользователем.');
+      return markCatalogEntityChanged(tx, 'product', id, 'catalog.product.unarchived', request.session.sub);
+    });
+    notifyCatalogRevisions(realtime, revisions);
     await activity(store, request, { action: 'catalog.product.unarchived', entity_type: 'catalog_product', entity_id: id, message: `Возвращена из архива продукция «${product.name}».` });
     response.json(await store.getProduct(id));
   });
@@ -139,10 +151,14 @@ export function createCatalogRouter({ store, realtime }) {
   router.put('/packaging/:id', async (request, response) => {
     const id = positiveId(request.params.id, 'id');
     const input = packagingInput(request.body);
-    const packaging = await catalogWrite(() => store.updatePackaging(id, input), 'Тара', input.name);
-    if (!packaging) throw notFound();
+    const { packaging, revisions } = await catalogWrite(() => store.transaction(async (tx) => {
+      const packaging = await tx.updatePackaging(id, input);
+      if (!packaging) throw notFound();
+      const revisions = await markCatalogEntityChanged(tx, 'packaging', id, 'catalog.packaging.updated', request.session.sub);
+      return { packaging, revisions };
+    }), 'Тара', input.name);
+    notifyCatalogRevisions(realtime, revisions);
     await activity(store, request, { action: 'catalog.packaging.updated', entity_type: 'catalog_packaging', entity_id: packaging.id, message: `Обновлена тара «${packaging.name}».` });
-    await notifyCatalogEntityChanged(store, realtime, 'packaging', id, 'catalog.packaging.updated', request.session.sub);
     response.json(packaging);
   });
   router.delete('/packaging/:id', async (request, response) => {

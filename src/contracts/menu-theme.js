@@ -6,6 +6,7 @@ import {
   menuThemeCatalog,
   migrateMenuThemePresetSource
 } from '../web/admin-ui/public/js/themes/menu-theme-registry.js';
+import { resolveThemeWeatherSource } from '../web/admin-ui/public/js/themes/weather-ownership.js';
 
 export const MENU_THEME_SCHEMA_VERSION = 1;
 
@@ -214,22 +215,8 @@ export function menuThemeInput(value) {
 
 export function themeWeatherSettings(themeValue, scene = { version:1,elements:[] }) {
   const theme = menuThemeInput(themeValue);
-  if (theme.preset_id === 'legacy' || theme.utility_slot.mode !== 'weather') return null;
-
-  let source = theme.utility_slot.weather;
-  const hasCoordinates = source.latitude !== null
-    && source.latitude !== ''
-    && source.longitude !== null
-    && source.longitude !== ''
-    && Number.isFinite(Number(source.latitude))
-    && Number.isFinite(Number(source.longitude));
-  if (!hasCoordinates && theme.utility_slot.weather_element_id) {
-    const elements = Array.isArray(scene?.elements) ? scene.elements : [];
-    const legacy = elements.find((element) =>
-      element?.id === theme.utility_slot.weather_element_id && element?.type === 'weather'
-    );
-    if (legacy?.weather) source = { ...source, ...legacy.weather };
-  }
+  const source = resolveThemeWeatherSource(theme, scene);
+  if (!source) return null;
 
   return completeWeatherWidget({
     enabled:true,

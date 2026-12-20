@@ -12,7 +12,7 @@ const DEVICE_ID = 23;
 
 function rejectedUpgrade(url, headers = {}) {
   return new Promise((resolve, reject) => {
-    const socket = new WebSocket(url, { headers });
+    const socket = new WebSocket(url, { headers, handshakeTimeout: 2000 });
     socket.once('open', () => {
       socket.close();
       reject(new Error('unauthorized WebSocket unexpectedly opened'));
@@ -22,7 +22,7 @@ function rejectedUpgrade(url, headers = {}) {
       response.resume();
       resolve(status);
     });
-    socket.on('error', () => {});
+    socket.once('error', reject);
   });
 }
 
@@ -46,6 +46,8 @@ test('device WebSocket upgrade is authorized by active Device Session, independe
   const url = `ws://127.0.0.1:${address.port}/ws/device`;
 
   try {
+    assert.equal(await rejectedUpgrade(url.replace('/ws/device', '/ws/unknown')), 404,
+      'unknown upgrade path must be rejected without leaving an open connection');
     assert.equal(await rejectedUpgrade(url), 401, 'missing Device Session must be rejected');
     assert.equal(await rejectedUpgrade(url, {
       cookie:`${DEVICE_SESSION_COOKIE}=stale-token`
@@ -53,7 +55,7 @@ test('device WebSocket upgrade is authorized by active Device Session, independe
 
     const socket = new WebSocket(url, {
       headers: {
-        cookie:`${DEVICE_SESSION_COOKIE}=${encodeURIComponent(TOKEN)}`,
+        cookie:`broken=%E0%A4%A; ${DEVICE_SESSION_COOKIE}=${encodeURIComponent(TOKEN)}`,
         origin:'https://foreign.example.test',
         'x-forwarded-host':'proxy.internal',
         'x-forwarded-proto':'wss'

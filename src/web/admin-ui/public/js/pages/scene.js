@@ -186,6 +186,7 @@ export function initialiseSceneEditor() {
   let userThemeTemplates = [];
   let currentBundle = null;
   let currentScreenId = null;
+  let screenLoadGeneration = 0;
   let disposed = false;
   let previewFrame = 0;
   let documentPreviewFrame = 0;
@@ -196,6 +197,16 @@ export function initialiseSceneEditor() {
   const history = createEditorHistory(state);
 
   const active = () => !disposed && token === generation && document.body.dataset.page === 'scene';
+
+  function screenOperation() {
+    const id = currentScreenId;
+    const loadGeneration = screenLoadGeneration;
+    return {
+      id,
+      isCurrent: () => active() && currentScreenId === id && screenLoadGeneration === loadGeneration
+        && Number(state.screen?.id) === id
+    };
+  }
 
   function setMobilePanel(panel = '') {
     const mobile = window.matchMedia('(max-width: 1100px)').matches;
@@ -614,18 +625,18 @@ export function initialiseSceneEditor() {
   }
 
   async function applyBackgroundUpload(file) {
-    if (!currentScreenId || !file) return;
+    const operation = screenOperation();
+    if (!operation.isCurrent() || !file) return;
     const upload = propertiesRoot.querySelector('[data-scene-background-upload]');
     setPending(upload, true, 'Загружаем…');
-    const dirtyBefore = state.dirty;
     try {
-      const result = await api.put(`${API.screens}/${currentScreenId}/background`, file, {
+      const result = await api.put(`${API.screens}/${operation.id}/background`, file, {
         headers: {
           'Content-Type': file.type || 'application/octet-stream',
           'X-Draft-Revision': String(state.draftRevision)
         }
       });
-      if (!active()) return;
+      if (!operation.isCurrent()) return;
       state.settings = {
         ...state.settings,
         background_image_url: result.draft?.settings?.background_image_url || ''
@@ -633,37 +644,37 @@ export function initialiseSceneEditor() {
       markThemeOverrides(['background_image_url']);
       state.draftRevision = Number(result.draft?.revision || state.draftRevision);
       state.screen = structuredClone(result.screen || state.screen);
-      state.dirty = dirtyBefore;
       setDirty();
       await renderFullPreview();
+      if (!operation.isCurrent()) return;
       renderInspector();
       setMessage('scene-editor-message', 'Фон загружен.', 'success');
     } catch (error) {
-      if (active()) setMessage('scene-editor-message', error.message);
+      if (operation.isCurrent()) setMessage('scene-editor-message', error.message);
     } finally {
-      if (active()) setPending(upload, false, 'Загружаем…');
+      if (operation.isCurrent()) setPending(upload, false, 'Загружаем…');
     }
   }
 
   async function removeBackground() {
-    if (!currentScreenId || !state.settings.background_image_url) return;
-    const dirtyBefore = state.dirty;
+    const operation = screenOperation();
+    if (!operation.isCurrent() || !state.settings.background_image_url) return;
     try {
-      const result = await api.delete(`${API.screens}/${currentScreenId}/background`, {
+      const result = await api.delete(`${API.screens}/${operation.id}/background`, {
         headers: { 'X-Draft-Revision': String(state.draftRevision) }
       });
-      if (!active()) return;
+      if (!operation.isCurrent()) return;
       state.settings = { ...state.settings, background_image_url: '' };
       markThemeOverrides(['background_image_url']);
       state.draftRevision = Number(result.draft?.revision || state.draftRevision);
       state.screen = structuredClone(result.screen || state.screen);
-      state.dirty = dirtyBefore;
       setDirty();
       await renderFullPreview();
+      if (!operation.isCurrent()) return;
       renderInspector();
       setMessage('scene-editor-message', 'Фон удалён.', 'success');
     } catch (error) {
-      if (active()) setMessage('scene-editor-message', error.message);
+      if (operation.isCurrent()) setMessage('scene-editor-message', error.message);
     }
   }
 
@@ -1074,6 +1085,7 @@ export function initialiseSceneEditor() {
       setPending(logoUpload,true,'Загружаем…');
       try{
         const asset=await uploadSceneAsset(file);
+        if (!asset) return;
         const next=themeState();
         next.brand.logo_url=asset.source_url || '';
         next.brand.logo_element_id='';
@@ -1115,6 +1127,7 @@ export function initialiseSceneEditor() {
       setPending(decorUpload,true,'Загружаем…');
       try{
         const asset=await uploadSceneAsset(file);
+        if (!asset) return;
         const next=themeState(); next.decor.source_url=asset.source_url || ''; setThemeState(next,{rerenderInspector:true});
       }catch(error){ if(active()) setMessage('scene-editor-message',error.message); }
       finally{ if(active()) setPending(decorUpload,false,'Загружаем…'); }
@@ -1936,10 +1949,17 @@ export function initialiseSceneEditor() {
   }
 
   async function uploadSceneAsset(file) {
-    if (!currentScreenId) throw new Error('Монитор не выбран.');
-    return api.put(`${API.screens}/${currentScreenId}/scene-asset`, file, {
-      headers: { 'Content-Type': file.type || 'application/octet-stream' }
-    });
+    const operation = screenOperation();
+    if (!operation.isCurrent()) return null;
+    try {
+      const asset = await api.put(`${API.screens}/${operation.id}/scene-asset`, file, {
+        headers: { 'Content-Type': file.type || 'application/octet-stream' }
+      });
+      return operation.isCurrent() ? asset : null;
+    } catch (error) {
+      if (operation.isCurrent()) throw error;
+      return null;
+    }
   }
 
   function renderInspector() {
@@ -2037,6 +2057,7 @@ export function initialiseSceneEditor() {
   async function loadScreen(screenId) {
     const id = Number(screenId);
     if (!Number.isSafeInteger(id) || id < 1) return;
+    const loadGeneration = ++screenLoadGeneration;
     currentScreenId = id;
     screenSelect.disabled = true;
     addButton.disabled = true;
@@ -2048,12 +2069,12 @@ export function initialiseSceneEditor() {
     if (saveButton) saveButton.disabled = true;
     setMessage('scene-editor-message', '');
     const bundle = await api.get(`${API.screens}/${id}/editor`);
-    if (!active() || currentScreenId !== id) return;
+    if (!active() || currentScreenId !== id || loadGeneration !== screenLoadGeneration) return;
     hydrate(bundle);
     rememberScreen(id);
     screenSelect.value = String(id);
     await renderFullPreview();
-    if (!active()) return;
+    if (!active() || currentScreenId !== id || loadGeneration !== screenLoadGeneration) return;
     form.setAttribute('aria-busy', 'false');
     element('scene-editor-save').disabled = false;
     addButton.disabled = false;
@@ -2215,19 +2236,31 @@ export function initialiseSceneEditor() {
 
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
-    if (!currentScreenId || !currentBundle) return;
+    const operation = screenOperation();
+    if (!operation.isCurrent() || !currentBundle) return;
     const save = element('scene-editor-save');
+    if (!save || save.disabled) return;
+    const submitted = {
+      revision: state.draftRevision,
+      rows: structuredClone(state.rows),
+      settings: structuredClone(state.settings),
+      scene: structuredClone(state.scene)
+    };
     setPending(save, true, 'Сохраняем…');
     try {
-      const saved = await api.put(`${API.screens}/${currentScreenId}/draft`, {
-        revision: state.draftRevision,
-        rows: structuredClone(state.rows),
-        settings: structuredClone(state.settings),
-        scene: structuredClone(state.scene)
-      });
-      if (!active()) return;
+      const saved = await api.put(`${API.screens}/${operation.id}/draft`, submitted);
+      if (!operation.isCurrent()) return;
       currentBundle = { ...currentBundle, screen:saved.screen, draft:saved.draft };
       state.screen = structuredClone(saved.screen);
+      const editedDuringSave = ['rows', 'settings', 'scene'].some((key) =>
+        JSON.stringify(state[key]) !== JSON.stringify(submitted[key]));
+      if (editedDuringSave) {
+        state.draftRevision = Number(saved.draft.revision || state.draftRevision);
+        state.dirty = true;
+        setDirty();
+        setMessage('scene-editor-message', 'Отправленная версия сохранена. Есть новые несохранённые изменения.', 'success');
+        return;
+      }
       state.rows = structuredClone(saved.draft.rows || []);
       state.settings = structuredClone(saved.draft.settings || {});
       state.scene = structuredClone(saved.draft.scene || { version: 1, elements: [] });
@@ -2242,9 +2275,9 @@ export function initialiseSceneEditor() {
       renderSelectionOwners();
       setMessage('scene-editor-message', 'Сцена сохранена и отправлена на TV Player.', 'success');
     } catch (error) {
-      if (active()) setMessage('scene-editor-message', error.message);
+      if (operation.isCurrent()) setMessage('scene-editor-message', error.message);
     } finally {
-      if (active()) setPending(save, false, 'Сохраняем…');
+      if (operation.isCurrent()) setPending(save, false, 'Сохраняем…');
     }
   });
 

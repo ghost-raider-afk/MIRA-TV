@@ -4,6 +4,7 @@ import { logger } from '../logger/index.js';
 import { deviceSessionTokenFromRequest, tokenHash } from '../services/device-session-service.js';
 
 const HEARTBEAT_MS = 60_000;
+const MAX_OUTBOUND_QUEUE_BYTES = 256 * 1024;
 const REPROVISION_TTL_MS = 10 * 60_000;
 
 function safeClose(socket, code, reason) {
@@ -83,8 +84,21 @@ export function createPlayerRealtime({ store }) {
 
   function send(socket, payload) {
     if (socket.readyState !== WebSocket.OPEN) return false;
-    socket.send(JSON.stringify(payload));
-    return true;
+    const message = JSON.stringify(payload);
+    if (socket.bufferedAmount + Buffer.byteLength(message) > MAX_OUTBOUND_QUEUE_BYTES) {
+      // Reconnect through the normal transport path; this is not device revocation.
+      socket.miraTerminationReason = 'outbound_backpressure';
+      socket.terminate();
+      return false;
+    }
+    try {
+      socket.send(message);
+      return true;
+    } catch {
+      socket.miraTerminationReason = 'websocket_send_failed';
+      socket.terminate();
+      return false;
+    }
   }
 
   function pruneReprovision(screenId = null) {
@@ -336,7 +350,10 @@ export function createPlayerRealtime({ store }) {
     server.on('upgrade', async (request, socket, head) => {
       try {
         const url = new URL(request.url || '/', 'http://localhost');
-        if (url.pathname !== '/ws/device') return;
+        if (url.pathname !== '/ws/device') {
+          socket.end('HTTP/1.1 404 Not Found\r\nConnection: close\r\nContent-Length: 0\r\n\r\n', () => socket.destroy());
+          return;
+        }
         const session = await authenticate(request);
         if (!session) {
           socket.write('HTTP/1.1 401 Unauthorized\r\nConnection: close\r\n\r\n');

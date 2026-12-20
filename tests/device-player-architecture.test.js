@@ -70,9 +70,10 @@ test('Player boot defers noncritical background work until a scene is rendered',
   assert.match(player, /finishPlayerBoot\(\)/);
   assert.match(player, /afterFirstPlayerFrame/);
   assert.match(player, /requestAnimationFrame\(\(\) => requestAnimationFrame\(callback\)\)/);
-  assert.match(player, /schedulePostFrameWork\(context, changedNames, source\)/);
+  assert.match(player, /schedulePostFrameWork\(context, changedNames, source, isCurrent\)/);
   const apply = player.match(/async function applySyncedContext[\s\S]*?\n\}/)?.[0] || '';
   assert.ok(apply.indexOf('setHidden(player, false)') >= 0);
+  assert.match(apply, /await playerSceneRenderer\.render\(context, changedNames\);\s*if \(!isCurrent\(\)\) return;/);
   assert.ok(apply.indexOf('schedulePostFrameWork') > apply.indexOf('setHidden(player, false)'));
   assert.doesNotMatch(apply, /registerOfflinePlayer\(\)|ensureBackgroundServices\(\)/);
   assert.match(player, /ensureBackgroundServices/);

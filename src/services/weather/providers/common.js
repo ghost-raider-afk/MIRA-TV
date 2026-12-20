@@ -87,13 +87,18 @@ export function wmoIcon(code, isDay = true) {
 export function normalisedSnapshot(settings, fields) {
   const { latitude, longitude } = weatherCoordinates(settings);
   const timezone = cityTimezone(settings?.timezone, fields.timezone || 'UTC');
+  // HTTP 200 without a measured temperature is not a valid new snapshot.
+  // Reject it before persistence so the existing provider fallback/LKG can run.
+  if (typeof fields.temperature !== 'number' || !Number.isFinite(fields.temperature)) {
+    throw new Error('Weather provider returned no valid current temperature.');
+  }
   return Object.freeze({
     location_name: String(settings?.location_name || '').trim(),
     latitude,
     longitude,
     timezone,
     updated_at: fields.updated_at || new Date().toISOString(),
-    temperature: Number(fields.temperature),
+    temperature: fields.temperature,
     apparent_temperature: Number(fields.apparent_temperature ?? fields.temperature),
     humidity: Number(fields.humidity || 0),
     wind_speed: Number(fields.wind_speed || 0),

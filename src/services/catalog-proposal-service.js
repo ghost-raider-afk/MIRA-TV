@@ -1,4 +1,5 @@
 import { packagingInput, productInput } from '../contracts/input.js';
+import { markCatalogEntityChanged } from './catalog-render-notifier.js';
 
 const ENTITY_TYPES = new Set(['product', 'packaging']);
 
@@ -152,6 +153,7 @@ export async function reviewCatalogChangeProposal(store, { proposalId, decision,
     const approved = await tx.resolveCatalogProposal(proposalId, {
       status:'approved', reviewerUsername, reviewComment
     });
-    return { kind:'approved', proposal:approved, entity:updated };
+    const revisions = await markCatalogEntityChanged(tx, proposal.entity_type, proposal.entity_id, 'catalog.proposal.approved', reviewerUsername);
+    return { kind:'approved', proposal:approved, entity:updated, revisions };
   });
 }

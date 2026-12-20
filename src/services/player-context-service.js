@@ -58,8 +58,9 @@ export async function buildPlayerState(store, session, config, { renderRevision 
   ]);
   if (!screen || screen.active === false) return null;
 
-  const currentRenderRevision = Number.isSafeInteger(Number(renderRevision))
-    ? Number(renderRevision)
+  const suppliedRevision = Number(renderRevision);
+  const currentRenderRevision = Number.isSafeInteger(suppliedRevision) && suppliedRevision > 0
+    ? suppliedRevision
     : await store.getScreenRenderRevision(session.screen_id);
   const { productIds, packagingIds } = catalogIds(draft);
   const [products, packaging] = await Promise.all([

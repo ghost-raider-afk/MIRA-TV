@@ -1,3 +1,5 @@
+import { fetchWithTimeout } from './fetch-timeout.js';
+
 const DEFAULT_INTERVAL_MS = 60_000;
 const FPS_SAMPLE_MS = 4000;
 
@@ -26,38 +28,45 @@ function hardwareConcurrency() {
   return Number.isFinite(value) && value >= 1 ? Math.round(Math.min(512, value)) : null;
 }
 
-async function measureFps(durationMs = FPS_SAMPLE_MS) {
-  if (document.visibilityState === 'hidden') return null;
-  return new Promise((resolve) => {
+function measureFps(durationMs = FPS_SAMPLE_MS) {
+  if (document.visibilityState === 'hidden') return { promise: Promise.resolve(null), cancel() {} };
+  let frame = null;
+  let deadline = null;
+  let finish;
+  const promise = new Promise((resolve) => {
     let first = null;
-    let previous = null;
     let frames = 0;
-    let elapsed = 0;
-
-    const tick = (timestamp) => {
-      if (document.visibilityState === 'hidden') {
-        resolve(null);
-        return;
-      }
-      if (first === null) {
-        first = timestamp;
-        previous = timestamp;
-        requestAnimationFrame(tick);
-        return;
-      }
-      frames += 1;
-      elapsed = timestamp - first;
-      previous = timestamp;
-      if (elapsed >= durationMs) {
-        const fps = elapsed > 0 ? frames * 1000 / elapsed : null;
-        resolve(bounded(fps, 0, 240));
-        return;
-      }
-      requestAnimationFrame(tick);
+    let settled = false;
+    finish = (value) => {
+      if (settled) return;
+      settled = true;
+      if (frame !== null) cancelAnimationFrame(frame);
+      if (deadline !== null) clearTimeout(deadline);
+      resolve(value);
     };
-
-    requestAnimationFrame(tick);
+    const tick = (timestamp) => {
+      frame = null;
+      if (settled) return;
+      if (document.visibilityState === 'hidden') {
+        finish(null);
+        return;
+      }
+      if (first === null) first = timestamp;
+      else {
+        frames += 1;
+        const elapsed = timestamp - first;
+        if (elapsed >= durationMs) {
+          finish(bounded(frames * 1000 / elapsed, 0, 240));
+          return;
+        }
+      }
+      frame = requestAnimationFrame(tick);
+    };
+    // Old Chromium may stop delivering frames without a visibility event.
+    deadline = setTimeout(() => finish(null), durationMs + 2000);
+    frame = requestAnimationFrame(tick);
   });
+  return { promise, cancel: () => finish(null) };
 }
 
 export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' } = {}) {
@@ -65,6 +74,8 @@ export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' 
   let timer = null;
   let running = false;
   let inFlight = false;
+  let generation = 0;
+  let cancelFps = null;
   let lastWindowAt = performance.now();
   let longTaskMs = 0;
   let longTaskSupported = false;
@@ -113,10 +124,15 @@ export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' 
     }
 
     inFlight = true;
+    const sampleGeneration = generation;
     const measuredAt = performance.now();
     const playerLoad = resetWindow(measuredAt);
     try {
-      const fps = await measureFps();
+      const measurement = measureFps();
+      cancelFps = measurement.cancel;
+      const fps = await measurement.promise;
+      cancelFps = null;
+      if (!running || generation !== sampleGeneration || document.visibilityState === 'hidden' || !navigator.onLine) return;
       const body = {
         sampled_at:new Date().toISOString(),
         fps_avg:fps,
@@ -126,13 +142,13 @@ export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' 
         hardware_concurrency:hardwareConcurrency(),
         uptime_seconds:Math.round(performance.now() / 1000)
       };
-      const response = await fetch(endpoint, {
+      const response = await fetchWithTimeout(endpoint, {
         method:'POST',
         credentials:'include',
         cache:'no-store',
         headers:{ 'content-type':'application/json' },
         body:JSON.stringify(body)
-      });
+      }, 5000);
       if (!response.ok && response.status !== 401 && response.status !== 403) {
         throw new Error(`Player metrics HTTP ${response.status}`);
       }
@@ -140,7 +156,7 @@ export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' 
       console.debug('TV Player metrics skipped', error);
     } finally {
       inFlight = false;
-      schedule();
+      if (generation === sampleGeneration) schedule();
     }
   }
 
@@ -154,6 +170,9 @@ export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' 
 
   function stop() {
     running = false;
+    generation += 1;
+    cancelFps?.();
+    cancelFps = null;
     if (timer) clearTimeout(timer);
     timer = null;
     longTaskMs = 0;

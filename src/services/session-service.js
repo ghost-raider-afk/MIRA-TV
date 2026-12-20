@@ -26,7 +26,14 @@ export function sessionIdHash(sessionId) {
 export function parseCookies(request) {
   return Object.fromEntries((request.headers.cookie || '').split(';').flatMap((entry) => {
     const separator = entry.indexOf('=');
-    return separator === -1 ? [] : [[entry.slice(0, separator).trim(), decodeURIComponent(entry.slice(separator + 1).trim())]];
+    if (separator === -1) return [];
+    const name = entry.slice(0, separator).trim();
+    try {
+      return [[name, decodeURIComponent(entry.slice(separator + 1).trim())]];
+    } catch (error) {
+      if (!(error instanceof URIError)) throw error;
+      return [];
+    }
   }));
 }
 

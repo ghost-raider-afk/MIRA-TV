@@ -1132,3 +1132,84 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   await select.selectOption('off');
   await expect(layer).toHaveCount(0);
 });
+
+test('client-side navigation respects unsaved scene changes and disposes the editor', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await login(page);
+  const { screen } = await fixture(page);
+  await page.goto(`/scene?screen=${screen.id}`);
+  await expect(page.locator('#scene-editor-save')).toBeEnabled();
+  await page.locator('#scene-editor-background-layer').click();
+  await page.getByLabel('Зимний декор').selectOption('snowbanks');
+  await expect(page.locator('#scene-editor-dirty-state')).toHaveText('Не сохранено');
+
+  const refused = await page.evaluate(async () => {
+    const { navigate } = await import('/js/core/router.js');
+    const confirm = window.confirm;
+    const prompts = [];
+    window.confirm = message => { prompts.push(message); return false; };
+    try {
+      return { result: await navigate('/screens'), prompts, path: location.pathname };
+    } finally {
+      window.confirm = confirm;
+    }
+  });
+  expect(refused.result).toBe(false);
+  expect(refused.prompts).toHaveLength(1);
+  expect(refused.prompts[0]).toContain('несохранённые изменения');
+  expect(refused.path).toBe('/scene');
+  await expect(page.locator('#scene-editor-dirty-state')).toHaveText('Не сохранено');
+
+  const accepted = await page.evaluate(async () => {
+    const { navigate } = await import('/js/core/router.js');
+    const confirm = window.confirm;
+    window.confirm = () => true;
+    try { return await navigate('/screens'); }
+    finally { window.confirm = confirm; }
+  });
+  expect(accepted).toBe(true);
+  await expect(page).toHaveURL(/\/screens$/);
+  await expect(page.locator('#scene-editor-form')).toHaveCount(0);
+});
+
+
+test('a delayed save acknowledgement preserves edits made during the request', async ({ page }) => {
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await login(page);
+  const { screen } = await fixture(page);
+  await page.goto(`/scene?screen=${screen.id}`);
+  await expect(page.locator('#scene-editor-save')).toBeEnabled();
+  await page.locator('#scene-editor-background-layer').click();
+  const winter = page.getByLabel('Зимний декор');
+  await winter.selectOption('snowbanks');
+
+  let acknowledge;
+  let received;
+  const gate = new Promise(resolve => { acknowledge = resolve; });
+  const requestReceived = new Promise(resolve => { received = resolve; });
+  const pattern = `**/api/screens/${screen.id}/draft`;
+  await page.route(pattern, async route => {
+    if (route.request().method() !== 'PUT') return route.continue();
+    const response = await route.fetch();
+    received(response.status());
+    await gate;
+    await route.fulfill({ response });
+  });
+  try {
+    await page.locator('#scene-editor-save').click();
+    expect(await requestReceived).toBe(200);
+    await winter.selectOption('snowbanks-and-snow');
+    acknowledge();
+    await expect(page.locator('#scene-editor-message')).toContainText('новые несохранённые изменения');
+    await expect(page.locator('#scene-editor-dirty-state')).toHaveText('Не сохранено');
+    await expect(winter).toHaveValue('snowbanks-and-snow');
+    await expect(page.locator('#scene-editor-save')).toBeEnabled();
+  } finally {
+    acknowledge();
+    await page.unroute(pattern);
+  }
+  await page.locator('#scene-editor-save').click();
+  await expect(page.locator('#scene-editor-dirty-state')).toHaveText('Сохранено');
+  const saved = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
+  expect(saved.draft.scene.winter_effect).toBe('snowbanks-and-snow');
+});

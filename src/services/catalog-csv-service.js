@@ -16,7 +16,13 @@ const EXPORT_HEADERS = Object.freeze([
   ['active', 'Активна']
 ]);
 
+// Only marked exports use the reversible spreadsheet text escape.
+const SAFE_NAME_HEADER = 'Название (MIRA-TV: текст)';
+const TEXT_FIELDS = new Set(['name', 'producer', 'address', 'characteristics', 'strength']);
+const FORMULA_START = /^[\s\u0000-\u001f]*[=+\-@＝＋－＠]|^[\t\r\n]/u;
+
 const HEADER_ALIASES = new Map([
+  [SAFE_NAME_HEADER.toLocaleLowerCase('ru-RU'), 'name'],
   ['id', 'id'], ['название', 'name'], ['name', 'name'], ['производитель', 'producer'], ['producer', 'producer'], ['адрес', 'address'], ['address', 'address'],
   ['характеристики', 'characteristics'], ['characteristics', 'characteristics'], ['крепость', 'strength'], ['strength', 'strength'],
   ['цена 1 л', 'price_primary'], ['цена за 1 л', 'price_primary'], ['price_primary', 'price_primary'],
@@ -38,6 +44,15 @@ function csvValue(value) {
   const text = String(value ?? '');
   if (!/[;"\r\n]/.test(text)) return text;
   return `"${text.replaceAll('"', '""')}"`;
+}
+
+function escapeSpreadsheetText(value) {
+  const text = String(value ?? '');
+  return FORMULA_START.test(text) || text.startsWith("'") ? "'" + text : text;
+}
+
+function unescapeSpreadsheetText(text) {
+  return text.startsWith("'") && (text[1] === "'" || FORMULA_START.test(text.slice(1))) ? text.slice(1) : text;
 }
 
 function readableBoolean(value) {
@@ -65,7 +80,8 @@ function readablePrice(value) {
 }
 
 export function productsToCsv(products) {
-  const header = EXPORT_HEADERS.map(([, label]) => csvValue(label)).join(';');
+  const escaped = products.some((product) => [...TEXT_FIELDS].some((field) => FORMULA_START.test(String(product[field] ?? ''))));
+  const header = EXPORT_HEADERS.map(([field, label]) => csvValue(escaped && field === 'name' ? SAFE_NAME_HEADER : label)).join(';');
   const rows = products.map((product) => [
     product.id,
     product.name,
@@ -79,7 +95,7 @@ export function productsToCsv(products) {
     readableColor(product.beverage_color),
     readableFiltration(product.filtration),
     readableBoolean(product.active)
-  ].map(csvValue).join(';'));
+  ].map((value, index) => csvValue(escaped && TEXT_FIELDS.has(EXPORT_HEADERS[index][0]) ? escapeSpreadsheetText(value) : value)).join(';'));
   return `\uFEFF${[header, ...rows].join('\r\n')}\r\n`;
 }
 
@@ -160,9 +176,10 @@ function headerMap(headerRow) {
   return map;
 }
 
-function cell(row, columns, field) {
+function cell(row, columns, field, escaped = false) {
   const index = columns.get(field);
-  return index === undefined ? '' : String(row[index] ?? '').trim();
+  const text = index === undefined ? '' : String(row[index] ?? '').trim();
+  return escaped && TEXT_FIELDS.has(field) ? unescapeSpreadsheetText(text) : text;
 }
 
 function booleanValue(value, field, fallback) {
@@ -197,6 +214,7 @@ function filtrationValue(value) {
 function csvDraftRows(source) {
   const rows = parseRows(source);
   const columns = headerMap(rows[0]);
+  const escaped = rows[0].some((heading) => normaliseHeader(heading) === normaliseHeader(SAFE_NAME_HEADER));
   const entries = rows.slice(1).map((row, offset) => {
     const line = offset + 2;
     return {
@@ -206,11 +224,11 @@ function csvDraftRows(source) {
       addressProvided: columns.has('address'),
       values: {
         id: cell(row, columns, 'id'),
-        name: cell(row, columns, 'name'),
-        producer: cell(row, columns, 'producer'),
-        address: cell(row, columns, 'address'),
-        characteristics: cell(row, columns, 'characteristics'),
-        strength: cell(row, columns, 'strength'),
+        name: cell(row, columns, 'name', escaped),
+        producer: cell(row, columns, 'producer', escaped),
+        address: cell(row, columns, 'address', escaped),
+        characteristics: cell(row, columns, 'characteristics', escaped),
+        strength: cell(row, columns, 'strength', escaped),
         price_primary: cell(row, columns, 'price_primary'),
         alcoholic: cell(row, columns, 'alcoholic'),
         beverage_color: cell(row, columns, 'beverage_color'),

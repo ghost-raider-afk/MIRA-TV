@@ -79,8 +79,7 @@ export function deviceSessionTokenFromRequest(request) {
 }
 
 export function remoteAddress(request) {
-  const forwarded = request.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string' && forwarded.trim()) return forwarded.split(',')[0].trim().slice(0, 128);
+  // Use the address resolved by Express under the configured proxy trust policy.
   return String(request.ip || request.socket?.remoteAddress || '').slice(0, 128);
 }
 

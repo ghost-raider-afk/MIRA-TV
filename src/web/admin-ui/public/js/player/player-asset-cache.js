@@ -53,14 +53,31 @@ function activeAssetManifest(context, revision = '') {
   };
 }
 
-async function requireAsset(url) {
-  const response = await fetchWithTimeout(url, {
+async function requireAsset(asset, timeoutMs) {
+  await fetchWithTimeout(asset.url, {
     cache: 'force-cache',
     credentials: 'include'
-  }, 15_000);
-  if (!response.ok) throw new Error(`Critical Player asset unavailable: HTTP ${response.status}`);
+  }, timeoutMs, async (response) => {
+    if (response.status !== 200) throw new Error(`Critical Player asset unavailable: HTTP ${response.status}`);
+    // Headers alone do not prove that the image was downloaded. Keep the
+    // body read inside the existing deadline, including on legacy browsers.
+    const body = await response.blob();
+    if (!body.size) throw new Error('Critical Player asset is empty.');
+    if (Number.isSafeInteger(asset.size_bytes) && body.size !== asset.size_bytes) {
+      throw new Error('Critical Player asset size mismatch.');
+    }
+  });
 }
 
+function requireCurrent(isCurrent) {
+  if (!isCurrent()) {
+    const error = new Error('Player operation no longer current.');
+    error.name = 'AbortError';
+    throw error;
+  }
+}
+
+const stageTickets = new WeakMap();
 const localFirstWorkers = new WeakSet();
 const unsupportedLocalFirstWorkers = new WeakSet();
 
@@ -116,19 +133,27 @@ async function supportsLocalFirstProtocol(target) {
   }
 }
 
-export async function serviceWorkerRequest(message, timeoutMs = 10 * 60_000) {
-  if (typeof MessageChannel !== 'function') return null;
+export async function serviceWorkerRequest(message, timeoutMs = 10 * 60_000, isCurrent = () => true, expectedWorker = null) {
+  if (!isCurrent() || typeof MessageChannel !== 'function') return null;
   const target = await activePlayerServiceWorker();
-  if (!target || !await supportsLocalFirstProtocol(target)) return null;
-  return postWorkerRequest(target, message, timeoutMs);
+  if (!isCurrent() || !target || (expectedWorker && target !== expectedWorker) || !await supportsLocalFirstProtocol(target)) return null;
+  if (!isCurrent()) return null;
+  const result = await postWorkerRequest(target, message, timeoutMs);
+  if (message.type === 'mira:player-stage-assets' && result?.ok === true && typeof result.stage_id === 'string') {
+    stageTickets.set(message.manifest, { id:result.stage_id, worker:target });
+  }
+  return result;
 }
 
-export async function stageCandidateAssets(context, metadata, onStorageError) {
+export async function stageCandidateAssets(context, metadata, onStorageError, isCurrent = () => true) {
+  requireCurrent(isCurrent);
   const manifest = activeAssetManifest(context, metadata?.revision);
   // Failure to record STAGING metadata must not prevent validation of
   // actual resources. ACTIVE/PREVIOUS are untouched until the atomic commit.
-  await stageAssetManifest(manifest).catch(onStorageError);
-  const workerResult = await serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }, 125_000);
+  await stageAssetManifest(manifest, isCurrent).catch(onStorageError);
+  requireCurrent(isCurrent);
+  const workerResult = await serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }, 125_000, isCurrent);
+  requireCurrent(isCurrent);
   if (workerResult) {
     if (workerResult.ok !== true) {
       const error = new Error(`Player asset staging incomplete: ${workerResult.failed?.length || 0} asset(s) unavailable.`);
@@ -138,12 +163,24 @@ export async function stageCandidateAssets(context, metadata, onStorageError) {
     return manifest;
   }
 
-  await Promise.all(manifest.assets.map((asset) => requireAsset(asset.url)));
+  // Bound memory and total staging time on weak TVs without an active worker.
+  const expiresAt = Date.now() + 120_000;
+  for (const asset of manifest.assets) {
+    requireCurrent(isCurrent);
+    const remaining = expiresAt - Date.now();
+    if (remaining < 1000) throw new Error('Player asset staging timed out.');
+    await requireAsset(asset, Math.min(15_000, remaining));
+  }
+  requireCurrent(isCurrent);
   return manifest;
 }
 
-export async function commitCandidateAssets(record, manifest) {
-  const { previousRecord, ...manifests } = await commitPlayerSnapshot(record, manifest);
+export async function commitCandidateAssets(record, manifest, isCurrent = () => true) {
+  requireCurrent(isCurrent);
+  const { previousRecord, ...manifests } = await commitPlayerSnapshot(record, manifest, isCurrent);
+  const ticket = stageTickets.get(manifest);
+  // A legacy or replaced worker cannot prove which stage owns the cleanup.
+  if (!isCurrent() || !ticket) return { manifests, cleanupError:null };
   // A legacy LKG may have no separately stored manifest. Derive its
   // protected assets from the previous scene before allowing any cleanup.
   const previous = previousRecord?.context
@@ -157,9 +194,10 @@ export async function commitCandidateAssets(record, manifest) {
   try {
     const result = await serviceWorkerRequest({
       type:'mira:player-commit-assets',
+      stage_id:ticket.id,
       active:manifests.active,
       previous
-    }, 30_000);
+    }, 30_000, isCurrent, ticket.worker);
     if (result && result.ok !== true) throw new Error('Player asset cache commit was not confirmed.');
   } catch (error) {
     // The durable snapshot is committed. A failed cleanup must not discard it.
@@ -168,11 +206,11 @@ export async function commitCandidateAssets(record, manifest) {
   return { manifests, cleanupError };
 }
 
-export function publishActiveAssets(context) {
-  if (!('serviceWorker' in navigator)) return;
+export function publishActiveAssets(context, isCurrent = () => true) {
+  if (!isCurrent() || !('serviceWorker' in navigator)) return;
   const manifest = activeAssetManifest(context);
   // Restore is not a commit. Even older workers support additive staging;
   // never send the legacy single-generation destructive message.
-  void serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }).catch(() => undefined);
+  void serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }, undefined, isCurrent).catch(() => undefined);
 }
 

@@ -54,7 +54,10 @@ test('login failures survive limiter recreation and successful login clears only
     await restartedLimiter.recordSuccess(request('203.0.113.10', 'admin'));
     assert.equal((await runMiddleware(limiter(store), request('203.0.113.10', 'admin'))).next, true);
 
-    const { rows } = await pool.query('SELECT key_hash FROM login_rate_limits');
+    const { rows } = await pool.query('SELECT scope, key_hash, attempts FROM login_rate_limits');
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].scope, 'ip');
+    assert.equal(Number(rows[0].attempts), 2);
     assert.equal(rows.some((row) => row.key_hash.includes('203.0.113.10') || row.key_hash.includes('admin')), false);
   } finally {
     await pool.end();
@@ -69,9 +72,13 @@ test('persistent limiter blocks password spraying across usernames from one IP',
     await migrateLoginRateLimits(pool);
     const store = createLoginRateLimitsRepository(pool);
     const activeLimiter = limiter(store, { maxAttempts: 99, ipMaxAttempts: 3 });
-    for (const username of ['first', 'second', 'third']) {
+    for (const username of ['first', 'second']) {
       await activeLimiter.recordFailure(request('198.51.100.44', username));
     }
+    const successful = request('198.51.100.44', 'valid-user');
+    assert.equal((await runMiddleware(activeLimiter, successful)).next, true);
+    await activeLimiter.recordSuccess(successful);
+    await activeLimiter.recordFailure(request('198.51.100.44', 'third'));
     const blocked = await runMiddleware(limiter(store, { maxAttempts: 99, ipMaxAttempts: 3 }), request('198.51.100.44', 'fourth'));
     assert.equal(blocked.status, 429);
   } finally {

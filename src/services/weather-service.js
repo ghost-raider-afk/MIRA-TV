@@ -1,4 +1,6 @@
 import { sceneWeatherSettings } from '../contracts/scene.js';
+import { themeWeatherSettings } from '../contracts/menu-theme.js';
+import { hasWeatherCoordinates } from '../web/admin-ui/public/js/themes/weather-ownership.js';
 import { cityTimezone, fetchJson, weatherCoordinates, weatherSourceKey } from './weather/providers/common.js';
 import { fetchMetNo } from './weather/providers/met-no.js';
 import { fetchOpenMeteo } from './weather/providers/open-meteo.js';
@@ -8,16 +10,7 @@ const PROVIDERS = Object.freeze({
   'open-meteo': Object.freeze({ label:'Open-Meteo', fetch:fetchOpenMeteo })
 });
 
-function finite(value, min, max) {
-  if (value === null || value === undefined || value === '') return null;
-  const number = Number(value);
-  return Number.isFinite(number) && number >= min && number <= max ? number : null;
-}
-
-export function hasWeatherCoordinates(settings) {
-  return finite(settings?.latitude, -90, 90) !== null
-    && finite(settings?.longitude, -180, 180) !== null;
-}
+export { hasWeatherCoordinates };
 
 export async function searchWeatherLocations(query, config) {
   const name = String(query || '').trim();
@@ -82,6 +75,7 @@ export class WeatherService {
     this.config = config;
     this.logger = logger;
     this.inFlight = new Map();
+    this.collectorTask = null;
     this.timer = null;
   }
 
@@ -223,17 +217,37 @@ export class WeatherService {
     return this.refresh(settings, stored);
   }
 
-  async refreshConfiguredSources() {
+  refreshConfiguredSources() {
+    if (this.collectorTask) return this.collectorTask;
+    const task = this.collectConfiguredSources().finally(() => { this.collectorTask = null; });
+    this.collectorTask = task;
+    return task;
+  }
+
+  async collectConfiguredSources() {
     if (typeof this.store?.listWeatherSceneDocuments !== 'function') return;
     const documents = await this.store.listWeatherSceneDocuments();
     const unique = new Map();
-    for (const document of documents) {
-      const settings = sceneWeatherSettings(document.scene, document.screen_id);
-      if (!settings?.enabled || !hasWeatherCoordinates(settings)) continue;
+    const add = (settings) => {
+      if (!settings?.enabled || !hasWeatherCoordinates(settings)) return;
       const key = weatherSourceKey(settings);
       const current = unique.get(key);
       if (!current || Number(settings.refresh_minutes || 15) < Number(current.refresh_minutes || 15)) {
         unique.set(key, settings);
+      }
+    };
+    for (const document of documents) {
+      let themeSettings = null;
+      try {
+        if (document.settings?.theme) themeSettings = themeWeatherSettings(document.settings.theme, document.scene);
+        add(themeSettings);
+      } catch (error) {
+        this.logger.warn?.('Weather theme configuration invalid', { screen_id:document.screen_id, error });
+      }
+      try {
+        add(sceneWeatherSettings(document.scene, document.screen_id, themeSettings));
+      } catch (error) {
+        this.logger.warn?.('Weather scene configuration invalid', { screen_id:document.screen_id, error });
       }
     }
     for (const settings of unique.values()) {
@@ -251,11 +265,13 @@ export class WeatherService {
 
   start() {
     if (this.timer) return;
-    void this.refreshConfiguredSources();
-    this.timer = setInterval(
-      () => void this.refreshConfiguredSources(),
-      this.config.weatherCollectorIntervalSeconds * 1000
-    );
+    const collect = () => {
+      void this.refreshConfiguredSources().catch((error) => {
+        this.logger.warn?.('Weather collector could not load configured sources', { error });
+      });
+    };
+    collect();
+    this.timer = setInterval(collect, this.config.weatherCollectorIntervalSeconds * 1000);
     this.timer.unref?.();
   }
 

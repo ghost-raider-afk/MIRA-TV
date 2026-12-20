@@ -17,9 +17,12 @@ export function createDeviceSessionRotationRepository(pool) {
            JOIN tv_devices d ON d.id = ds.device_id AND d.active = TRUE
            JOIN tv_device_bindings b ON b.device_id = ds.device_id AND b.active = TRUE
            JOIN screens s ON s.id = b.screen_id AND s.active = TRUE
+           JOIN locations l ON l.id = s.location_id
           WHERE ds.token_hash = $1
             AND ds.revoked_at IS NULL
             AND ds.expires_at > NOW()
+            AND s.deleted_at IS NULL
+            AND l.deleted_at IS NULL
           LIMIT 1`,
         [tokenHash]
       );

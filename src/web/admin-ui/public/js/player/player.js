@@ -542,14 +542,17 @@ function afterFirstPlayerFrame(callback) {
   requestAnimationFrame(() => requestAnimationFrame(callback));
 }
 
-function runPostFrameWork({ context, changedNames, source }) {
+function runPostFrameWork({ context, changedNames, source, isCurrent }) {
+  if (!isCurrent()) return;
   reconcilePlayerBuild(context, changedNames, source);
-  void ensureBackgroundServices().then((services) => services?.configure(context, { source }));
+  void ensureBackgroundServices().then((services) => {
+    if (isCurrent()) services?.configure(context, { source });
+  });
   void registerOfflinePlayer();
 }
 
-function schedulePostFrameWork(context, changedNames, source) {
-  const work = { context, changedNames:[...(changedNames || [])], source };
+function schedulePostFrameWork(context, changedNames, source, isCurrent) {
+  const work = { context, changedNames:[...(changedNames || [])], source, isCurrent };
   if (firstPlayerFramePresented) {
     runPostFrameWork(work);
     return;
@@ -566,9 +569,11 @@ function schedulePostFrameWork(context, changedNames, source) {
   });
 }
 
-async function applySyncedContext(context, changedNames, { source } = {}) {
+async function applySyncedContext(context, changedNames, { source, isCurrent = () => true } = {}) {
+  if (!isCurrent()) return;
   clearPairingTimers();
   await playerSceneRenderer.render(context, changedNames);
+  if (!isCurrent()) return;
   setHidden(activationView, true);
   setHidden(player, false);
   dispatchPlayerActivity(true);
@@ -577,16 +582,17 @@ async function applySyncedContext(context, changedNames, { source } = {}) {
     showConnectionMessage('ТВ запущен по последнему рабочему состоянию. Проверяем связь с сервером…');
   }
   void requestWakeLock();
-  schedulePostFrameWork(context, changedNames, source);
+  schedulePostFrameWork(context, changedNames, source, isCurrent);
 }
 
-function playerConnectivityChanged(state) {
+function playerConnectivityChanged(state, { isCurrent = () => true } = {}) {
+  if (!isCurrent()) return;
   if (state === 'online') {
     playerMessage.classList.remove('is-reauthorization-required');
     playerMessage.setAttribute('role', 'status');
     playerMessage.removeAttribute('tabindex');
     playerMessage.removeAttribute('aria-label');
-    void ensureBackgroundServices().then((services) => services?.online());
+    void ensureBackgroundServices().then((services) => { if (isCurrent()) services?.online(); });
     showConnectionMessage('');
     return;
   }
@@ -701,9 +707,11 @@ async function loadPlayer({ fallbackToActivation = true } = {}) {
   clearPairingTimers();
   // bootstrapPlayer already authenticated the Device Session. Do not make
   // WebSocket startup wait for potentially stalled SW/IndexedDB asset staging.
-  playerStateSync.start();
+  const sync = playerStateSync;
+  sync.start();
   const syncReason = new URL(location.href).searchParams.has('reprovision') ? 'reprovision' : 'boot';
-  const result = await playerStateSync.syncNow(syncReason);
+  const result = await sync.syncNow(syncReason);
+  if (sync !== playerStateSync || result.cancelled) return null;
   if (result.unauthorized) {
     if (fallbackToActivation) showPairingIntro();
     return false;
@@ -866,6 +874,7 @@ async function bootstrapPlayer() {
     if (!result.unauthorized) {
       rememberDeviceKey(result.session?.device_key);
       const started = await loadPlayer({ fallbackToActivation: false });
+      if (started === null) return;
       if (started) {
         clearActivation();
         return;

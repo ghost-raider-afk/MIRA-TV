@@ -2,7 +2,7 @@
 
 **MIRA-TV** — система централизованного управления цифровыми меню для телевизоров торговых точек. Меню, цены, оформление и доступ к экранам настраиваются в веб-панели; на телевизорах работает локально устойчивый браузерный Player.
 
-**Текущая стабильная версия: [v1.18.26](https://github.com/ghost-raider-afk/MIRA-TV/releases/tag/v1.18.26).** Список новых версий — [GitHub Releases](https://github.com/ghost-raider-afk/MIRA-TV/releases). Канонический номер версии хранится в `package.json`.
+**Текущая стабильная версия: [последний опубликованный релиз](https://github.com/ghost-raider-afk/MIRA-TV/releases/latest).** История версий — [GitHub Releases](https://github.com/ghost-raider-afk/MIRA-TV/releases). Канонический номер версии исходного кода хранится в `package.json`.
 
 ## Возможности
 
@@ -48,7 +48,18 @@
 Нужны Ubuntu, домен с DNS-записью на сервер, доступ `root`/`sudo`, открытые порты `80`/`443` и интернет для установки.
 
 ~~~bash
-bash <(curl -Ls https://raw.githubusercontent.com/ghost-raider-afk/MIRA-TV/main/mira-tv.sh)
+bash -c '
+  set -euo pipefail
+  tag="$(curl -fsSL --proto "=https" --proto-redir "=https" https://api.github.com/repos/ghost-raider-afk/MIRA-TV/releases/latest |
+    sed -nE "s/.*\"tag_name\"[[:space:]]*:[[:space:]]*\"(v[0-9]+\.[0-9]+\.[0-9]+)\".*/\1/p")"
+  [[ "$tag" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "Не найден стабильный релиз MIRA-TV." >&2; exit 1; }
+  script="$(mktemp -t mira-tv.install.XXXXXX.sh)"
+  cleanup() { rm -f -- "$script"; }
+  trap cleanup EXIT
+  curl -fsSL --proto "=https" --proto-redir "=https" "https://raw.githubusercontent.com/ghost-raider-afk/MIRA-TV/$tag/mira-tv.sh" -o "$script"
+  [[ -s "$script" ]]
+  bash "$script"
+'
 ~~~
 
 Выберите «Установить». После установки меню открывается командой:

@@ -6,6 +6,7 @@ import {
   createActivationCredentials,
   deterministicDeviceSessionToken,
   deviceSessionCookie,
+  deviceSessionExpiresAt,
   deviceSessionTokenFromRequest,
   remoteAddress,
   tokenHash,
@@ -183,7 +184,7 @@ async function resolveAuthorizedActivation(store, config, id, secret) {
       authorizedBy: activation.approved_by
     });
     const sessionId = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + config.deviceSessionTtlDays * 86_400_000).toISOString();
+    const expiresAt = deviceSessionExpiresAt(config);
     await tx.createDeviceSession({ id: sessionId, deviceId: device.id, tokenHash: rawTokenHash, expiresAt });
     const consumed = await tx.markDeviceActivationConsumed(activation.id, device.id, sessionId);
     if (!consumed) throw new Error('Не удалось завершить авторизацию телевизора.');
@@ -382,9 +383,10 @@ export function createDevicePublicRouter({ store, config, realtime, weatherServi
     const session = await resolveDeviceSession(store, config, request, response);
     if (!session) return response.status(401).json({ error: 'Телевизор не авторизован.' });
     const draft = await store.getScreenDraft(session.screen_id);
+    const themeSettings = themeWeatherSettings(draft?.settings?.theme, draft?.scene);
     const settings = request.query.source === 'theme'
-      ? themeWeatherSettings(draft?.settings?.theme, draft?.scene)
-      : sceneWeatherSettings(draft?.scene, session.screen_id);
+      ? themeSettings
+      : sceneWeatherSettings(draft?.scene, session.screen_id, themeSettings);
     if (!settings?.enabled || !hasWeatherCoordinates(settings)) return response.status(204).end();
     const snapshot = await weatherService.getSnapshot(settings);
     response.setHeader('Cache-Control', 'private, no-store');

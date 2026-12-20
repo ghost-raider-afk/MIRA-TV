@@ -1,4 +1,5 @@
 import { ValidationError } from '../shared/errors.js';
+import { redactDiagnosticText } from '../shared/diagnostic-redaction.js';
 
 export const MANAGER_ERROR_REPORT_TITLE = 'Сообщение об ошибке менеджера';
 
@@ -7,10 +8,7 @@ function text(value, max = 500) {
 }
 
 function redact(value, max) {
-  return text(value, max)
-    .replace(/(Bearer\s+)[a-z0-9._~+\/-]+/gi, '$1[скрыто]')
-    .replace(/((?:password|passwd|token|secret|authorization|cookie|api[_-]?key)\s*[:=]\s*)[^\s,;&]+/gi, '$1[скрыто]')
-    .replace(/([?&](?:password|token|secret|key|code|session)\s*=)[^&\s#]+/gi, '$1[скрыто]');
+  return typeof value === 'string' ? redactDiagnosticText(value, max) : '';
 }
 
 function pagePath(value) {
@@ -86,7 +84,7 @@ export async function createManagerErrorReport(store, { managerUsername, raw, us
       ].filter(Boolean).join(' · '))
   ].filter(Boolean);
   const description = lines.join('\n').slice(0, 2000);
-  const details = { ...report, user_agent:text(userAgent, 400) };
+  const details = { ...report, user_agent:redact(userAgent, 400) };
   return store.transaction(async (tx) => {
     const card = await tx.createMessageCard({
       managerUsername, title:MANAGER_ERROR_REPORT_TITLE, description

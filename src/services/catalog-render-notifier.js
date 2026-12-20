@@ -1,16 +1,20 @@
 function screenIds(rows) {
-  return [...new Set((rows || []).map((row) => Number(row.screen_id)).filter(Number.isSafeInteger))];
+  return [...new Set((rows || []).map((row) => Number(row.screen_id)).filter((id) => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b);
 }
 
-export async function markCatalogScreensChanged(store, realtime, affected, reason, actor) {
+// Persist revisions with the catalog mutation in the same transaction.
+export async function markCatalogScreensChanged(store, affected, reason, actor) {
   const ids = screenIds(affected);
   if (!ids.length) return [];
-  const revisions = await store.markScreenRenderChanged(ids, ['menu'], reason, actor);
-  for (const item of revisions) realtime?.notifyScreen(item.screen_id, item.revision);
-  return revisions;
+  return store.markScreenRenderChanged(ids, ['menu'], reason, actor);
 }
 
-export async function notifyCatalogEntityChanged(store, realtime, entityType, entityId, reason, actor) {
+export async function markCatalogEntityChanged(store, entityType, entityId, reason, actor) {
   const affected = await store.screensUsingCatalog(entityType, entityId);
-  return markCatalogScreensChanged(store, realtime, affected, reason, actor);
+  return markCatalogScreensChanged(store, affected, reason, actor);
+}
+
+// Call only after the transaction commits.
+export function notifyCatalogRevisions(realtime, revisions) {
+  for (const item of revisions || []) realtime?.notifyScreen(item.screen_id, item.revision);
 }

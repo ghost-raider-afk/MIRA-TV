@@ -1,7 +1,7 @@
 import path from 'node:path';
-import { unlink } from 'node:fs/promises';
 import { ValidationError } from '../shared/errors.js';
 import { validateImage } from './image-validation.js';
+import { removeLegacyAsset } from './asset-cleanup.js';
 import { deleteContentAsset, isContentAssetUrl, writeContentAsset } from './content-addressed-assets.js';
 
 const SCREEN_BACKGROUND_PREFIX = '/site-assets/screens/';
@@ -37,7 +37,5 @@ export async function deleteScreenBackground(url, { store, config, force = false
   if (isContentAssetUrl(url)) return deleteContentAsset(url, { store, config, force });
   const localPath = localPathForUrl(url, config);
   if (!localPath) return false;
-  if (!force && await store.isScreenBackgroundReferenced(url)) return false;
-  await unlink(localPath).catch(() => undefined);
-  return true;
+  return removeLegacyAsset(localPath, url, { store, referenceMethod:'isScreenBackgroundReferenced', force });
 }

@@ -1,7 +1,7 @@
 import express from 'express';
 import { optionalText, positiveId } from '../../contracts/input.js';
 import { managerDisplayNameInput, managerUsernameInput } from '../../contracts/users.js';
-import { notifyCatalogEntityChanged } from '../../services/catalog-render-notifier.js';
+import { notifyCatalogRevisions } from '../../services/catalog-render-notifier.js';
 import { reviewCatalogChangeProposal } from '../../services/catalog-proposal-service.js';
 import { reviewWorkflowRequest, completeManualRequest, saveNewProductFromRequest, returnOrRejectWorkflowRequest } from '../../services/crm-request-service.js';
 import { hashPassword, validateNewPassword } from '../../services/password-service.js';
@@ -48,16 +48,8 @@ async function reviewProposal({ store, realtime, request, response, decision }) 
     });
     return response.status(409).json({ error:'Исходная запись каталога уже изменилась. Создайте новое предложение.', proposal:result.proposal, current:result.entity });
   }
-  if (result.kind === 'approved') {
-    await notifyCatalogEntityChanged(
-      store,
-      realtime,
-      result.proposal.entity_type,
-      result.proposal.entity_id,
-      'catalog.proposal.approved',
-      request.session.sub
-    );
-  }
+  const { revisions, ...publicResult } = result;
+  notifyCatalogRevisions(realtime, revisions);
   const display = crmActivity({
     proposal:result.proposal,actor:request.session.sub,
     action:result.kind==='handled' || result.kind==='approved' ? 'approve' :
@@ -68,7 +60,7 @@ async function reviewProposal({ store, realtime, request, response, decision }) 
     action:`catalog.proposal.${result.kind}`,
     entity_type:'catalog_change_proposal',entity_id:id,category:'catalog',...display
   });
-  return response.json(result);
+  return response.json(publicResult);
 }
 
 export function createManagerAdminRouter({ store, config, realtime }) {

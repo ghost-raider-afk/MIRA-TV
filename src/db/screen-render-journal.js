@@ -1,5 +1,7 @@
 const PLAYER_COMPONENTS = new Set([
-  'screen', 'menu', 'scene', 'animation', 'scene_playlist', 'runtime'
+  'screen', 'menu', 'scene', 'content_manifest', 'runtime',
+  // Retain historical component names when reading existing journal entries.
+  'animation', 'scene_playlist'
 ]);
 
 function components(value) {
@@ -25,6 +27,8 @@ export function createScreenRenderJournalRepository(pool) {
   async function ensureScreenRenderState(screenId) {
     const id = Number(screenId);
     if (!Number.isSafeInteger(id) || id < 1) return null;
+    const existing = await pool.query('SELECT revision FROM screen_render_state WHERE screen_id = $1', [id]);
+    if (existing.rows[0]) return Number(existing.rows[0].revision);
     await pool.query(
       `INSERT INTO screen_render_state (screen_id, revision, updated_at)
        SELECT id, 1, NOW() FROM screens WHERE id = $1
@@ -37,7 +41,8 @@ export function createScreenRenderJournalRepository(pool) {
 
   async function markScreenRenderChanged(ids, changedComponents, reason = '', actor = 'system') {
     const result = [];
-    const list = screenIds(ids);
+    // Consistent lock order for overlapping multi-screen transactions.
+    const list = screenIds(ids).sort((a, b) => a - b);
     const componentList = components(changedComponents);
     const encoded = JSON.stringify(componentList);
     for (const screenId of list) {

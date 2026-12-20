@@ -60,7 +60,8 @@ export function createLoginLimiter({ store, keySecret, maxAttempts, ipMaxAttempt
 
   async function recordSuccess(request) {
     const keys = request.loginLimiterKeys || keysFor(request);
-    return store.clearLoginRateLimits(keys.identityKeyHash, keys.ipKeyHash);
+    // A successful login must not reset failures against other users on this IP.
+    return store.clearLoginRateLimits(keys.identityKeyHash);
   }
 
   return Object.freeze({ middleware, recordFailure, recordSuccess });

@@ -72,9 +72,17 @@ export function createWeatherRepository(pool) {
     },
 
     async listWeatherSceneDocuments() {
-      const { rows } = await pool.query('SELECT screen_id, scene_json FROM screen_drafts ORDER BY screen_id');
+      const { rows } = await pool.query(
+        `SELECT d.screen_id, d.scene_json, d.settings_json
+           FROM screen_drafts d
+           JOIN screens s ON s.id = d.screen_id
+           JOIN locations l ON l.id = s.location_id
+          WHERE s.active = TRUE AND s.deleted_at IS NULL AND l.deleted_at IS NULL
+          ORDER BY d.screen_id`
+      );
       return rows.map((row) => ({
         screen_id: Number(row.screen_id),
+        settings: jsonValue(row.settings_json, {}),
         scene: jsonValue(row.scene_json, { version:1, elements:[] })
       }));
     },

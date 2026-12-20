@@ -218,9 +218,10 @@ export function createManagerViewRouter({ store, config, weatherService }) {
     const id = positiveId(request.params.id, 'id');
     if (!await savedVisibleScreen(store, id, request.session.sub)) return response.status(404).json({ error: 'Сохранённый телевизор не найден.' });
     const draft = await store.getScreenDraft(id);
+    const themeSettings = themeWeatherSettings(draft?.settings?.theme, draft?.scene);
     const settings = request.query.source === 'theme'
-      ? themeWeatherSettings(draft?.settings?.theme, draft?.scene)
-      : sceneWeatherSettings(draft?.scene, id);
+      ? themeSettings
+      : sceneWeatherSettings(draft?.scene, id, themeSettings);
     if (!settings?.enabled || !hasWeatherCoordinates(settings)) return response.status(204).end();
     const snapshot = await weatherService.getSnapshot(settings);
     response.json({ settings, snapshot });

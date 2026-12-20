@@ -3,6 +3,7 @@ import path from 'node:path';
 import { mkdir, open, readFile, readdir, stat, unlink } from 'node:fs/promises';
 import { PayloadTooLargeError, ValidationError } from '../shared/errors.js';
 import { validateImage } from './image-validation.js';
+import { removeLegacyAsset } from './asset-cleanup.js';
 import {
   CONTENT_ASSET_DIR,
   cleanupUnreferencedContentAssets,
@@ -112,9 +113,7 @@ export async function deleteSceneAsset(url, { store, config, force = false } = {
   if (isContentAssetUrl(url)) return deleteContentAsset(url, { store, config, force });
   const localPath = localPathForUrl(url, config);
   if (!localPath) return false;
-  if (!force && await store.isSceneAssetReferenced(url)) return false;
-  await unlink(localPath).catch(() => undefined);
-  return true;
+  return removeLegacyAsset(localPath, url, { store, referenceMethod:'isSceneAssetReferenced', force });
 }
 
 export async function cleanupUnreferencedSceneAssets({
@@ -141,8 +140,7 @@ export async function cleanupUnreferencedSceneAssets({
     try {
       const info = await stat(file);
       if (now - info.mtimeMs < olderThanMs) continue;
-      await unlink(file);
-      removed += 1;
+      if (await deleteSceneAsset(publicUrl, { store, config })) removed += 1;
     } catch {}
   }
   return removed;

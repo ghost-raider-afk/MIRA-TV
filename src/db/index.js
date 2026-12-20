@@ -111,8 +111,7 @@ const MIGRATIONS = Object.freeze([
 
 function createRepositories(queryable) {
   const locations = createLocationsRepository(queryable);
-  return Object.assign(
-    {},
+  const repositories = [
     createOverviewRepository(queryable),
     createUsersRepository(queryable),
     createSettingsRepository(queryable),
@@ -132,7 +131,18 @@ function createRepositories(queryable) {
     createScreenRenderJournalRepository(queryable),
     createWeatherRepository(queryable),
     createMenuThemeTemplatesRepository(queryable)
-  );
+  ];
+
+  const store = {};
+  for (const repository of repositories) {
+    for (const [name, method] of Object.entries(repository)) {
+      if (Object.hasOwn(store, name)) {
+        throw new Error(`Duplicate database repository method: ${name}`);
+      }
+      store[name] = method;
+    }
+  }
+  return store;
 }
 
 export class MiraTvStore {

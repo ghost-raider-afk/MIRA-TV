@@ -634,6 +634,7 @@ function mediaSettings(state, element, options) {
     upload.textContent = 'Загружаем…';
     try {
       const asset = await options.onUpload(selected);
+      if (!asset || !state.scene?.elements?.some((item) => item.id === element.id)) return;
       options.onBeforeMutate?.();
       mutateMedia(state, element.id, (next) => { next.source_url = asset.source_url; });
       status.textContent = asset.source_url;

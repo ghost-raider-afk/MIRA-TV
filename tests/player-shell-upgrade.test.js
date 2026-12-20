@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import vm from 'node:vm';
+import { webcrypto } from 'node:crypto';
 
 const source = await readFile(new URL('../src/web/admin-ui/public/player-sw.js', import.meta.url), 'utf8');
 const shellVersion=Number(source.match(/^const SHELL_CACHE = 'mira-tv-player-shell-v(\d+)';$/m)?.[1]);
@@ -16,6 +17,7 @@ function serviceWorkerHarness(cacheNames, overrides = {}) {
 
   const context = {
     URL,
+    crypto: webcrypto,
     AbortController,
     Request,
     Response,
@@ -46,7 +48,7 @@ function serviceWorkerHarness(cacheNames, overrides = {}) {
         async claim() { claimed += 1; },
         async matchAll() {
           return [
-            { url: 'https://tv.example/player', async navigate(url) { navigated.push(url); } },
+            { id:'player-1', url: 'https://tv.example/player', async navigate(url) { navigated.push(url); } },
             { url: 'https://tv.example/signin', async navigate(url) { navigated.push(url); } }
           ];
         }
@@ -57,7 +59,7 @@ function serviceWorkerHarness(cacheNames, overrides = {}) {
 
   Object.assign(context, overrides);
   vm.runInNewContext(source, context, { filename:'player-sw.js' });
-  return { handlers, navigated, deleted, claimed:() => claimed, updateChecks:() => updateChecks };
+  return { handlers, navigated, deleted, clients:context.self.clients, claimed:() => claimed, updateChecks:() => updateChecks };
 }
 
 async function activate(harness) {
@@ -66,11 +68,12 @@ async function activate(harness) {
   await work;
 }
 
-async function sendMessage(harness, type, data = {}) {
+async function sendMessage(harness, type, data = {}, clientId = 'player-1') {
   let work = null;
   let reply = null;
   harness.handlers.get('message')({
     data:{ type, ...data },
+    source:{ id:clientId },
     ports:[{ postMessage(value) { reply = value; } }],
     waitUntil(promise) { work = promise; }
   });
@@ -142,7 +145,7 @@ test('legacy asset warming never removes either working generation', async () =>
   const obsolete='https://tv.example/site-assets/scene/obsolete.png';
   entries.add(obsolete);
   const committed=await sendMessage(harness,'mira:player-commit-assets',{
-    active:{assets:[{url:active}]},previous:{assets:[{url:previous}]}
+    stage_id:staged.stage_id, active:{assets:[{url:active}]},previous:{assets:[{url:previous}]}
   });
   assert.equal(committed.ok,true);
   assert.deepEqual([...entries],[active,previous]);
@@ -211,4 +214,167 @@ test('shell installation caps concurrent downloads and tolerates optional failur
   await work;
   assert.equal(peak,4);
   assert.ok(installed>30);
+});
+
+const assetUrl = (name) => `https://tv.example/site-assets/scene/${name}.png`;
+const manifest = (revision, ...urls) => ({ revision, assets:urls.map((url) => ({ url })) });
+
+function assetHarness(urls, options = {}) {
+  const entries = new Set(urls);
+  const fetched = [];
+  const deletes = [];
+  const cache = {
+    async match(request) { return entries.has(request.url) ? new Response('asset') : null; },
+    async put(request) { entries.add(request.url); },
+    async keys() { return [...entries].map((url) => new Request(url)); },
+    async delete(request) {
+      deletes.push(request.url);
+      await options.beforeDelete?.(request.url);
+      return entries.delete(request.url);
+    }
+  };
+  const harness = serviceWorkerHarness([], {
+    caches:{ open:async () => cache },
+    fetch:async (request) => { fetched.push(request.url); return new Response('asset'); },
+    ...options.overrides
+  });
+  return { harness, entries, fetched, deletes };
+}
+
+async function stage(harness, value, clientId) {
+  return sendMessage(harness, 'mira:player-stage-assets', { manifest:value }, clientId);
+}
+
+async function commit(harness, ticket, active, previous, clientId) {
+  return sendMessage(harness, 'mira:player-commit-assets', { stage_id:ticket.stage_id, active, previous }, clientId);
+}
+
+test('stale cleanup after a newer stage preserves that candidate and both working generations', async () => {
+  const a = assetUrl('a'), b = assetUrl('b'), p = assetUrl('p');
+  const { harness, entries } = assetHarness([a, p, b]);
+  const active = manifest('r1', a), previous = manifest('r0', p), next = manifest('r2', b);
+  const first = await stage(harness, active);
+  const second = await stage(harness, next);
+  assert.equal(first.ok, true);
+  assert.equal(second.ok, true);
+  const stale = await commit(harness, first, active, previous);
+  assert.deepEqual([...entries], [a, p, b]);
+  assert.equal(stale.removed, 0);
+  const current = await commit(harness, second, next, active);
+  assert.equal(current.ok, true);
+  assert.equal(current.removed, 1);
+  assert.deepEqual([...entries], [a, b]);
+});
+
+test('new staging waits for an in-flight deletion and refetches the resource before reporting ready', async () => {
+  const a = assetUrl('a'), p = assetUrl('p'), b = assetUrl('b'), orphan = assetUrl('orphan');
+  let release, entered;
+  const deletion = new Promise((resolve) => { release = resolve; });
+  const started = new Promise((resolve) => { entered = resolve; });
+  const { harness, entries, fetched, deletes } = assetHarness([a, p, b, orphan], {
+    beforeDelete(url) { if (url === b) { entered(); return deletion; } }
+  });
+  const active = manifest('r1', a), previous = manifest('r0', p), next = manifest('r2', b);
+  const ticket = await stage(harness, active);
+  const cleaning = commit(harness, ticket, active, previous);
+  await started;
+  let completed = false;
+  const staging = stage(harness, next).then((result) => { completed = true; return result; });
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    assert.equal(completed, false, 'a pending delete cannot be treated as a durable cache hit');
+  } finally {
+    release();
+    await cleaning;
+    await staging;
+  }
+  assert.equal((await staging).ok, true);
+  assert.deepEqual(fetched, [b]);
+  assert.deepEqual(deletes, [b], 'superseded cleanup must stop starting deletions');
+  assert.ok(entries.has(a) && entries.has(p) && entries.has(b) && entries.has(orphan));
+});
+
+test('a hung deletion blocks only dependent staging until its deadline; later staging recovers', async () => {
+  const a = assetUrl('a'), p = assetUrl('p'), b = assetUrl('b'), c = assetUrl('c');
+  let release, entered;
+  const deletion = new Promise((resolve) => { release = resolve; });
+  const started = new Promise((resolve) => { entered = resolve; });
+  const timers = new Map();
+  let sequence = 0;
+  const { harness, entries, fetched } = assetHarness([a, p, b, c], {
+    beforeDelete(url) { if (url === b) { entered(); return deletion; } },
+    overrides:{
+      setTimeout(callback, delay) { const id = ++sequence; timers.set(id, { callback, delay }); return id; },
+      clearTimeout(id) { timers.delete(id); }
+    }
+  });
+  const active = manifest('r1', a), previous = manifest('r0', p);
+  const first = await stage(harness, active);
+  const cleaning = commit(harness, first, active, previous);
+  await started;
+  try {
+    await new Promise((resolve) => setImmediate(resolve));
+    const independent = await stage(harness, manifest('r2', c));
+    assert.equal(independent.ok, true, 'unrelated staging must not wait for a hung delete');
+    const before = new Set(timers.keys());
+    const staging = stage(harness, manifest('r3', b));
+    await new Promise((resolve) => setImmediate(resolve));
+    const deadline = [...timers.entries()].find(([id, value]) => !before.has(id) && value.delay <= 5000);
+    assert.ok(deadline, 'dependent staging must have a bounded wait');
+    deadline[1].callback();
+    assert.equal((await staging).ok, false);
+    // Cleanup itself may time out. The actual delete must stay tracked.
+    for (const [id, timer] of [...timers]) if (before.has(id)) timer.callback();
+    await cleaning;
+    const retry = stage(harness, manifest('r3', b));
+    await new Promise((resolve) => setImmediate(resolve));
+    release();
+    assert.equal((await retry).ok, true);
+    assert.deepEqual(fetched, [b]);
+    assert.ok(entries.has(a) && entries.has(p) && entries.has(b));
+  } finally {
+    release();
+    await cleaning;
+  }
+});
+
+test('legacy and restarted-worker cleanup is deferred without a matching stage ticket', async () => {
+  const a = assetUrl('a'), p = assetUrl('p'), b = assetUrl('b');
+  const { harness, entries } = assetHarness([a, p, b]);
+  const active = manifest('r1', a), previous = manifest('r0', p);
+  const ticket = await stage(harness, active);
+  const legacy = await commit(harness, {}, active, previous);
+  assert.equal(legacy.removed, 0);
+  assert.ok(entries.has(b));
+  const restarted = assetHarness([a, p, b]);
+  const result = await commit(restarted.harness, ticket, active, previous);
+  assert.equal(result.removed, 0);
+  assert.ok(restarted.entries.has(b));
+});
+
+test('a ticket cannot clean a different manifest or another Player client', async () => {
+  const a = assetUrl('a'), p = assetUrl('p'), b = assetUrl('b');
+  const { harness, entries } = assetHarness([a, p, b]);
+  const active = manifest('r1', a), previous = manifest('r0', p);
+  const ticket = await stage(harness, active);
+  assert.equal((await commit(harness, ticket, manifest('r1', b), previous)).removed, 0);
+  assert.equal((await commit(harness, ticket, active, previous, 'player-2')).removed, 0);
+  assert.deepEqual([...entries], [a, p, b]);
+  assert.equal((await commit(harness, ticket, active, previous)).removed, 1);
+  assert.deepEqual([...entries], [a, p]);
+});
+
+test('destructive cleanup is deferred when multiple Player windows share local storage', async () => {
+  const a = assetUrl('a'), p = assetUrl('p'), b = assetUrl('b');
+  const { harness, entries } = assetHarness([a, p, b]);
+  harness.clients.matchAll = async () => [
+    { id:'player-1', url:'https://tv.example/player' },
+    { id:'player-2', url:'https://tv.example/player?reprovision=other' }
+  ];
+  const active = manifest('r1', a), previous = manifest('r0', p);
+  const ticket = await stage(harness, active);
+  const result = await commit(harness, ticket, active, previous);
+  assert.equal(result.ok, true);
+  assert.equal(result.removed, 0);
+  assert.deepEqual([...entries], [a, p, b]);
 });

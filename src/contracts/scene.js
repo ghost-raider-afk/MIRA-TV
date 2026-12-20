@@ -1,4 +1,5 @@
 import { ValidationError } from '../shared/errors.js';
+import { themeOwnsWeather } from '../web/admin-ui/public/js/themes/weather-ownership.js';
 
 const SCENE_VERSION = 1;
 const MAX_ELEMENTS = 64;
@@ -302,7 +303,8 @@ export const SCENE_ELEMENT_TYPES = Object.freeze([...ELEMENT_TYPES]);
 export const SCENE_CANONICAL_SIZE = Object.freeze({ width: 1920, height: 1080 });
 
 
-export function sceneWeatherSettings(scene, screenId = null) {
+export function sceneWeatherSettings(scene, screenId = null, themeSettings = null) {
+  if (themeOwnsWeather(themeSettings)) return null;
   const element = Array.isArray(scene?.elements)
     ? scene.elements.find((item) => item?.enabled !== false && item?.type === 'weather')
     : null;

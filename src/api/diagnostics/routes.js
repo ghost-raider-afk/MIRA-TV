@@ -1,5 +1,6 @@
 import express from 'express';
 import { ValidationError } from '../../shared/errors.js';
+import { redactDiagnosticText } from '../../shared/diagnostic-redaction.js';
 
 const ERROR_TYPES = new Set(['error', 'unhandledrejection', 'api-network', 'api-response', 'application']);
 
@@ -15,15 +16,15 @@ function optionalInteger(value) {
 
 function frontendErrorInput(body = {}) {
   const errorType = text(body.error_type, 40);
-  const message = text(body.message, 2000);
+  const message = redactDiagnosticText(body.message, 2000);
   if (!ERROR_TYPES.has(errorType)) throw new ValidationError('Неизвестный тип ошибки интерфейса.');
   if (!message) throw new ValidationError('Сообщение ошибки интерфейса не может быть пустым.');
   return {
     error_type: errorType,
     message,
-    stack: text(body.stack, 12000),
-    page: text(body.page, 1000),
-    source: text(body.source, 1000),
+    stack: redactDiagnosticText(body.stack, 12000),
+    page: redactDiagnosticText(String(body.page ?? '').split(/[?#]/, 1)[0], 1000),
+    source: redactDiagnosticText(body.source, 1000),
     line_number: optionalInteger(body.line_number),
     column_number: optionalInteger(body.column_number)
   };
@@ -62,7 +63,7 @@ export function createDiagnosticsRouter({ store, config }) {
         source: input.source,
         line_number: input.line_number,
         column_number: input.column_number,
-        user_agent: text(request.get('user-agent'), 1000)
+        user_agent: redactDiagnosticText(request.get('user-agent'), 1000)
       }
     });
     await store.pruneEvents({

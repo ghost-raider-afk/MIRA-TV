@@ -52,7 +52,7 @@ function proposal(overrides = {}) {
 }
 
 function reviewStore({ current = product(), currentProposal = proposal() } = {}) {
-  const calls = { updates:0, resolves:[], locks:[] };
+  const calls = { updates:0, resolves:[], locks:[], revisions:[] };
   const store = {
     calls,
     current,
@@ -69,6 +69,11 @@ function reviewStore({ current = product(), currentProposal = proposal() } = {})
       return this.current;
     },
     async updatePackaging() { throw new Error('unexpected packaging update'); },
+    async screensUsingCatalog() { return [{ screen_id:7 }]; },
+    async markScreenRenderChanged(ids, components, reason, actor) {
+      calls.revisions.push({ ids, components, reason, actor });
+      return [{ screen_id:7, revision:2 }];
+    },
     async resolveCatalogProposal(id, resolution) {
       calls.resolves.push({ id, ...resolution });
       this.currentProposal = { ...this.currentProposal, ...resolution };
@@ -119,6 +124,8 @@ test('administrator approval applies proposal through existing catalog update th
   assert.deepEqual(store.calls.locks, ['product']);
   assert.equal(result.entity.price_primary, '220');
   assert.equal(result.entity.price_secondary, '330');
+  assert.deepEqual(result.revisions, [{ screen_id:7, revision:2 }]);
+  assert.deepEqual(store.calls.revisions, [{ ids:[7], components:['menu'], reason:'catalog.proposal.approved', actor:'admin' }]);
   assert.deepEqual(store.calls.resolves[0], {
     id:10,
     status:'approved',
