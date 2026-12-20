@@ -1,22 +1,9 @@
+import { collectAssetUrls } from '../shared/asset-references.js';
 import { isoNow, jsonValue, normaliseMenuRecord, normaliseRow } from './helpers.js';
 
 function normaliseDraft(row, screenId) {
   const record = normaliseMenuRecord(row) || { screen_id: screenId, rows: [], settings: {}, scene: { version: 1, elements: [] }, revision: 0 };
   return { ...record, revision: Number(record.revision || 0) };
-}
-
-function collectAssetUrls(value, prefixes, result = new Set()) {
-  if (typeof value === 'string') {
-    if (prefixes.some((prefix) => value.startsWith(prefix))) result.add(value);
-    return result;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) collectAssetUrls(item, prefixes, result);
-    return result;
-  }
-  if (!value || typeof value !== 'object') return result;
-  for (const item of Object.values(value)) collectAssetUrls(item, prefixes, result);
-  return result;
 }
 
 function storedAssetUrls(row, prefixes) {

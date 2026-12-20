@@ -8,6 +8,8 @@ import {
   sha256Hex, writeContentAsset
 } from '../src/services/content-addressed-assets.js';
 
+import { assertNewAssetReferences, removeLegacyAsset, withAssetReferenceWrite } from '../src/services/asset-cleanup.js';
+
 const DAY = 24 * 60 * 60 * 1000;
 const bytes = Buffer.from('content fixture');
 
@@ -113,4 +115,100 @@ test('a reupload racing with collection is available when upload completes', asy
     release();
     await collecting;
   }
+});
+
+function deferred() {
+  let resolve;
+  const promise = new Promise((done) => { resolve = done; });
+  return { promise, resolve };
+}
+
+test('collection waits until a reference-writing transaction has committed', async (t) => {
+  const { config, asset, store } = await fixture(t);
+  const writing = deferred(), commit = deferred(), snapshot = deferred();
+  let referenced = false;
+  store.isContentAssetReferenced = async () => referenced;
+  store.listContentAssetReferences = async () => { snapshot.resolve(); return []; };
+  const save = withAssetReferenceWrite(async () => {
+    await assertNewAssetReferences(config, null, { scene:{ media:{ source_url:asset.publicUrl } } });
+    writing.resolve();
+    await commit.promise;
+    referenced = true;
+  });
+  await writing.promise;
+  const collecting = cleanupUnreferencedContentAssets({ store, config });
+  try {
+    await snapshot.promise;
+    await access(asset.target);
+  } finally {
+    commit.resolve();
+    await save;
+  }
+  assert.equal(await collecting, 0);
+  await access(asset.target);
+});
+
+test('if collection wins, the later save rejects the missing reference before commit', async (t) => {
+  const { config, asset, store } = await fixture(t);
+  const checking = deferred(), allowDeletion = deferred();
+  store.isContentAssetReferenced = async () => {
+    checking.resolve();
+    await allowDeletion.promise;
+    return false;
+  };
+  const collecting = cleanupUnreferencedContentAssets({ store, config });
+  await checking.promise;
+  let committed = false;
+  const save = withAssetReferenceWrite(async () => {
+    await assertNewAssetReferences(config, null, { settings:{ theme:{ decor:{ source_url:asset.publicUrl } } } });
+    committed = true;
+  });
+  const rejected = assert.rejects(save, { status:409 });
+  allowDeletion.resolve();
+  assert.equal(await collecting, 1);
+  await rejected;
+  assert.equal(committed, false);
+  await assert.rejects(access(asset.target), { code:'ENOENT' });
+  assert.equal(await withAssetReferenceWrite(() => true), true);
+});
+
+test('legacy cleanup uses the same reference-write barrier', async (t) => {
+  const { config } = await fixture(t);
+  const url = '/site-assets/scene/scene-11111111-1111-4111-8111-111111111111.png';
+  const file = path.join(config.siteAssetsRoot, url.slice('/site-assets/'.length));
+  await mkdir(path.dirname(file), { recursive:true });
+  await writeFile(file, bytes);
+  const writing = deferred(), commit = deferred();
+  let referenced = false;
+  const save = withAssetReferenceWrite(async () => {
+    await assertNewAssetReferences(config, null, { settings:{ theme:{ logo_url:url } } });
+    writing.resolve();
+    await commit.promise;
+    referenced = true;
+  });
+  await writing.promise;
+  const cleanup = removeLegacyAsset(file, url, {
+    store:{ async isSceneAssetReferenced() { return referenced; } },
+    referenceMethod:'isSceneAssetReferenced'
+  });
+  try {
+    await access(file);
+  } finally {
+    commit.resolve();
+    await save;
+  }
+  assert.equal(await cleanup, false);
+  await access(file);
+});
+
+test('an unchanged historical missing reference does not block unrelated edits', async (t) => {
+  const { config, asset } = await fixture(t);
+  await deleteContentAsset(asset.publicUrl, { config, force:true });
+  const previous = { settings:{ background_image_url:asset.publicUrl } };
+  await withAssetReferenceWrite(() => assertNewAssetReferences(config, previous, {
+    ...previous, scene:{ elements:[] }
+  }));
+  await assert.rejects(withAssetReferenceWrite(() => assertNewAssetReferences(config, null, previous)), { status:409 });
+  await assert.rejects(withAssetReferenceWrite(() => assertNewAssetReferences(config, { rows:[asset.publicUrl] }, previous)), { status:409 });
+  await withAssetReferenceWrite(() => assertNewAssetReferences(config, null, { scene:{ media:{ source_url:'/site-assets/brand/logo.png' } } }));
 });

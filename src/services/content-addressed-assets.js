@@ -1,11 +1,11 @@
+import { SAFE_CONTENT_ASSET } from '../shared/asset-references.js';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { mkdir, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
-import { bestEffortAssetCleanup } from './asset-cleanup.js';
+import { bestEffortAssetCleanup, withAssetReferenceWrite } from './asset-cleanup.js';
 
 export const CONTENT_ASSET_DIR = 'content';
 export const CONTENT_ASSET_PREFIX = '/site-assets/content/';
-const SAFE_CONTENT_ASSET = /^asset-([0-9a-f]{64})\.(jpg|png|webp|mp4|webm)$/i;
 
 // Only mutations of the same content file are serialized. Unrelated uploads
 // and the Player's static file reads do not share this lock.
@@ -156,12 +156,12 @@ export async function cleanupUnreferencedContentAssets({
     const publicUrl = CONTENT_ASSET_PREFIX + entry.name;
     if (referenced.has(publicUrl)) continue;
     const file = path.join(directory, entry.name);
-    const deleted = await withAssetOperation(file, () => bestEffortAssetCleanup(publicUrl, async () => {
+    const deleted = await withAssetOperation(file, () => withAssetReferenceWrite(() => bestEffortAssetCleanup(publicUrl, async () => {
       const info = await stat(file);
       if (now - info.mtimeMs < olderThanMs || await assetReferenced(store, publicUrl)) return false;
       await unlink(file);
       return true;
-    }));
+    })));
     if (deleted) removed += 1;
   }
   return removed;

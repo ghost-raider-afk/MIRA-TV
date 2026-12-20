@@ -1,3 +1,4 @@
+import { SAFE_BACKGROUND } from '../shared/asset-references.js';
 import path from 'node:path';
 import { ValidationError } from '../shared/errors.js';
 import { validateImage } from './image-validation.js';
@@ -5,7 +6,6 @@ import { removeLegacyAsset } from './asset-cleanup.js';
 import { deleteContentAsset, isContentAssetUrl, writeContentAsset } from './content-addressed-assets.js';
 
 const SCREEN_BACKGROUND_PREFIX = '/site-assets/screens/';
-const SAFE_BACKGROUND = /^background-[0-9a-f-]{36}\.(?:jpg|png|webp)$/i;
 
 function localPathForUrl(url, config) {
   if (typeof url !== 'string' || !url.startsWith(SCREEN_BACKGROUND_PREFIX)) return null;

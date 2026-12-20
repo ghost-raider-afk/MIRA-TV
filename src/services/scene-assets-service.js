@@ -1,3 +1,4 @@
+import { SAFE_SCENE_ASSET } from '../shared/asset-references.js';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { mkdir, open, readFile, readdir, stat, unlink } from 'node:fs/promises';
@@ -14,7 +15,6 @@ import {
 
 const SCENE_DIR = 'scene';
 const SCENE_ASSET_PREFIX = '/site-assets/scene/';
-const SAFE_SCENE_ASSET = /^scene-[0-9a-f-]{36}\.(?:jpg|png|webp|mp4|webm)$/i;
 const MEDIA = Object.freeze({
   'image/png': { kind:'image', extension:'png' },
   'image/jpeg': { kind:'image', extension:'jpg' },
