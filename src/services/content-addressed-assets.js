@@ -2,7 +2,8 @@ import { SAFE_CONTENT_ASSET } from '../shared/asset-references.js';
 import crypto from 'node:crypto';
 import path from 'node:path';
 import { mkdir, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
-import { bestEffortAssetCleanup, withAssetReferenceWrite } from './asset-cleanup.js';
+import { bestEffortAssetCleanup } from './asset-cleanup.js';
+import { withRenderReferenceWrite } from './render-reference-write.js';
 
 export const CONTENT_ASSET_DIR = 'content';
 export const CONTENT_ASSET_PREFIX = '/site-assets/content/';
@@ -156,7 +157,7 @@ export async function cleanupUnreferencedContentAssets({
     const publicUrl = CONTENT_ASSET_PREFIX + entry.name;
     if (referenced.has(publicUrl)) continue;
     const file = path.join(directory, entry.name);
-    const deleted = await withAssetOperation(file, () => withAssetReferenceWrite(() => bestEffortAssetCleanup(publicUrl, async () => {
+    const deleted = await withAssetOperation(file, () => withRenderReferenceWrite(() => bestEffortAssetCleanup(publicUrl, async () => {
       const info = await stat(file);
       if (now - info.mtimeMs < olderThanMs || await assetReferenced(store, publicUrl)) return false;
       await unlink(file);

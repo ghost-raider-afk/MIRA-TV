@@ -2,6 +2,7 @@ import express from 'express';
 import { positiveId } from '../../contracts/input.js';
 import { activity, conflict, notFound } from '../helpers.js';
 import { markCatalogEntityChanged, notifyCatalogRevisions } from '../../services/catalog-render-notifier.js';
+import { withRenderReferenceTransaction } from '../../services/render-reference-write.js';
 
 const TYPES = new Set(['product', 'screen', 'location']);
 const TYPE_NAMES = Object.freeze({
@@ -20,7 +21,7 @@ export function createTrashRouter({ store, realtime }) {
     const type = String(request.params.type || '');
     if (!TYPES.has(type)) throw notFound();
     const id = positiveId(request.params.id, 'id');
-    const { restored, revisions } = await store.transaction(async (tx) => {
+    const { restored, revisions } = await withRenderReferenceTransaction(store, async (tx) => {
       if (type === 'product') await tx.setProductHistoryActor(request.session.sub);
       const restored = await tx.restoreTrash(type, id);
       if (!restored) return { restored, revisions: [] };

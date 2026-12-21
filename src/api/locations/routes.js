@@ -1,7 +1,7 @@
 import express from 'express';
 import { locationInput, positiveId } from '../../contracts/input.js';
 import { menuSettingsInput } from '../../contracts/menu-settings.js';
-import { withAssetReferenceWrite } from '../../services/asset-cleanup.js';
+import { withRenderReferenceTransaction } from '../../services/render-reference-write.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
 function screenIds(rows) {
@@ -24,7 +24,7 @@ export function createLocationsRouter({ store, config, realtime }) {
   router.post('/:id/clone', async (request, response) => {
     const sourceId = positiveId(request.params.id, 'id');
     const input = locationInput(request.body);
-    const result = await withAssetReferenceWrite(() => store.transaction(async (tx) => {
+    const result = await withRenderReferenceTransaction(store, async (tx) => {
       const source = await tx.getLocation(sourceId);
       if (!source) throw notFound();
       const created = await tx.createLocation(input);
@@ -56,7 +56,7 @@ export function createLocationsRouter({ store, config, realtime }) {
         ? await tx.markScreenRenderChanged(clonedIds, ['screen', 'menu', 'scene'], 'location.cloned', request.session.sub)
         : [];
       return { location: await tx.getLocation(created.id), revisions };
-    }));
+    });
     await activity(store, request, { action: 'location.cloned', entity_type: 'location', entity_id: result.location.id, message: `Создана торговая точка «${result.location.name}» по образцу точки #${sourceId}.` });
     notifyRevisions(realtime, result.revisions);
     response.status(201).json(result.location);

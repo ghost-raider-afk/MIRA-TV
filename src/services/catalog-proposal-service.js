@@ -1,5 +1,6 @@
 import { packagingInput, productInput } from '../contracts/input.js';
 import { markCatalogEntityChanged } from './catalog-render-notifier.js';
+import { withRenderReferenceTransaction } from './render-reference-write.js';
 
 const ENTITY_TYPES = new Set(['product', 'packaging']);
 
@@ -79,7 +80,10 @@ export async function reviewCatalogChangeProposal(store, { proposalId, decision,
   const status = decision === 'approve' ? 'approved' : decision === 'reject' ? 'rejected' : decision === 'rework' ? 'rework' : null;
   if (!status) throw Object.assign(new Error('Решение по заявке не поддерживается.'), { status:400 });
 
-  return store.transaction(async (tx) => {
+  const transaction = status === 'approved'
+    ? (run) => withRenderReferenceTransaction(store, run)
+    : (run) => store.transaction(run);
+  return transaction(async (tx) => {
     const proposal = await tx.getCatalogProposalForUpdate(proposalId);
     if (!proposal) return { kind:'missing', proposal:null, entity:null };
     if (proposal.entity_type === 'request') {

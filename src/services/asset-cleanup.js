@@ -3,17 +3,7 @@ import { stat, unlink } from 'node:fs/promises';
 import { collectAssetUrls, isManagedAssetReference, MANAGED_ASSET_PREFIXES } from '../shared/asset-references.js';
 import { ConflictError } from '../shared/errors.js';
 import { logger } from '../logger/index.js';
-
-// The production app has one writer process. Keep a reference-writing DB
-// transaction (including COMMIT) and the final check/unlink mutually exclusive.
-// Player reads and asset uploads do not enter this queue.
-let referenceOperations = Promise.resolve();
-
-export function withAssetReferenceWrite(work) {
-  const operation = referenceOperations.then(work);
-  referenceOperations = operation.then(() => undefined, () => undefined);
-  return operation;
-}
+import { withRenderReferenceWrite } from './render-reference-write.js';
 
 // Call inside the reference-write guard. Existing references are not
 // revalidated: a historical missing file must not prevent unrelated edits.
@@ -46,7 +36,7 @@ export async function bestEffortAssetCleanup(url, work) {
 }
 
 export async function removeLegacyAsset(file, url, { store, referenceMethod, force = false }) {
-  return withAssetReferenceWrite(() => bestEffortAssetCleanup(url, async () => {
+  return withRenderReferenceWrite(() => bestEffortAssetCleanup(url, async () => {
     if (!force) {
       if (typeof store?.[referenceMethod] !== 'function') return false;
       if (await store[referenceMethod](url)) return false;

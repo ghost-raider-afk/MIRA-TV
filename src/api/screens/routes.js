@@ -7,7 +7,8 @@ import { constructorThemeTemplateInput } from '../../contracts/theme-template.js
 import { ValidationError } from '../../shared/errors.js';
 import { createScreenBackground, deleteScreenBackground } from '../../services/screen-background-service.js';
 import { createSceneAssetStream, deleteSceneAsset } from '../../services/scene-assets-service.js';
-import { assertNewAssetReferences, withAssetReferenceWrite } from '../../services/asset-cleanup.js';
+import { assertNewAssetReferences } from '../../services/asset-cleanup.js';
+import { withRenderReferenceWrite, withRenderReferenceTransaction } from '../../services/render-reference-write.js';
 import { markScreenAndLocationRenderChanged } from '../../services/screen-render-notifier.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
@@ -146,7 +147,7 @@ function themeOverridePatch(theme, value) {
 
 export function createScreensRouter({ store, config, realtime }) {
   const router = express.Router();
-  const referenceTransaction = (run) => withAssetReferenceWrite(() => store.transaction(run));
+  const referenceTransaction = (run) => withRenderReferenceTransaction(store, run);
 
   router.get('/screens', async (_request, response) => response.json(await store.listScreens()));
   router.get('/screens/menu-themes', (_request, response) => response.json({ schema_version:MENU_THEME_SCHEMA_VERSION, presets:menuThemeCatalog() }));
@@ -166,7 +167,7 @@ export function createScreensRouter({ store, config, realtime }) {
     const input=constructorThemeTemplateInput(request.body,{maxWidth:config.screenMaxWidth,maxHeight:config.screenMaxHeight,maxBytes:config.menuDraftMaxBytes});
     let saved;
     try {
-      saved = await withAssetReferenceWrite(async () => {
+      saved = await withRenderReferenceWrite(async () => {
         await assertNewAssetReferences(config, null, input);
         return store.createMenuThemeTemplate({...input,username:request.session.sub});
       });
@@ -184,7 +185,7 @@ export function createScreensRouter({ store, config, realtime }) {
     const input=constructorThemeTemplateInput(request.body,{maxWidth:config.screenMaxWidth,maxHeight:config.screenMaxHeight,maxBytes:config.menuDraftMaxBytes});
     let previous, saved;
     try {
-      saved = await withAssetReferenceWrite(async () => {
+      saved = await withRenderReferenceWrite(async () => {
         previous = await store.getMenuThemeTemplate(id);
         if (!previous) throw notFound();
         await assertNewAssetReferences(config, previous, input);
@@ -205,7 +206,7 @@ export function createScreensRouter({ store, config, realtime }) {
 
   router.delete('/screens/menu-themes/custom/:templateId', async (request,response) => {
     const id=positiveId(request.params.templateId,'templateId');
-    const removed=await withAssetReferenceWrite(() => store.deleteMenuThemeTemplate(id));
+    const removed=await withRenderReferenceWrite(() => store.deleteMenuThemeTemplate(id));
     if(!removed) throw notFound();
     const background=String(removed.settings?.background_image_url || '');
     if(background) await deleteScreenBackground(background,{store,config});

@@ -2,6 +2,7 @@ import express from 'express';
 import { packagingInput, positiveId, productInput } from '../../contracts/input.js';
 import { applyProductsImport, importProductsCsv, previewProductsImport, productsToCsv } from '../../services/catalog-csv-service.js';
 import { markCatalogScreensChanged, markCatalogEntityChanged, notifyCatalogRevisions } from '../../services/catalog-render-notifier.js';
+import { withRenderReferenceTransaction } from '../../services/render-reference-write.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
 async function catalogWrite(operation, entity, name) {
@@ -13,7 +14,7 @@ async function catalogWrite(operation, entity, name) {
 }
 
 async function withProductActor(store, username, operation) {
-  return store.transaction(async (tx) => {
+  return withRenderReferenceTransaction(store, async (tx) => {
     await tx.setProductHistoryActor(username);
     return operation(tx);
   });
@@ -132,11 +133,14 @@ export function createCatalogRouter({ store, realtime }) {
   });
   router.delete('/products/:id', async (request, response) => {
     const id = positiveId(request.params.id, 'id');
-    const product = await store.getProduct(id);
-    if (!product) throw notFound();
-    const affected = await store.screensUsingCatalog('product', id);
-    if (affected.length) throw conflict('Продукция используется в меню мониторов и не может быть удалена.', affected);
-    if (!await withProductActor(store, request.session.sub, (tx) => tx.deleteProduct(id, request.session.sub))) throw notFound();
+    const product = await withProductActor(store, request.session.sub, async (tx) => {
+      const current = await tx.getProduct(id);
+      if (!current) throw notFound();
+      const affected = await tx.screensUsingCatalog('product', id);
+      if (affected.length) throw conflict('Продукция используется в меню мониторов и не может быть удалена.', affected);
+      if (!await tx.deleteProduct(id, request.session.sub)) throw notFound();
+      return current;
+    });
     await activity(store, request, { action: 'catalog.product.deleted', entity_type: 'catalog_product', entity_id: id, message: `Продукция «${product.name}» перемещена в корзину.` });
     response.status(204).end();
   });
@@ -151,7 +155,7 @@ export function createCatalogRouter({ store, realtime }) {
   router.put('/packaging/:id', async (request, response) => {
     const id = positiveId(request.params.id, 'id');
     const input = packagingInput(request.body);
-    const { packaging, revisions } = await catalogWrite(() => store.transaction(async (tx) => {
+    const { packaging, revisions } = await catalogWrite(() => withRenderReferenceTransaction(store, async (tx) => {
       const packaging = await tx.updatePackaging(id, input);
       if (!packaging) throw notFound();
       const revisions = await markCatalogEntityChanged(tx, 'packaging', id, 'catalog.packaging.updated', request.session.sub);
@@ -163,11 +167,14 @@ export function createCatalogRouter({ store, realtime }) {
   });
   router.delete('/packaging/:id', async (request, response) => {
     const id = positiveId(request.params.id, 'id');
-    const packaging = await store.getPackaging(id);
-    if (!packaging) throw notFound();
-    const affected = await store.screensUsingCatalog('packaging', id);
-    if (affected.length) throw conflict('Тара используется в меню мониторов и не может быть удалена.', affected);
-    await store.deletePackaging(id);
+    const packaging = await withRenderReferenceTransaction(store, async (tx) => {
+      const current = await tx.getPackaging(id);
+      if (!current) throw notFound();
+      const affected = await tx.screensUsingCatalog('packaging', id);
+      if (affected.length) throw conflict('Тара используется в меню мониторов и не может быть удалена.', affected);
+      if (!await tx.deletePackaging(id)) throw notFound();
+      return current;
+    });
     await activity(store, request, { action: 'catalog.packaging.deleted', entity_type: 'catalog_packaging', entity_id: id, message: `Удалена тара «${packaging.name}».` });
     response.status(204).end();
   });
