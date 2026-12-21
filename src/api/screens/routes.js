@@ -8,6 +8,7 @@ import { ValidationError } from '../../shared/errors.js';
 import { createScreenBackground, deleteScreenBackground } from '../../services/screen-background-service.js';
 import { createSceneAssetStream, deleteSceneAsset } from '../../services/scene-assets-service.js';
 import { assertNewAssetReferences, withAssetReferenceWrite } from '../../services/asset-cleanup.js';
+import { markScreenAndLocationRenderChanged } from '../../services/screen-render-notifier.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
 function settingsOptions(config) {
@@ -18,18 +19,18 @@ function notifyRevisions(realtime, revisions) {
   for (const item of revisions || []) realtime?.notifyScreen(item.screen_id, item.revision);
 }
 
-async function cloneScreen(tx, sourceId, targetLocationId, config, updatedBy) {
+async function cloneScreen(tx, sourceId, targetLocationId, config) {
   const source = await tx.getScreen(sourceId);
   if (!source) throw notFound();
   const draft = await tx.getScreenDraft(source.id);
   const created = await tx.createScreen({ location_id: targetLocationId, resolution: source.resolution, status: 'draft', active: source.active !== false });
+  if (!created) throw notFound();
   const saved = await tx.saveScreenDraft(created.id, {
     rows: structuredClone(draft.rows || []),
     settings: menuSettingsInput(draft.settings || {}, settingsOptions(config)),
     scene: structuredClone(draft.scene || { version: 1, elements: [] })
   }, 1);
   if (!saved) throw conflict('Не удалось создать независимую копию монитора.');
-  await tx.markScreenRenderChanged([created.id], ['screen', 'menu', 'scene'], 'screen.cloned', updatedBy);
   return tx.getScreen(created.id);
 }
 
@@ -439,9 +440,9 @@ export function createScreensRouter({ store, config, realtime }) {
       if (!saved) throw conflict('Меню уже было изменено в другом окне. Обновите редактор и повторите изменения.', { expected_revision: expectedRevision });
 
       const changedComponents = changedDraftComponents(current, currentDraft, updatedScreen, saved);
-      const revisions = changedComponents.length
-        ? await tx.markScreenRenderChanged([id], changedComponents, 'screen.state.saved', request.session.sub)
-        : [];
+      const revisions = await markScreenAndLocationRenderChanged(
+        tx, current, updatedScreen, changedComponents, 'screen.state.saved', request.session.sub
+      );
       const nextSceneAssets = new Set(sceneAssetUrls(saved.scene));
       const droppedSceneAssets = [...previousSceneAssets].filter((url) => !nextSceneAssets.has(url));
       return { screen: await tx.getScreen(id), draft:saved, revisions, droppedSceneAssets };
@@ -544,16 +545,24 @@ export function createScreensRouter({ store, config, realtime }) {
   router.post('/locations/:id/screens', async (request, response) => {
     const locationId = positiveId(request.params.id, 'id');
     const sourceId = request.body?.source_screen_id ? positiveId(request.body.source_screen_id, 'source_screen_id') : null;
-    const screen = await referenceTransaction(async (tx) => {
+    const { screen, revisions } = await referenceTransaction(async (tx) => {
       const location = await tx.getLocation(locationId);
       if (!location) throw notFound();
-      if (sourceId) return cloneScreen(tx, sourceId, locationId, config, request.session.sub);
-      const siteSettings = await tx.getSiteSettings();
-      const created = await tx.createScreen({ location_id: locationId, resolution: siteSettings.default_screen_resolution, status: 'draft', active: true });
-      if (created) await tx.markScreenRenderChanged([created.id], ['screen', 'menu'], 'screen.created', request.session.sub);
-      return created;
+      let created;
+      if (sourceId) {
+        created = await cloneScreen(tx, sourceId, locationId, config);
+      } else {
+        const siteSettings = await tx.getSiteSettings();
+        created = await tx.createScreen({ location_id: locationId, resolution: siteSettings.default_screen_resolution, status: 'draft', active: true });
+      }
+      if (!created) throw notFound();
+      const revisions = await markScreenAndLocationRenderChanged(
+        tx, null, created, sourceId ? ['screen', 'menu', 'scene'] : ['screen', 'menu'],
+        sourceId ? 'screen.cloned' : 'screen.created', request.session.sub
+      );
+      return { screen: created, revisions };
     });
-    if (!screen) throw notFound();
+    notifyRevisions(realtime, revisions);
     await activity(store, request, { action: 'screen.created', entity_type: 'screen', entity_id: screen.id, message: `Создан монитор «${screen.name}».` });
     response.status(201).json(screen);
   });
