@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import { menuSettingsInput } from '../contracts/menu-settings.js';
 import { buildPlayerContentManifest } from './player-content-manifest-service.js';
+import { readStablePlayerSnapshot } from './player-state-snapshot.js';
 
 export const PLAYER_STATE_SCHEMA_VERSION = 7;
 export const PLAYER_COMPONENTS = Object.freeze(['screen', 'menu', 'scene', 'content_manifest', 'runtime']);
@@ -82,16 +83,17 @@ export function unchangedPlayerContext(config, screenId, renderRevision, known) 
 }
 
 export async function buildPlayerState(store, session, config, { renderRevision = null } = {}) {
+  return readStablePlayerSnapshot(store, session.screen_id,
+    revision => buildPlayerStateAtRevision(store, session, config, revision), renderRevision);
+}
+
+async function buildPlayerStateAtRevision(store, session, config, currentRenderRevision) {
   const [screen, draft] = await Promise.all([
     store.getScreen(session.screen_id),
     store.getScreenDraft(session.screen_id)
   ]);
   if (!screen || screen.active === false) return null;
 
-  const suppliedRevision = Number(renderRevision);
-  const currentRenderRevision = Number.isSafeInteger(suppliedRevision) && suppliedRevision > 0
-    ? suppliedRevision
-    : await store.getScreenRenderRevision(session.screen_id);
   const { productIds, packagingIds } = catalogIds(draft);
   const [products, packaging] = await Promise.all([
     store.listProductsByIds(productIds),
@@ -108,7 +110,7 @@ export async function buildPlayerState(store, session, config, { renderRevision 
   const contentManifest = await buildPlayerContentManifest({
     draft:canonicalDraft,
     scene:canonicalScene,
-    renderRevision:currentRenderRevision || 1,
+    renderRevision:currentRenderRevision,
     config
   });
 
@@ -117,13 +119,13 @@ export async function buildPlayerState(store, session, config, { renderRevision 
     menu:{ draft:canonicalDraft, products, packaging },
     scene:canonicalScene,
     content_manifest:contentManifest,
-    runtime:playerRuntimeComponent(config, currentRenderRevision || 1)
+    runtime:playerRuntimeComponent(config, currentRenderRevision)
   };
   const hashes = Object.fromEntries(Object.entries(components).map(([name, value]) => [
     name, name === 'runtime' ? runtimeDigest(value, session.screen_id) : digest(value)
   ]));
-  const revision = `${PLAYER_STATE_SCHEMA_VERSION}:${currentRenderRevision || 1}`;
-  return { schema_version:PLAYER_STATE_SCHEMA_VERSION, revision, render_revision:currentRenderRevision || 1, hashes, components };
+  const revision = `${PLAYER_STATE_SCHEMA_VERSION}:${currentRenderRevision}`;
+  return { schema_version:PLAYER_STATE_SCHEMA_VERSION, revision, render_revision:currentRenderRevision, hashes, components };
 }
 
 export function fullPlayerContext(state) {

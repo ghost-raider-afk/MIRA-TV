@@ -72,3 +72,39 @@ test('schema mismatch remains a full snapshot and unchanged complete state remai
   assert.equal(deltaPlayerContext(state, { ...known(state), schema_version: 0 }).full_snapshot_required, true);
   assert.equal(deltaPlayerContext(state, known(state)).unchanged, true);
 });
+
+test('Player rebuilds menu, scene, manifest and runtime when a catalog commit interrupts state assembly', async () => {
+  let revision = 41;
+  let draftReads = 0;
+  let catalogReads = 0;
+  const racingStore = {
+    ...store,
+    async getScreenRenderRevision() { return revision; },
+    async getScreenDraft() {
+      draftReads++;
+      const current = revision;
+      return {
+        rows: [{ id:'row-1', kind:'item', product_id:7, name:`Menu ${current}` }],
+        settings: {},
+        scene: { version:1, elements:[], winter_snow_percent:current }
+      };
+    },
+    async listProductsByIds(ids) {
+      assert.deepEqual(ids, [7]);
+      catalogReads++;
+      revision = 42;
+      return [{ id:7, name:'Updated product', price_primary:'150' }];
+    }
+  };
+  const state = await buildPlayerState(racingStore, { screen_id:7 }, config, { renderRevision:41 });
+  assert.equal(draftReads, 2);
+  assert.equal(catalogReads, 2);
+  assert.equal(state.render_revision, 42);
+  assert.equal(state.revision, '7:42');
+  assert.equal(state.components.menu.draft.rows[0].name, 'Menu 42');
+  assert.equal(state.components.menu.products[0].price_primary, '150');
+  assert.equal(state.components.scene.winter_snow_percent, 42);
+  assert.equal(state.components.content_manifest.revision, '42');
+  assert.equal(state.components.runtime.render_revision, 42);
+  assert.equal(state.hashes.runtime, playerRuntimeHash(config, 42, 7));
+});

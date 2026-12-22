@@ -336,10 +336,13 @@ export function createDevicePublicRouter({ store, config, realtime, weatherServi
     if (!currentRevision) return response.status(401).json({ error: 'Монитор недоступен.' });
     const etag = playerContextEtag(session.screen_id, currentRevision);
     response.setHeader('Cache-Control', 'private, no-cache');
-    response.setHeader('ETag', etag);
-    if (request.get('if-none-match') === etag) return response.status(304).end();
+    if (request.get('if-none-match') === etag) {
+      response.setHeader('ETag', etag);
+      return response.status(304).end();
+    }
     const state = await buildPlayerState(store, session, config, { renderRevision: currentRevision });
     if (!state) return response.status(401).json({ error: 'Монитор недоступен.' });
+    response.setHeader('ETag', playerContextEtag(session.screen_id, state.render_revision));
     return response.json(fullPlayerContext(state));
   });
 

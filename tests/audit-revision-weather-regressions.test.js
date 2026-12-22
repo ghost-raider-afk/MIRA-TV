@@ -30,7 +30,7 @@ test('missing render state is created without changing an existing revision', as
   assert.equal(calls.length, before);
 });
 
-test('Player state reads the real revision when no valid positive revision is supplied', async () => {
+test('Player state confirms the real revision before publishing even with a supplied hint', async () => {
   let reads = 0;
   const store = {
     getScreen: async () => ({ id: 7, name: 'TV 7', resolution: '1920×1080', active: true }),
@@ -52,9 +52,11 @@ test('Player state reads the real revision when no valid positive revision is su
     assert.equal(state.components.runtime.render_revision, 41);
     assert.equal(state.components.content_manifest.revision, '41');
   }
-  assert.equal(reads, 4);
-  assert.equal((await buildPlayerState(store, { screen_id: 7 }, config, { renderRevision: 23 })).render_revision, 23);
-  assert.equal(reads, 4);
+  assert.equal(reads, 8);
+  assert.equal((await buildPlayerState(store, { screen_id: 7 }, config, { renderRevision: 41 })).render_revision, 41);
+  assert.equal(reads, 9);
+  assert.equal((await buildPlayerState(store, { screen_id: 7 }, config, { renderRevision: 23 })).render_revision, 41);
+  assert.equal(reads, 11);
 });
 
 function replaceGlobal(t, name, value) {
