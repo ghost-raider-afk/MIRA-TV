@@ -23,7 +23,7 @@ async function fixture(t, options = {}) {
   t.after(() => rm(directory, { recursive: true, force: true }));
   await copyFile(source, join(directory, 'player-state-sync.js'));
   await writeFile(join(directory, 'package.json'), '{"type":"module"}');
-  const calls = { requests: [], renders: [], commits: [], connectivity: [], restored: [], logs: [], warm: [], published: [] };
+  const calls = { requests: [], renders: [], commits: [], commitOptions: [], connectivity: [], restored: [], logs: [], warm: [], published: [] };
   const hooks = {
     fetch: async (_input, request, _timeout, consume) => {
       calls.requests.push(JSON.parse(request.body || '{}'));
@@ -31,7 +31,8 @@ async function fixture(t, options = {}) {
       return consume(body?.status ? body : { ok:true, json:async () => body });
     },
     stage: options.stage || (async () => ({ assets:[] })),
-    commit: async (record, _manifest, isCurrent) => {
+    commit: async (record, _manifest, isCurrent, commitOptions) => {
+      calls.commitOptions.push(commitOptions);
       await options.commit?.(record);
       if (!isCurrent || isCurrent()) calls.commits.push(record.revision);
       return {};
@@ -180,4 +181,28 @@ test('stopped Player cannot be restarted by a visibility-triggered resume', asyn
   sync.stop();
   assert.equal((await sync.syncNow('resume')).ok, false);
   assert.equal(calls.requests.length, 0);
+});
+
+test('rollback to PREVIOUS requests a full snapshot and preserves the recovered generation until durable success', async t => {
+  let fetches = 0;
+  let commits = 0;
+  const { sync, calls } = await fixture(t, {
+    recover:async () => ({ current:{ context:snapshot('failed') }, previous:{ context:snapshot('recovered') } }),
+    render:async context => { if (context.revision === 'failed') throw new Error('render failed'); },
+    fetch:() => ++fetches === 2 ? { unchanged:true, changed:{} } : full(snapshot('r'+fetches)),
+    commit:async () => { if (++commits === 1) throw new Error('temporary storage failure'); }
+  });
+  assert.equal(await sync.restoreLastKnownGood(), true);
+  assert.equal(sync.revision, 'recovered');
+  sync.start();
+  assert.equal((await sync.syncNow()).ok, true);
+  assert.equal(calls.requests[0].schema_version, 0);
+  assert.equal(calls.commitOptions[0].preservePrevious, true);
+  assert.deepEqual(calls.commits, []);
+  assert.equal((await sync.syncNow()).ok, true);
+  assert.equal(calls.commitOptions[1].preservePrevious, true);
+  assert.deepEqual(calls.commits, ['r1']);
+  assert.equal((await sync.syncNow()).ok, true);
+  assert.equal(calls.commitOptions[2].preservePrevious, false);
+  assert.deepEqual(calls.commits, ['r1','r3']);
 });

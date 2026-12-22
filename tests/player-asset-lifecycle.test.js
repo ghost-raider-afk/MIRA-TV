@@ -150,3 +150,13 @@ test('a replacement worker cannot receive a cleanup ticket from the previous wor
   assert.deepEqual(replacementMessages, []);
   assert.deepEqual(f.messages, ['mira:player-cache-capabilities', 'mira:player-stage-assets']);
 });
+
+test('recovery commit forwards preservation of PREVIOUS to durable storage', async t => {
+  let received;
+  const f = await fixture(t, { async commit(record, manifest, isCurrent, options) {
+    received = options;
+    return { active:manifest, previous:null, previousRecord:null, staging:null };
+  } });
+  await f.cache.commitCandidateAssets({ revision:'r2' }, manifest, () => true, { preservePrevious:true });
+  assert.deepEqual(received, { preservePrevious:true });
+});

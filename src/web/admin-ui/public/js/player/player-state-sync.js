@@ -80,6 +80,7 @@ export function createPlayerStateSync({
   let cacheStageInProgress = false;
   let cachePersistInProgress = false;
   let pendingPersist = null;
+  let preservePrevious = false;
   let lastHttpOkAt = null;
   let busyProbePromise = null;
   let busyProbeFailed = false;
@@ -247,9 +248,14 @@ export function createPlayerStateSync({
     if (!pending || !isCurrent()) return;
     cachePersistInProgress = true;
     try {
-      const result = await commitCandidateAssets(pending.record, pending.manifest, isCurrent);
+      const result = await commitCandidateAssets(pending.record, pending.manifest, isCurrent, {
+        preservePrevious: pending.preservePrevious
+      });
       if (!isCurrent()) return;
-      if (pendingPersist === pending) pendingPersist = null;
+      if (pendingPersist === pending) {
+        pendingPersist = null;
+        preservePrevious = false;
+      }
       onLastKnownGood?.(pending.record.context);
       if (result.cleanupError) {
         const data = diagnosticData(result.cleanupError, { phase:'worker-commit' });
@@ -326,7 +332,7 @@ export function createPlayerStateSync({
     needsFullSnapshot = false;
     updateRuntime(context);
 
-    pendingPersist = { record:lastKnownGoodRecord(), manifest:stagedManifest };
+    pendingPersist = { record:lastKnownGoodRecord(), manifest:stagedManifest, preservePrevious };
     await persistPendingSnapshot(isCurrent);
     if (!isCurrent()) return;
 
@@ -509,6 +515,9 @@ export function createPlayerStateSync({
     await applyContext(record.context, [...ALL_COMPONENTS], { source, isCurrent });
     if (!isCurrent()) return false;
     active = record;
+    preservePrevious = source === 'previous-known-good';
+    // Even an unchanged server revision must repair failed durable ACTIVE.
+    if (preservePrevious) needsFullSnapshot = true;
     updateRuntime(record.context);
     publishActiveAssets(record.context, isCurrent);
     onLastKnownGood?.(record.context);
@@ -587,6 +596,7 @@ export function createPlayerStateSync({
     stop();
     active = null;
     pendingPersist = null;
+    preservePrevious = false;
     await clearLastKnownGood().catch(() => undefined);
     await clearAssetManifests().catch(() => undefined);
   }

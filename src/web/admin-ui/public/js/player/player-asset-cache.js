@@ -175,9 +175,9 @@ export async function stageCandidateAssets(context, metadata, onStorageError, is
   return manifest;
 }
 
-export async function commitCandidateAssets(record, manifest, isCurrent = () => true) {
+export async function commitCandidateAssets(record, manifest, isCurrent = () => true, options = {}) {
   requireCurrent(isCurrent);
-  const { previousRecord, ...manifests } = await commitPlayerSnapshot(record, manifest, isCurrent);
+  const { previousRecord, ...manifests } = await commitPlayerSnapshot(record, manifest, isCurrent, options);
   const ticket = stageTickets.get(manifest);
   // A legacy or replaced worker cannot prove which stage owns the cleanup.
   if (!isCurrent() || !ticket) return { manifests, cleanupError:null };

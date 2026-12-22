@@ -153,19 +153,22 @@ export async function loadPreviousKnownGood() {
   return stateValue(PREVIOUS_KNOWN_GOOD_KEY);
 }
 
-async function promoteRevision(state, activeKey, previousKey, value, isCurrent = () => true) {
+async function promoteRevision(state, activeKey, previousKey, value, isCurrent = () => true,
+    shouldRotate = current => current && String(current.revision || '') !== String(value?.revision || '')) {
   const [activeRecord, previousRecord] = await Promise.all([
     requestResult(state.get(activeKey)), requestResult(state.get(previousKey))
   ]);
   requireCurrent(isCurrent);
   const current = activeRecord?.value || null;
   let previous = previousRecord?.value || null;
-  if (current && String(current.revision || '') !== String(value?.revision || '')) {
+  const rotated = Boolean(shouldRotate(current));
+  if (rotated) {
     previous = current;
-    state.put({ key:previousKey, value:current });
+    if (current) state.put({ key:previousKey, value:current });
+    else state.delete(previousKey);
   }
   state.put({ key:activeKey, value });
-  return previous;
+  return { previous, rotated };
 }
 
 export async function saveLastKnownGood(record) {
@@ -177,15 +180,26 @@ export async function saveLastKnownGood(record) {
 
 // The scene and its asset manifest describe the same revision. Commit them
 // together so an interruption cannot advance one without the other.
-export async function commitPlayerSnapshot(record, manifest, isCurrent = () => true) {
+export async function commitPlayerSnapshot(record, manifest, isCurrent = () => true, { preservePrevious = false } = {}) {
   requireCurrent(isCurrent);
   const db = await openPlayerStore();
   requireCurrent(isCurrent);
   if (!db) throw new Error('Player IndexedDB unavailable.');
   return runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
-    const previousRecord = await promoteRevision(state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record, isCurrent);
-    const previous = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest, isCurrent);
+    // A recovered PREVIOUS is the known-good generation, not the failed ACTIVE.
+    // Use the scene's generation decision for both records; manifest revisions
+    // have a different format and may coincide across different screens.
+    const screenId = value => String(value?.screen_id ?? value?.context?.screen?.id ?? '');
+    const { previous:previousRecord, rotated } = await promoteRevision(
+      state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record, isCurrent,
+      current => !preservePrevious && current && (
+        String(current.revision || '') !== String(record?.revision || '') || screenId(current) !== screenId(record)
+      )
+    );
+    const { previous } = await promoteRevision(
+      state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest, isCurrent, () => rotated
+    );
     requireCurrent(isCurrent);
     state.delete(STAGING_ASSET_MANIFEST_KEY);
     return { active:manifest, previous, staging:null, previousRecord };
@@ -249,7 +263,7 @@ export async function commitAssetManifest(manifest) {
   if (!db) return { active:manifest, previous:null, staging:null };
   return runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
-    const previous = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest);
+    const { previous } = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest);
     state.delete(STAGING_ASSET_MANIFEST_KEY);
     return { active:manifest, previous, staging:null };
   });
