@@ -378,3 +378,62 @@ test('destructive cleanup is deferred when multiple Player windows share local s
   assert.equal(result.removed, 0);
   assert.deepEqual([...entries], [a, p, b]);
 });
+
+test('staging validates cached bodies and replaces a wrong-sized asset only after a complete download', async () => {
+  const url = assetUrl('corrupt'), previous = assetUrl('previous');
+  const entries = new Map([[url, 'x'], [previous, 'keep']]);
+  const writes = [], requests = [];
+  const harness = serviceWorkerHarness([], {
+    caches:{ open:async () => ({
+      async match(request) { return entries.has(request.url) ? new Response(entries.get(request.url)) : null; },
+      async put(request, response) { writes.push(request.url); entries.set(request.url, await response.text()); },
+      async delete() { assert.fail('staging must not delete assets'); }
+    }) },
+    fetch:async (request, options) => { requests.push([request.url, options.cache]); return new Response('good'); }
+  });
+  const result = await stage(harness, { revision:'r2', assets:[{ url, size_bytes:4 }] });
+  assert.equal(result.ok, true);
+  assert.equal(result.fetched, 1);
+  assert.deepEqual(requests, [[url, 'reload']]);
+  assert.deepEqual(writes, [url]);
+  assert.equal(entries.get(url), 'good');
+  assert.equal(entries.get(previous), 'keep');
+  const hit = await stage(harness, { revision:'r3', assets:[{ url, size_bytes:4 }] });
+  assert.equal(hit.cached, 1);
+  assert.equal(requests.length, 1);
+});
+
+test('staging rejects empty, partial or wrong-sized downloads without overwriting existing entries', async () => {
+  const url = assetUrl('invalid');
+  for (const [status, body] of [[200, ''], [206, 'good'], [200, 'bad']]) {
+    let writes = 0;
+    const harness = serviceWorkerHarness([], {
+      caches:{ open:async () => ({
+        async match() { return new Response('x'); },
+        async put() { writes++; },
+        async delete() { assert.fail('staging must not delete assets'); }
+      }) },
+      fetch:async () => new Response(body, { status })
+    });
+    const result = await stage(harness, { assets:[{ url, size_bytes:4 }] });
+    assert.equal(result.ok, false);
+    assert.deepEqual(Array.from(result.failed), [url]);
+    assert.equal(writes, 0);
+  }
+});
+
+test('legacy assets without size metadata still require a nonempty HTTP 200 response', async () => {
+  const url = assetUrl('legacy');
+  let writes = 0;
+  const harness = serviceWorkerHarness([], {
+    caches:{ open:async () => ({
+      async match() { return new Response(''); },
+      async put() { writes++; }
+    }) },
+    fetch:async () => new Response('legacy')
+  });
+  const result = await stage(harness, { assets:[url] });
+  assert.equal(result.ok, true);
+  assert.equal(result.fetched, 1);
+  assert.equal(writes, 1);
+});

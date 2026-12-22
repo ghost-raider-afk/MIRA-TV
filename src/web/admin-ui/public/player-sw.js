@@ -1,6 +1,6 @@
-const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v92';
+const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v93';
 const LEGACY_SHELL_CACHE = 'mira-tv-player-shell-v42';
-const SHELL_CACHE = 'mira-tv-player-shell-v93';
+const SHELL_CACHE = 'mira-tv-player-shell-v94';
 const DATA_CACHE = 'mira-tv-player-data-v18';
 const SHELL_UPDATE_CHECK_MIN_MS = 60 * 60 * 1000;
 const ASSET_CACHE_TIMEOUT_MS = 5000;
@@ -153,20 +153,33 @@ function maybeCheckForShellUpdate() {
   return shellUpdateCheckInFlight;
 }
 
-function manifestAssetSet(manifest) {
+function manifestAssetEntries(manifest) {
   const values = Array.isArray(manifest)
     ? manifest
-    : Array.isArray(manifest?.assets)
-      ? manifest.assets.map((asset) => typeof asset === 'string' ? asset : asset?.url)
-      : [];
-  const assets = new Set();
-  for (const value of values) {
+    : Array.isArray(manifest?.assets) ? manifest.assets : [];
+  const assets = new Map();
+  for (const asset of values) {
     try {
-      const url = new URL(String(value || ''), self.location.origin);
-      if (url.origin === self.location.origin && url.pathname.startsWith('/site-assets/')) assets.add(url.href);
+      const url = new URL(String((typeof asset === 'string' ? asset : asset?.url) || ''), self.location.origin);
+      if (url.origin !== self.location.origin || !url.pathname.startsWith('/site-assets/')) continue;
+      const size = asset?.size_bytes;
+      const expected = Number.isSafeInteger(size) && size >= 0 ? size : null;
+      if (!assets.has(url.href) || expected !== null) assets.set(url.href, expected);
     } catch {}
   }
   return assets;
+}
+
+function manifestAssetSet(manifest) {
+  return new Set(manifestAssetEntries(manifest).keys());
+}
+
+async function validateAssetResponse(response, expectedSize) {
+  if (response.status !== 200) throw new Error('Player asset unavailable: HTTP ' + response.status);
+  const body = await response.blob();
+  if (!body.size || (expectedSize !== null && body.size !== expectedSize)) {
+    throw new Error('Player asset body is empty or has an unexpected size.');
+  }
 }
 
 // Bound the whole operation, including cache writes/response bodies.
@@ -186,7 +199,8 @@ async function withDeadline(work, timeoutMs, onTimeout = () => {}) {
 }
 
 async function ensureManifestAssets(manifest) {
-  const required = [...manifestAssetSet(manifest)];
+  const entries = manifestAssetEntries(manifest);
+  const required = [...entries.keys()];
   const expiresAt = Date.now() + ASSET_STAGE_TIMEOUT_MS;
   const remaining = (limit) => Math.min(limit, Math.max(1, expiresAt - Date.now()));
   const failed = [];
@@ -210,12 +224,19 @@ async function ensureManifestAssets(manifest) {
       // A late deletion must settle before a candidate can rely on this URL.
       const deletion = pendingAssetDeletes.get(href);
       if (deletion) await withDeadline(() => deletion, remaining(ASSET_CACHE_TIMEOUT_MS));
-      if (await withDeadline(() => cache.match(request), remaining(ASSET_CACHE_TIMEOUT_MS))) {
-        cached += 1;
-        continue;
+      const existing = await withDeadline(() => cache.match(request), remaining(ASSET_CACHE_TIMEOUT_MS));
+      if (existing) {
+        try {
+          await withDeadline(() => validateAssetResponse(existing, entries.get(href)), remaining(ASSET_CACHE_TIMEOUT_MS));
+          cached += 1;
+          continue;
+        } catch {
+          // Replace an invalid entry only after a complete download. Never
+          // delete an existing generation during staging.
+        }
       }
-      await networkWithTimeout(request, remaining(ASSET_DOWNLOAD_TIMEOUT_MS), 'force-cache', async (response) => {
-        if (response.status !== 200) throw new Error('Player asset unavailable: HTTP ' + response.status);
+      await networkWithTimeout(request, remaining(ASSET_DOWNLOAD_TIMEOUT_MS), existing ? 'reload' : 'force-cache', async (response) => {
+        await validateAssetResponse(response.clone(), entries.get(href));
         await cache.put(request, response);
       });
       fetched += 1;
