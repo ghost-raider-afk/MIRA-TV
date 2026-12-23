@@ -77,7 +77,7 @@ test('TV network keeps cards concise and manages monitor metadata in one dialog'
     expect(box?.height).toBeLessThanOrEqual(836);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
   } finally {
-    if (screenId) await page.request.delete(`/api/screens/${screenId}`).catch(() => undefined);
-    if (locationId) await page.request.delete(`/api/locations/${locationId}`).catch(() => undefined);
+    if (screenId) await page.request.delete(`/api/screens/${screenId}`).catch (() => undefined);
+    if (locationId) await page.request.delete(`/api/locations/${locationId}`).catch (() => undefined);
   }
 });

@@ -23,7 +23,10 @@ test('catalog reference scans wait for the pending draft COMMIT, not just its ca
     }
   };
   const catalogStore = {
-    async transaction(run) { scanned = true; return run(committed); }
+    async transaction(run) {
+      scanned = true;
+      return run(committed);
+    }
   };
   const saving = withRenderReferenceTransaction(draftStore, tx => tx.add(7));
   await written.promise;

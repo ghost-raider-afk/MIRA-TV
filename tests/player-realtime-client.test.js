@@ -4,7 +4,7 @@ import { createPlayerRealtimeClient } from '../src/web/admin-ui/public/js/player
 
 function replaceGlobal(name, value) {
   const previous = Object.getOwnPropertyDescriptor(globalThis, name);
-  Object.defineProperty(globalThis, name, { configurable:true, writable:true, value });
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   return () => {
     if (previous) Object.defineProperty(globalThis, name, previous);
     else delete globalThis[name];
@@ -32,8 +32,8 @@ test('Player realtime treats browser online state as advisory and keeps transpor
 
   const fakeWindow = new EventTarget();
   const restore = [
-    replaceGlobal('navigator', { onLine:false }),
-    replaceGlobal('location', { protocol:'https:', host:'mira.example.test' }),
+    replaceGlobal('navigator', { onLine: false }),
+    replaceGlobal('location', { protocol: 'https:', host: 'mira.example.test' }),
     replaceGlobal('window', fakeWindow),
     replaceGlobal('WebSocket', FakeWebSocket),
     replaceGlobal('CustomEvent', globalThis.CustomEvent || class CustomEvent extends Event {
@@ -48,9 +48,9 @@ test('Player realtime treats browser online state as advisory and keeps transpor
   let disconnected = 0;
   let networkRestored = 0;
   const client = createPlayerRealtimeClient({
-    onConnected:() => { connected += 1; },
-    onDisconnected:() => { disconnected += 1; },
-    onNetworkOnline:() => { networkRestored += 1; }
+    onConnected: () => { connected += 1; },
+    onDisconnected: () => { disconnected += 1; },
+    onNetworkOnline: () => { networkRestored += 1; }
   });
 
   try {
@@ -73,7 +73,7 @@ test('Player realtime treats browser online state as advisory and keeps transpor
     assert.equal(sockets.length, 1, 'a network hint must not duplicate a connected socket');
 
     client.stop();
-    assert.deepEqual(sockets[0].closeCalls, [{ code:1000, reason:'player stopped' }]);
+    assert.deepEqual(sockets[0].closeCalls, [{ code: 1000, reason: 'player stopped' }]);
   } finally {
     client.stop();
     for (const undo of restore.reverse()) undo();
@@ -89,23 +89,29 @@ test('confirmed server revocation stops the connected Player without a reconnect
       this.readyState = FakeWebSocket.OPEN;
       sockets.push(this);
     }
-    close() { this.readyState = 3; this.dispatchEvent(new Event('close')); }
+    close() {
+      this.readyState = 3;
+      this.dispatchEvent(new Event('close'));
+    }
   }
   const restore = [
-    replaceGlobal('navigator', { onLine:true }),
-    replaceGlobal('location', { protocol:'https:', host:'mira.example.test' }),
+    replaceGlobal('navigator', { onLine: true }),
+    replaceGlobal('location', { protocol: 'https:', host: 'mira.example.test' }),
     replaceGlobal('window', new EventTarget()),
     replaceGlobal('WebSocket', FakeWebSocket),
     replaceGlobal('CustomEvent', globalThis.CustomEvent || class CustomEvent extends Event {
-      constructor(type, options = {}) { super(type); this.detail = options.detail; }
+      constructor(type, options = {}) {
+        super(type);
+        this.detail = options.detail;
+      }
     })
   ];
   let revoked = 0;
-  const client = createPlayerRealtimeClient({ onRevoked:() => { revoked += 1; } });
+  const client = createPlayerRealtimeClient({ onRevoked: () => { revoked += 1; } });
   try {
     client.start();
     sockets[0].dispatchEvent(new MessageEvent('message', {
-      data:JSON.stringify({ type:'device.revoked' })
+      data: JSON.stringify({ type: 'device.revoked' })
     }));
     assert.equal(revoked, 1);
     assert.equal(client.connected, false);

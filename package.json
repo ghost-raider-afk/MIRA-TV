@@ -12,7 +12,9 @@
     "start": "node src/server.js",
     "test": "node --test",
     "test:browser": "playwright test",
-    "check": "npm run build && npm test"
+    "check": "npm run build && npm test",
+    "style:check": "node tools/style/normalize.mjs --check",
+    "style:write": "node tools/style/normalize.mjs --write"
   },
   "dependencies": {
     "express": "^5.3.0",
@@ -24,6 +26,7 @@
   },
   "devDependencies": {
     "@playwright/test": "1.62.1",
+    "acorn": "8.15.0",
     "pg-mem": "^3.0.5"
   },
   "miraVersion": "1.18.33"

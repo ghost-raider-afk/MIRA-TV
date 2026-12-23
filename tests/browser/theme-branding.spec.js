@@ -79,8 +79,8 @@ test('site interface scale uses 100% as the enlarged 125% baseline and can move 
   await expect(page).toHaveURL(/\/$/);
   await waitForRouteReady(page);
   const density80 = await page.locator('[data-dashboard-range="24h"]').evaluate((node) => ({
-    height:node.getBoundingClientRect().height,
-    fontSize:parseFloat(getComputedStyle(node).fontSize)
+    height: node.getBoundingClientRect().height,
+    fontSize: parseFloat(getComputedStyle(node).fontSize)
   }));
   await page.locator('.app-header-nav-link[data-header-section="settings"]').click();
   await expect(page).toHaveURL(/\/settings$/);
@@ -102,8 +102,8 @@ test('site interface scale uses 100% as the enlarged 125% baseline and can move 
   await expect(page).toHaveURL(/\/$/);
   await waitForRouteReady(page);
   const density100 = await page.locator('[data-dashboard-range="24h"]').evaluate((node) => ({
-    height:node.getBoundingClientRect().height,
-    fontSize:parseFloat(getComputedStyle(node).fontSize)
+    height: node.getBoundingClientRect().height,
+    fontSize: parseFloat(getComputedStyle(node).fontSize)
   }));
   expect(density100.height).toBeGreaterThan(density80.height);
   expect(density100.fontSize).toBeGreaterThan(density80.fontSize);

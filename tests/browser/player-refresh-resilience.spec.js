@@ -15,7 +15,7 @@ function contentManifest(revision, draft, scene) {
       .filter((element) => element?.enabled !== false && ['image', 'logo'].includes(element?.type))
       .map((element) => element?.media?.source_url) : [])
   ].filter(Boolean);
-  return { version:1, revision, assets:[...new Set(assets)].map((url) => ({ url, required:true })) };
+  return { version: 1, revision, assets: [...new Set(assets)].map((url) => ({ url, required: true })) };
 }
 
 function playerContext({ revision = 'revision-a', hashSuffix = 'a', scene = { version: 1, elements: [] }, fallbackMs = 60_000 } = {}) {
@@ -58,11 +58,23 @@ async function installFailingWebSocket(page, { accelerateTimers = false } = {}) 
       static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
       constructor() {
         this.readyState = FailingWebSocket.CONNECTING; this.listeners = new Map();
-        window.setTimeout(() => { if (this.readyState === FailingWebSocket.CLOSED) return; this.readyState = FailingWebSocket.CLOSED; this.emit('close', { code: 1006 }); }, 20);
+        window.setTimeout(() => {
+          if (this.readyState === FailingWebSocket.CLOSED) return;
+          this.readyState = FailingWebSocket.CLOSED;
+          this.emit('close', { code: 1006 });
+        }, 20);
       }
-      addEventListener(type, listener) { const listeners = this.listeners.get(type) || []; listeners.push(listener); this.listeners.set(type, listeners); }
+      addEventListener(type, listener) {
+        const listeners = this.listeners.get(type) || [];
+        listeners.push(listener);
+        this.listeners.set(type, listeners);
+      }
       emit(type, event) { for (const listener of this.listeners.get(type) || []) listener.call(this, event); }
-      close() { if (this.readyState === FailingWebSocket.CLOSED) return; this.readyState = FailingWebSocket.CLOSED; this.emit('close', { code: 1000 }); }
+      close() {
+        if (this.readyState === FailingWebSocket.CLOSED) return;
+        this.readyState = FailingWebSocket.CLOSED;
+        this.emit('close', { code: 1000 });
+      }
     }
     Object.defineProperty(window, 'WebSocket', { configurable: true, value: FailingWebSocket });
   }, { accelerate: accelerateTimers });
@@ -79,7 +91,10 @@ test('Last Known Good renders before a slow or unavailable server session check'
   const context = playerContext();
   await seedLastKnownGood(page, context);
   await installFailingWebSocket(page);
-  await page.route('**/api/device/session', async (route) => { await new Promise((resolve) => setTimeout(resolve, 2000)); await route.abort('failed'); });
+  await page.route('**/api/device/session', async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.abort('failed');
+  });
   await page.goto('/player');
   await expect(menuVector(page)).toHaveCount(1, { timeout: 1000 });
   await expect(page.locator('[data-tv-player]')).not.toHaveClass(/is-hidden/);
@@ -91,7 +106,7 @@ test('generic unauthorized response preserves the stored scene until administrat
   await seedLastKnownGood(page, cached);
   await installFailingWebSocket(page);
   await page.route('**/api/device/session', (route) => route.fulfill({
-    status:401, contentType:'application/json', body:JSON.stringify({ error:'unauthorized' })
+    status: 401, contentType: 'application/json', body: JSON.stringify({ error: 'unauthorized' })
   }));
   await page.goto('/player');
   await expect(menuVector(page)).toHaveCount(1);
@@ -104,13 +119,13 @@ test('confirmed revoked TV session clears Last Known Good and returns to pairing
   await seedLastKnownGood(page, playerContext());
   await installFailingWebSocket(page);
   await page.route('**/api/device/session', (route) => route.fulfill({
-    status:401, contentType:'application/json',
-    headers:{ 'X-MIRA-Device-Revoked':'1' },
-    body:JSON.stringify({ error:'device revoked' })
+    status: 401, contentType: 'application/json',
+    headers: { 'X-MIRA-Device-Revoked': '1' },
+    body: JSON.stringify({ error: 'device revoked' })
   }));
   await page.goto('/player');
   await expect(page.locator('[data-activation-view]')).not.toHaveClass(/is-hidden/);
-  await expect(page.getByRole('button', { name:'Показать QR-код' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Показать QR-код' })).toBeVisible();
   const lkg = await page.evaluate(async () => (await import('/js/player/player-store.js')).loadLastKnownGood());
   expect(lkg).toBeNull();
 });
@@ -196,8 +211,8 @@ test('first boot keeps LKG empty until critical background recovers', async ({ p
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=', 'base64');
   await page.route('**/site-assets/backgrounds/critical-missing.png', (route) =>
     backgroundReady
-      ? route.fulfill({ status:200, contentType:'image/png', body:png })
-      : route.fulfill({ status:503, body:'unavailable' })
+      ? route.fulfill({ status: 200, contentType: 'image/png', body: png })
+      : route.fulfill({ status: 503, body: 'unavailable' })
   );
   await page.route('**/api/device/player-delta', (route) => route.fulfill({
     status: 200,
@@ -213,12 +228,12 @@ test('first boot keeps LKG empty until critical background recovers', async ({ p
   await page.goto('/player');
   await expect.poll(() => diagnostics.some((event) =>
     event.type === 'sync.failed' && event.data?.phase === 'critical-assets'
-  ), { timeout:10000 }).toBe(true);
+  ), { timeout: 10000 }).toBe(true);
   await expect(menuVector(page)).toHaveCount(0);
   expect(await page.evaluate(async () => (await import('/js/player/player-store.js')).loadLastKnownGood())).toBeNull();
 
   backgroundReady = true;
-  await expect(menuVector(page)).toHaveCount(1, { timeout:12000 });
+  await expect(menuVector(page)).toHaveCount(1, { timeout: 12000 });
   await expect(page.locator('[data-player-stage]')).toHaveCSS('background-color', 'rgb(38, 70, 83)');
   await expect.poll(() => page.evaluate(async () => {
     const lkg = await (await import('/js/player/player-store.js')).loadLastKnownGood();
@@ -245,7 +260,10 @@ test('failed critical background never replaces the previous Last Known Good sta
   await expect(menuVector(page)).toHaveCount(1);
   await expect.poll(() => deltaRequests).toBeGreaterThanOrEqual(1);
   await expect(page.locator('[data-player-stage]')).toHaveCSS('background-color', 'rgb(18, 52, 86)');
-  const lkg = await page.evaluate(async () => { const store = await import('/js/player/player-store.js'); return store.loadLastKnownGood(); });
+  const lkg = await page.evaluate(async () => {
+    const store = await import('/js/player/player-store.js');
+    return store.loadLastKnownGood();
+  });
   expect(lkg?.revision).toBe('revision-lkg');
   expect(lkg?.context?.draft?.settings?.background_color).toBe('#123456');
   expect(lkg?.context?.draft?.settings?.background_image_url || '').toBe('');
@@ -342,7 +360,7 @@ test('runtime app_version mismatch updates Service Worker and reloads only once 
     body: JSON.stringify({ full_snapshot_required: true, context })
   }));
 
-  await page.goto('/player').catch(() => undefined);
+  await page.goto('/player').catch (() => undefined);
   await expect.poll(() => page.evaluate(() => Number(sessionStorage.getItem('__miraTestSwUpdates') || 0)), { timeout: 5000 }).toBe(1);
   await expect(menuVector(page)).toHaveCount(1, { timeout: 5000 });
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('mira-tv.player-reload-version.v1'))).toBe('1.10.3');
@@ -371,55 +389,55 @@ test('silently stale OPEN WebSocket cannot block automatic HTTP recovery of the 
       }
       send() {}
     }
-    Object.defineProperty(window, 'WebSocket', { configurable:true, value:SilentWebSocket });
+    Object.defineProperty(window, 'WebSocket', { configurable: true, value: SilentWebSocket });
   });
   await mockAuthorizedSession(page);
-  const oldScene = { ...playerContext(), app_version:'1.18.27' };
-  const newScene = { ...playerContext({ revision:'revision-recovered', hashSuffix:'recovered' }), app_version:'1.18.27' };
+  const oldScene = { ...playerContext(), app_version: '1.18.27' };
+  const newScene = { ...playerContext({ revision: 'revision-recovered', hashSuffix: 'recovered' }), app_version: '1.18.27' };
   let state = 'initial';
   let requestCount = 0;
   await page.route('**/api/device/player-delta', (route) => {
     requestCount += 1;
-    if (state === 'lost') return route.fulfill({ status:503, body:'server unavailable' });
+    if (state === 'lost') return route.fulfill({ status: 503, body: 'server unavailable' });
     if (state === 'restored') return route.fulfill({
-      status:200, contentType:'application/json',
-      body:JSON.stringify({ full_snapshot_required:true, context:newScene })
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify({ full_snapshot_required: true, context: newScene })
     });
     return route.fulfill({
-      status:200, contentType:'application/json',
-      body:JSON.stringify(requestCount === 1
-        ? { full_snapshot_required:true, context:oldScene }
-        : { schema_version:7, revision:oldScene.revision, hashes:oldScene.hashes, changed:{}, unchanged:true })
+      status: 200, contentType: 'application/json',
+      body: JSON.stringify(requestCount === 1
+        ? { full_snapshot_required: true, context: oldScene }
+        : { schema_version: 7, revision: oldScene.revision, hashes: oldScene.hashes, changed: {}, unchanged: true })
     });
   });
   await page.goto('/player');
-  await expect(menuVector(page)).toHaveCount(1, { timeout:5000 });
+  await expect(menuVector(page)).toHaveCount(1, { timeout: 5000 });
   state = 'lost';
-  await expect(page.locator('[data-player-message]')).not.toHaveClass(/is-hidden/, { timeout:5000 });
+  await expect(page.locator('[data-player-message]')).not.toHaveClass(/is-hidden/, { timeout: 5000 });
   await expect(menuVector(page)).toHaveCount(1);
   state = 'restored';
   await expect.poll(() => page.evaluate(async () =>
     (await (await import('/js/player/player-store.js')).loadLastKnownGood())?.revision
-  ), { timeout:7000 }).toBe('revision-recovered');
-  await expect(page.locator('[data-player-message]')).toHaveClass(/is-hidden/, { timeout:5000 });
+  ), { timeout: 7000 }).toBe('revision-recovered');
+  await expect(page.locator('[data-player-message]')).toHaveClass(/is-hidden/, { timeout: 5000 });
   await expect(menuVector(page)).toHaveCount(1);
 });
 
 test('expired TV session offers re-pairing without clearing browser data or hiding the LKG scene', async ({ page }) => {
-  const cached = playerContext({ revision:'revision-retained' });
+  const cached = playerContext({ revision: 'revision-retained' });
   await seedLastKnownGood(page, cached);
   await page.evaluate(() => localStorage.setItem('mira-tv.device-key.v1', 'mira-device-key-1234567890'));
   await installFailingWebSocket(page);
   await page.route('**/api/device/session', (route) => route.fulfill({
-    status:401, contentType:'application/json', body:'{"authorized":false}'
+    status: 401, contentType: 'application/json', body: '{"authorized":false}'
   }));
   await page.route('**/api/device/player-delta', (route) => route.fulfill({
-    status:401, contentType:'application/json', body:'{"authorized":false}'
+    status: 401, contentType: 'application/json', body: '{"authorized":false}'
   }));
   await page.goto('/player');
   const indicator = page.locator('[data-player-message]');
   await expect(menuVector(page)).toHaveCount(1);
-  await expect(indicator).toHaveClass(/is-reauthorization-required/, { timeout:4000 });
+  await expect(indicator).toHaveClass(/is-reauthorization-required/, { timeout: 4000 });
   await expect(page.locator('[data-tv-player]')).not.toHaveClass(/is-hidden/);
   const initial = await page.evaluate(async () =>
     (await (await import('/js/player/player-store.js')).loadLastKnownGood())?.revision
@@ -427,10 +445,10 @@ test('expired TV session offers re-pairing without clearing browser data or hidi
   expect(initial).toBe('revision-retained');
   await indicator.click();
   await expect(page.locator('[data-activation-view]')).not.toHaveClass(/is-hidden/);
-  await expect(page.getByRole('button', { name:'Показать QR-код' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Показать QR-код' })).toBeVisible();
   const stored = await page.evaluate(async () => ({
-    revision:(await (await import('/js/player/player-store.js')).loadLastKnownGood())?.revision,
-    deviceKey:localStorage.getItem('mira-tv.device-key.v1')
+    revision: (await (await import('/js/player/player-store.js')).loadLastKnownGood())?.revision,
+    deviceKey: localStorage.getItem('mira-tv.device-key.v1')
   }));
-  expect(stored).toEqual({ revision:'revision-retained', deviceKey:'mira-device-key-1234567890' });
+  expect(stored).toEqual({ revision: 'revision-retained', deviceKey: 'mira-device-key-1234567890' });
 });

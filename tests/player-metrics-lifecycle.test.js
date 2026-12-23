@@ -11,7 +11,10 @@ function environment(t, fetcher) {
   const values = {
     document: { visibilityState: 'visible' },
     navigator: { onLine: true },
-    requestAnimationFrame: callback => { frames.set(++sequence, callback); return sequence; },
+    requestAnimationFrame: callback => {
+      frames.set(++sequence, callback);
+      return sequence;
+    },
     cancelAnimationFrame: id => frames.delete(id),
     fetch: fetcher
   };
@@ -61,7 +64,10 @@ test('metrics resumes normal sampling after a stalled HTTP request', async t => 
 
 test('stop cancels an active FPS sample and never publishes it', async t => {
   let requests = 0;
-  const env = environment(t, async () => { requests++; return { ok: true, status: 204 }; });
+  const env = environment(t, async () => {
+    requests++;
+    return { ok: true, status: 204 };
+  });
   env.collector.start({ delay: 1000 });
   t.mock.timers.tick(1000);
   env.frame(0);
@@ -96,7 +102,10 @@ test('stalled animation frames expire instead of blocking metrics forever', asyn
 
 test('stop and restart cannot publish or reschedule the previous FPS sample', async t => {
   let requests = 0;
-  const env = environment(t, async () => { requests++; return { ok: true, status: 204 }; });
+  const env = environment(t, async () => {
+    requests++;
+    return { ok: true, status: 204 };
+  });
   env.collector.start({ delay: 1000 });
   t.mock.timers.tick(1000);
   env.frame(0);
@@ -112,7 +121,10 @@ test('stop and restart cannot publish or reschedule the previous FPS sample', as
 
 test('normal sample retains the configured interval and avoids work while stopped', async t => {
   const requests = [];
-  const env = environment(t, async (_url, options) => { requests.push(JSON.parse(options.body)); return { ok: true, status: 204 }; });
+  const env = environment(t, async (_url, options) => {
+    requests.push(JSON.parse(options.body));
+    return { ok: true, status: 204 };
+  });
   env.collector.configure({ intervalMs: 90_000 });
   env.collector.start({ delay: 1000 });
   t.mock.timers.tick(1000);

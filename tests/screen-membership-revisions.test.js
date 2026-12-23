@@ -5,7 +5,10 @@ import { markScreenAndLocationRenderChanged } from '../src/services/screen-rende
 function fixture(locations, failId = null) {
   const reads = [], writes = [];
   const store = {
-    async listScreensByLocation(id) { reads.push(id); return locations[id] || []; },
+    async listScreensByLocation(id) {
+      reads.push(id);
+      return locations[id] || [];
+    },
     async markScreenRenderChanged(ids, components, reason, actor) {
       writes.push({ ids, components, reason, actor });
       if (ids.includes(failId)) throw new Error('revision failed');

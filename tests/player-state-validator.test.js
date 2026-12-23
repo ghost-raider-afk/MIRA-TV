@@ -84,19 +84,19 @@ test('Player rebuilds menu, scene, manifest and runtime when a catalog commit in
       draftReads++;
       const current = revision;
       return {
-        rows: [{ id:'row-1', kind:'item', product_id:7, name:`Menu ${current}` }],
+        rows: [{ id: 'row-1', kind: 'item', product_id: 7, name: `Menu ${current}` }],
         settings: {},
-        scene: { version:1, elements:[], winter_snow_percent:current }
+        scene: { version: 1, elements: [], winter_snow_percent: current }
       };
     },
     async listProductsByIds(ids) {
       assert.deepEqual(ids, [7]);
       catalogReads++;
       revision = 42;
-      return [{ id:7, name:'Updated product', price_primary:'150' }];
+      return [{ id: 7, name: 'Updated product', price_primary: '150' }];
     }
   };
-  const state = await buildPlayerState(racingStore, { screen_id:7 }, config, { renderRevision:41 });
+  const state = await buildPlayerState(racingStore, { screen_id: 7 }, config, { renderRevision: 41 });
   assert.equal(draftReads, 2);
   assert.equal(catalogReads, 2);
   assert.equal(state.render_revision, 42);

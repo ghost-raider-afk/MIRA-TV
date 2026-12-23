@@ -12,10 +12,10 @@ const AT = '2026-11-12T01:20:00.000Z';
 
 function sample(seq) {
   return {
-    device_id:23, boot_id:'server-run-1', seq,
-    device_timestamp:AT, server_received_at:AT,
-    level:seq % 2 ? 'warn' : 'info', event_type:'connection.offline',
-    context_revision:'', metadata:'{"cause":"transport_closed"}'
+    device_id: 23, boot_id: 'server-run-1', seq,
+    device_timestamp: AT, server_received_at: AT,
+    level: seq % 2 ? 'warn' : 'info', event_type: 'connection.offline',
+    context_revision: '', metadata: '{"cause":"transport_closed"}'
   };
 }
 
@@ -23,16 +23,16 @@ test('history uses parameterized bounded per-device pagination and retains time 
   const calls = [];
   const pool = { async query(sql, args) {
     calls.push({ sql, args });
-    if (sql.includes('COUNT(*)')) return { rows:[{ outages:2 }] };
+    if (sql.includes('COUNT(*)')) return { rows: [{ outages: 2 }] };
     if (calls.filter(c => !c.sql.includes('COUNT(*)')).length === 1) {
-      return { rows:[sample(3),sample(2),sample(1)] };
+      return { rows: [sample(3), sample(2), sample(1)] };
     }
-    return { rows:[sample(1)] };
-  }};
+    return { rows: [sample(1)] };
+  } };
   const repository = createPlayerTelemetryRepository(pool);
-  const first = await repository.getDeviceConnectionHistory(23, { since:FROM, limit:2 });
+  const first = await repository.getDeviceConnectionHistory(23, { since: FROM, limit: 2 });
   assert.equal(first.outages, 2);
-  assert.deepEqual(first.events.map(x => x.seq), [3,2]);
+  assert.deepEqual(first.events.map(x => x.seq), [3, 2]);
   assert.equal(first.events[0].device_timestamp, AT);
   assert.equal(first.events[0].server_received_at, AT);
   assert.equal(first.events[0].metadata.cause, 'transport_closed');
@@ -43,7 +43,7 @@ test('history uses parameterized bounded per-device pagination and retains time 
   assert.deepEqual(page.args, [23, FROM, 3]);
 
   const second = await repository.getDeviceConnectionHistory(23, {
-    since:FROM, limit:2, cursor:first.next_cursor
+    since: FROM, limit: 2, cursor: first.next_cursor
   });
   assert.deepEqual(second.events.map(x => x.seq), [1]);
   assert.equal(second.next_cursor, null);
@@ -58,7 +58,7 @@ test('server connection bookkeeping does not conceal the latest Player diagnosti
   const repository = createPlayerTelemetryRepository({
     async query(sql, args) {
       calls.push({ sql, args });
-      return { rows:[] };
+      return { rows: [] };
     }
   });
   assert.deepEqual(await repository.listLatestPlayerLogsByDeviceIds([23]), []);
@@ -71,22 +71,22 @@ test('server connection bookkeeping does not conceal the latest Player diagnosti
 test('history rejects malformed cursors and invalid device/since values', async () => {
   const pool = { query() { throw Error('unexpected database call'); } };
   const history = createPlayerTelemetryRepository(pool);
-  await assert.rejects(history.getDeviceConnectionHistory(0, { since:FROM }), /Некорректные параметры/);
-  await assert.rejects(history.getDeviceConnectionHistory(23, { since:'bad' }), /Некорректные параметры/);
-  await assert.rejects(history.getDeviceConnectionHistory(23, { since:FROM, cursor:'SELECT*FROM' }), /Некорректный указатель/);
-  await assert.rejects(history.getDeviceConnectionHistory(23, { since:FROM, cursor:'a'.repeat(513) }), /Некорректный указатель/);
+  await assert.rejects(history.getDeviceConnectionHistory(0, { since: FROM }), /Некорректные параметры/);
+  await assert.rejects(history.getDeviceConnectionHistory(23, { since: 'bad' }), /Некорректные параметры/);
+  await assert.rejects(history.getDeviceConnectionHistory(23, { since: FROM, cursor: 'SELECT*FROM' }), /Некорректный указатель/);
+  await assert.rejects(history.getDeviceConnectionHistory(23, { since: FROM, cursor: 'a'.repeat(513) }), /Некорректный указатель/);
 });
 
 test('server records one connection transition per screen, ignores extra tabs and preserves close reason', async () => {
   const TOKEN = 'dvs_connection-diagnostics';
   const events = [];
-  const session = { id:'session-test', device_id:23, screen_id:17 };
+  const session = { id: 'session-test', device_id: 23, screen_id: 17 };
   const store = {
     async getActiveDeviceSessionByHash(hash) {
       return hash === tokenHash(TOKEN) ? session : null;
     },
     async insertPlayerLogBatch(deviceId, bootId, batch) {
-      events.push({ deviceId, bootId, event:batch[0] });
+      events.push({ deviceId, bootId, event: batch[0] });
       return batch[0].seq;
     }
   };
@@ -97,7 +97,7 @@ test('server records one connection transition per screen, ignores extra tabs an
   const url = 'ws://127.0.0.1:' + server.address().port + '/ws/device';
   const sockets = [];
   async function open() {
-    const socket = new WebSocket(url, { headers: {cookie:DEVICE_SESSION_COOKIE + '=' + TOKEN} });
+    const socket = new WebSocket(url, { headers: { cookie: DEVICE_SESSION_COOKIE + '=' + TOKEN } });
     sockets.push(socket);
     await once(socket, 'open');
     return socket;

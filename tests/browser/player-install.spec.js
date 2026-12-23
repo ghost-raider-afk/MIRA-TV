@@ -19,26 +19,26 @@ test('Player exposes an installable PWA for Android TV', async ({ page }) => {
   }
 
   await page.route('**/api/device/session', (route) =>
-    route.fulfill({ status:401, contentType:'application/json', body:'{}' })
+    route.fulfill({ status: 401, contentType: 'application/json', body: '{}' })
   );
   await page.goto('/player');
 
-  const install = page.getByRole('button', { name:'Добавить MIRA-TV Player на главный экран' });
+  const install = page.getByRole('button', { name: 'Добавить MIRA-TV Player на главный экран' });
   await expect(install).toBeVisible();
 
   await page.evaluate(() => {
-    const event = new Event('beforeinstallprompt', { cancelable:true });
+    const event = new Event('beforeinstallprompt', { cancelable: true });
     Object.defineProperty(event, 'prompt', {
       value: async () => { window.__miraInstallPromptCalled = true; }
     });
     Object.defineProperty(event, 'userChoice', {
-      value: Promise.resolve({ outcome:'accepted', platform:'web' })
+      value: Promise.resolve({ outcome: 'accepted', platform: 'web' })
     });
     window.dispatchEvent(event);
   });
 
-  await expect(page.getByRole('button', { name:'Установить MIRA-TV Player' })).toBeVisible();
-  await page.getByRole('button', { name:'Установить MIRA-TV Player' }).click();
+  await expect(page.getByRole('button', { name: 'Установить MIRA-TV Player' })).toBeVisible();
+  await page.getByRole('button', { name: 'Установить MIRA-TV Player' }).click();
   await expect(page.locator('[data-install-player-hint]')).toContainText('Установка подтверждена');
   expect(await page.evaluate(() => window.__miraInstallPromptCalled === true)).toBe(true);
 });

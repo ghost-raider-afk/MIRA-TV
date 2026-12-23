@@ -45,7 +45,7 @@ test('TV snapshot inlines nested stage backgrounds before publishing', async ({ 
     await route.fulfill({
       status: 202,
       contentType: 'application/json',
-      body: JSON.stringify({ accepted:true })
+      body: JSON.stringify({ accepted: true })
     });
   });
 
@@ -53,14 +53,14 @@ test('TV snapshot inlines nested stage backgrounds before publishing', async ({ 
   await installPreviewStage(page, '/preview-red.png');
   const published = await page.evaluate(async () => {
     const { publishPlayerPreview } = await import('/js/player/player-preview-capture.js');
-    return publishPlayerPreview(document.body.firstElementChild, { maxBytes:262144 });
+    return publishPlayerPreview(document.body.firstElementChild, { maxBytes: 262144 });
   });
 
   expect(published).toBe(true);
   expect(previewBody).toBeInstanceOf(Buffer);
   const image = sharp(previewBody);
   const metadata = await image.metadata();
-  const { data, info } = await image.raw().toBuffer({ resolveWithObject:true });
+  const { data, info } = await image.raw().toBuffer({ resolveWithObject: true });
   const x = Math.floor((metadata.width || info.width) / 2);
   const y = Math.floor((metadata.height || info.height) / 2);
   const offset = (y * info.width + x) * info.channels;
@@ -71,17 +71,17 @@ test('TV snapshot inlines nested stage backgrounds before publishing', async ({ 
 
 test('TV snapshot publishes the current frame when one visual asset cannot be embedded', async ({ page }) => {
   let previewPosts = 0;
-  await page.route('**/preview-missing.png', (route) => route.fulfill({ status:404, body:'missing' }));
+  await page.route('**/preview-missing.png', (route) => route.fulfill({ status: 404, body: 'missing' }));
   await page.route('**/api/device/preview', (route) => {
     previewPosts += 1;
-    return route.fulfill({ status:202, contentType:'application/json', body:'{}' });
+    return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' });
   });
 
   await page.goto('/signin');
   await installPreviewStage(page, '/preview-missing.png');
   const published = await page.evaluate(async () => {
     const { publishPlayerPreview } = await import('/js/player/player-preview-capture.js');
-    return publishPlayerPreview(document.body.firstElementChild, { maxBytes:262144 });
+    return publishPlayerPreview(document.body.firstElementChild, { maxBytes: 262144 });
   });
 
   expect(published).toBe(true);
@@ -94,15 +94,15 @@ test('TV snapshot retries transient asset inlining without freezing the LKG fram
   let previewPosts = 0;
   await page.route('**/preview-transient.png', (route) => {
     if (route.request().resourceType() !== 'fetch') {
-      return route.fulfill({ status:200, contentType:'image/png', body:png });
+      return route.fulfill({ status: 200, contentType: 'image/png', body: png });
     }
     assetFetchRequests += 1;
-    if (assetFetchRequests === 1) return route.fulfill({ status:503, body:'retry' });
-    return route.fulfill({ status:200, contentType:'image/png', body:png });
+    if (assetFetchRequests === 1) return route.fulfill({ status: 503, body: 'retry' });
+    return route.fulfill({ status: 200, contentType: 'image/png', body: png });
   });
   await page.route('**/api/device/preview', (route) => {
     previewPosts += 1;
-    return route.fulfill({ status:202, contentType:'application/json', body:'{}' });
+    return route.fulfill({ status: 202, contentType: 'application/json', body: '{}' });
   });
 
   await page.goto('/signin');
@@ -111,8 +111,8 @@ test('TV snapshot retries transient asset inlining without freezing the LKG fram
     const { publishPlayerPreview } = await import('/js/player/player-preview-capture.js');
     const stage = document.body.firstElementChild;
     return [
-      await publishPlayerPreview(stage, { maxBytes:262144 }),
-      await publishPlayerPreview(stage, { maxBytes:262144 })
+      await publishPlayerPreview(stage, { maxBytes: 262144 }),
+      await publishPlayerPreview(stage, { maxBytes: 262144 })
     ];
   });
 

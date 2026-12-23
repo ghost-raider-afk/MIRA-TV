@@ -8,7 +8,7 @@ const flat = fs.readFileSync('src/web/admin-ui/public/js/player/flat-menu-render
 const renderer = fs.readFileSync('src/web/admin-ui/public/js/player/player-scene-renderer.js', 'utf8');
 
 test('Player keeps deterministic local fonts cached for TV rendering', () => {
-  for (const asset of ['/fonts/DejaVuSans.ttf','/fonts/DejaVuSans-Bold.ttf','/fonts/DejaVuSansCondensed.ttf','/fonts/DejaVuSansCondensed-Bold.ttf']) {
+  for (const asset of ['/fonts/DejaVuSans.ttf', '/fonts/DejaVuSans-Bold.ttf', '/fonts/DejaVuSansCondensed.ttf', '/fonts/DejaVuSansCondensed-Bold.ttf']) {
     assert.ok(fonts.includes(asset), asset);
     assert.ok(sw.includes("'" + asset + "'"), asset);
   }

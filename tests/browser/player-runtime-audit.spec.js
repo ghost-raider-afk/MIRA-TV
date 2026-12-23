@@ -22,7 +22,7 @@ function contextSnapshot() {
     { id: 'pack-1', kind: 'packaging', packaging_id: 1, enabled: true },
     { id: 'pack-2', kind: 'packaging', packaging_id: 2, enabled: true }
   ];
-  const hashes = Object.fromEntries(['screen','menu','scene','content_manifest','runtime'].map((name) => [name, `${name}-runtime-audit-012345678901234567890123456789`]));
+  const hashes = Object.fromEntries(['screen', 'menu', 'scene', 'content_manifest', 'runtime'].map((name) => [name, `${name}-runtime-audit-012345678901234567890123456789`]));
   return {
     schema_version: 7,
     revision: '7:1',
@@ -44,31 +44,31 @@ function contextSnapshot() {
       version: 1,
       elements: [
         {
-          id:'runtime-title', type:'text', enabled:true,
-          x:1480, y:60, width:340, height:150, z_index:5, opacity:1, rotation_deg:0,
-          text:{
-            runs:[{value:'MIRA TAPROOM',font_family:'system-sans',font_size_px:58,font_weight:800,color:'#FFFFFF'}],
-            paragraph:{align:'center',vertical_align:'center',wrap:true},
-            effects:{fill:{enabled:true,mode:'solid',color:'#FFFFFF',opacity:1},glow:{enabled:true,blur_px:12,spread_px:0,color:'#35D9FF',opacity:.65}}
+          id: 'runtime-title', type: 'text', enabled: true,
+          x: 1480, y: 60, width: 340, height: 150, z_index: 5, opacity: 1, rotation_deg: 0,
+          text: {
+            runs: [{ value: 'MIRA TAPROOM', font_family: 'system-sans', font_size_px: 58, font_weight: 800, color: '#FFFFFF' }],
+            paragraph: { align: 'center', vertical_align: 'center', wrap: true },
+            effects: { fill: { enabled: true, mode: 'solid', color: '#FFFFFF', opacity: 1 }, glow: { enabled: true, blur_px: 12, spread_px: 0, color: '#35D9FF', opacity: .65 } }
           }
         },
         {
-          id:'runtime-weather', type:'weather', enabled:true,
-          x:80, y:80, width:420, height:340, z_index:6, opacity:.96, rotation_deg:0,
-          weather:{
-            mode:'current-and-forecast',location_name:'Хельсинки',latitude:60.1699,longitude:24.9384,timezone:'Europe/Helsinki',
-            refresh_minutes:15,show_location:true,show_condition:true,show_feels_like:true,show_humidity:true,show_wind:true,
-            show_forecast:true,forecast_items:3
+          id: 'runtime-weather', type: 'weather', enabled: true,
+          x: 80, y: 80, width: 420, height: 340, z_index: 6, opacity: .96, rotation_deg: 0,
+          weather: {
+            mode: 'current-and-forecast', location_name: 'Хельсинки', latitude: 60.1699, longitude: 24.9384, timezone: 'Europe/Helsinki',
+            refresh_minutes: 15, show_location: true, show_condition: true, show_feels_like: true, show_humidity: true, show_wind: true,
+            show_forecast: true, forecast_items: 3
           }
         }
       ]
     },
-    content_manifest: { version:1, revision:'7:1', assets:[] },
-    app_version:'1.15.1',
-    fallback_poll_interval_ms:60000,
-    log_batch_size:100,
-    log_local_max_entries:5000,
-    log_local_max_bytes:10 * MiB
+    content_manifest: { version: 1, revision: '7:1', assets: [] },
+    app_version: '1.15.1',
+    fallback_poll_interval_ms: 60000,
+    log_batch_size: 100,
+    log_local_max_entries: 5000,
+    log_local_max_bytes: 10 * MiB
   };
 }
 
@@ -137,8 +137,18 @@ test('TV Player renders a realistic static screen within a measured runtime budg
   await browserContext.addInitScript(() => {
     class StableWebSocket extends EventTarget {
       static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
-      constructor() { super(); this.readyState = StableWebSocket.CONNECTING; setTimeout(() => { this.readyState = StableWebSocket.OPEN; this.dispatchEvent(new Event('open')); }, 20); }
-      close() { this.readyState = StableWebSocket.CLOSED; this.dispatchEvent(new Event('close')); }
+      constructor() {
+        super();
+        this.readyState = StableWebSocket.CONNECTING;
+        setTimeout(() => {
+        this.readyState = StableWebSocket.OPEN;
+        this.dispatchEvent(new Event('open'));
+      }, 20);
+      }
+      close() {
+        this.readyState = StableWebSocket.CLOSED;
+        this.dispatchEvent(new Event('close'));
+      }
       send() {}
     }
     Object.defineProperty(window, 'WebSocket', { configurable: true, value: StableWebSocket });
@@ -162,7 +172,7 @@ test('TV Player renders a realistic static screen within a measured runtime budg
     await page.route('**/api/device/player-logs', (route) => route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify({ accepted_through: 1000000 }) }));
     await page.route('**/api/device/preview', (route) => {
       previewPublishes += 1;
-      return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ stored:true }) });
+      return route.fulfill({ status: 202, contentType: 'application/json', body: JSON.stringify({ stored: true }) });
     });
     await page.route('**/api/device/player-delta', (route) => {
       deltaRequests += 1;

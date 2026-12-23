@@ -14,8 +14,14 @@ async function runMiddleware(limiter, req) {
   const result = { next: false, status: null, body: null, headers: {} };
   const response = {
     setHeader(name, value) { result.headers[name] = value; },
-    status(code) { result.status = code; return this; },
-    json(body) { result.body = body; return this; }
+    status(code) {
+      result.status = code;
+      return this;
+    },
+    json(body) {
+      result.body = body;
+      return this;
+    }
   };
   await limiter.middleware(req, response, () => { result.next = true; });
   return result;

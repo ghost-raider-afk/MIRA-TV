@@ -35,7 +35,7 @@ test('device WebSocket upgrade is authorized by active Device Session, independe
   const store = {
     async getActiveDeviceSessionByHash(hash) {
       if (hash !== activeHash) return null;
-      return { id:'session-1', device_id:DEVICE_ID, screen_id:SCREEN_ID };
+      return { id: 'session-1', device_id: DEVICE_ID, screen_id: SCREEN_ID };
     }
   };
   const realtime = createPlayerRealtime({ store });
@@ -50,32 +50,32 @@ test('device WebSocket upgrade is authorized by active Device Session, independe
       'unknown upgrade path must be rejected without leaving an open connection');
     assert.equal(await rejectedUpgrade(url), 401, 'missing Device Session must be rejected');
     assert.equal(await rejectedUpgrade(url, {
-      cookie:`${DEVICE_SESSION_COOKIE}=stale-token`
+      cookie: `${DEVICE_SESSION_COOKIE}=stale-token`
     }), 401, 'inactive Device Session must be rejected');
 
     const socket = new WebSocket(url, {
       headers: {
-        cookie:`broken=%E0%A4%A; ${DEVICE_SESSION_COOKIE}=${encodeURIComponent(TOKEN)}`,
-        origin:'https://foreign.example.test',
-        'x-forwarded-host':'proxy.internal',
-        'x-forwarded-proto':'wss'
+        cookie: `broken=%E0%A4%A; ${DEVICE_SESSION_COOKIE}=${encodeURIComponent(TOKEN)}`,
+        origin: 'https://foreign.example.test',
+        'x-forwarded-host': 'proxy.internal',
+        'x-forwarded-proto': 'wss'
       }
     });
     socket.on('error', () => {});
     const ready = nextJson(socket);
     await once(socket, 'open');
-    assert.deepEqual(await ready, { type:'ready', screen_id:SCREEN_ID, transport_health_protocol:1 });
+    assert.deepEqual(await ready, { type: 'ready', screen_id: SCREEN_ID, transport_health_protocol: 1 });
 
     assert.deepEqual(realtime.presenceForScreen(SCREEN_ID), {
-      online:true,
-      connections:1,
-      connected_at:realtime.presenceForScreen(SCREEN_ID).connected_at,
-      realtime_last_seen_at:realtime.presenceForScreen(SCREEN_ID).realtime_last_seen_at
+      online: true,
+      connections: 1,
+      connected_at: realtime.presenceForScreen(SCREEN_ID).connected_at,
+      realtime_last_seen_at: realtime.presenceForScreen(SCREEN_ID).realtime_last_seen_at
     });
 
     const previewRequest = nextJson(socket);
     assert.equal(realtime.requestScreenPreview(SCREEN_ID), 1);
-    assert.deepEqual(await previewRequest, { type:'preview.request' });
+    assert.deepEqual(await previewRequest, { type: 'preview.request' });
 
     socket.close(1000, 'test complete');
     await once(socket, 'close');

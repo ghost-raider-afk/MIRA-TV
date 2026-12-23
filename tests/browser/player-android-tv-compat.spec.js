@@ -45,19 +45,19 @@ function playerContext() {
     scene: {
       version: 1,
       elements: [{
-        id:'android-static-text',
-        type:'text',
-        enabled:true,
-        x:900, y:80, width:800, height:180,
-        z_index:5, opacity:1, rotation_deg:0,
-        text:{
-          runs:[{ value:'STATIC-TV', font_family:'system-sans', font_size_px:72, font_weight:800, color:'#FFFFFF' }],
-          paragraph:{ align:'center', vertical_align:'center', wrap:true },
-          effects:{ fill:{ enabled:true, mode:'solid', color:'#FFFFFF', opacity:1 } }
+        id: 'android-static-text',
+        type: 'text',
+        enabled: true,
+        x: 900, y: 80, width: 800, height: 180,
+        z_index: 5, opacity: 1, rotation_deg: 0,
+        text: {
+          runs: [{ value: 'STATIC-TV', font_family: 'system-sans', font_size_px: 72, font_weight: 800, color: '#FFFFFF' }],
+          paragraph: { align: 'center', vertical_align: 'center', wrap: true },
+          effects: { fill: { enabled: true, mode: 'solid', color: '#FFFFFF', opacity: 1 } }
         }
       }]
     },
-    content_manifest: { version:1, revision:'7:1', assets:[] },
+    content_manifest: { version: 1, revision: '7:1', assets: [] },
     app_version: '1.15.1',
     fallback_poll_interval_ms: 60_000,
     log_batch_size: 100,

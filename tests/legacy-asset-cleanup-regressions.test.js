@@ -13,35 +13,35 @@ const LEGACY = [
 
 async function fixture(t, relative) {
   const root = await mkdtemp(path.join(tmpdir(), 'mira-legacy-assets-'));
-  t.after(() => rm(root, { recursive:true, force:true }));
+  t.after(() => rm(root, { recursive: true, force: true }));
   const file = path.join(root, relative);
-  await mkdir(path.dirname(file), { recursive:true });
+  await mkdir(path.dirname(file), { recursive: true });
   await writeFile(file, 'fixture');
   await utimes(file, new Date(0), new Date(0));
-  return { file, url:`/site-assets/${relative}`, config:{ siteAssetsRoot:root } };
+  return { file, url: `/site-assets/${relative}`, config: { siteAssetsRoot: root } };
 }
 
 for (const [remove, relative, referenceMethod] of LEGACY) {
   test(`${relative}: cleanup defers when the reference lookup fails`, async (t) => {
     const { file, url, config } = await fixture(t, relative);
-    const store = { [referenceMethod]:async () => { throw new Error('test database unavailable'); } };
+    const store = { [referenceMethod]: async () => { throw new Error('test database unavailable'); } };
     assert.equal(await remove(url, { store, config }), false);
     await access(file);
   });
 
   test(`${relative}: missing reference checker retains the file`, async (t) => {
     const { file, url, config } = await fixture(t, relative);
-    assert.equal(await remove(url, { store:{}, config }), false);
+    assert.equal(await remove(url, { store: {}, config }), false);
     await access(file);
   });
 
   test(`${relative}: referenced files survive and unreferenced files can still be removed`, async (t) => {
     const { file, url, config } = await fixture(t, relative);
-    assert.equal(await remove(url, { store:{ [referenceMethod]:async () => true }, config }), false);
+    assert.equal(await remove(url, { store: { [referenceMethod]: async () => true }, config }), false);
     await access(file);
-    const store = { [referenceMethod]:async () => false };
+    const store = { [referenceMethod]: async () => false };
     assert.equal(await remove(url, { store, config }), true);
-    await assert.rejects(access(file), { code:'ENOENT' });
+    await assert.rejects(access(file), { code: 'ENOENT' });
     assert.equal(await remove(url, { store, config }), false);
   });
 }
@@ -52,6 +52,6 @@ test('legacy scene collector rechecks a reference acquired after the initial sna
     async listSceneAssetReferences() { return []; },
     async isSceneAssetReferenced(candidate) { return candidate === url; }
   };
-  assert.equal(await cleanupUnreferencedSceneAssets({ store, config, olderThanMs:0 }), 0);
+  assert.equal(await cleanupUnreferencedSceneAssets({ store, config, olderThanMs: 0 }), 0);
   await access(file);
 });

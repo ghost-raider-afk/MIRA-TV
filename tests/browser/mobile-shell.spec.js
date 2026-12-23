@@ -111,7 +111,7 @@ test.describe('mobile application shell', () => {
 });
 
 test('mobile navigation outline icons remain visible in light and dark themes', async ({ page }) => {
-  await page.setViewportSize({ width:390, height:844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
 
   for (const theme of ['light', 'dark']) {
@@ -123,10 +123,10 @@ test('mobile navigation outline icons remain visible in light and dark themes', 
         const svg = button.querySelector('.ui-rail-icon svg');
         const style = getComputedStyle(svg);
         return {
-          label:button.getAttribute('aria-label'),
-          fill:style.fill,
-          stroke:style.stroke,
-          color:getComputedStyle(button).color,
+          label: button.getAttribute('aria-label'),
+          fill: style.fill,
+          stroke: style.stroke,
+          color: getComputedStyle(button).color,
           railColor
         };
       });

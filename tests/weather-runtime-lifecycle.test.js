@@ -3,16 +3,16 @@ import test from 'node:test';
 import { PlayerWeatherRuntime } from '../src/web/admin-ui/public/js/player/weather-bootstrap.js';
 
 const city = (name = 'A', latitude = 60) => ({
-  enabled:true, location_name:name, latitude, longitude:24, timezone:'Europe/Helsinki', refresh_minutes:15
+  enabled: true, location_name: name, latitude, longitude: 24, timezone: 'Europe/Helsinki', refresh_minutes: 15
 });
 const snapshot = (temperature = 12) => ({ temperature });
 const response = (settings, temperature = 12) => ({
-  ok:true, status:200, json:async () => ({ settings, snapshot:snapshot(temperature) })
+  ok: true, status: 200, json: async () => ({ settings, snapshot: snapshot(temperature) })
 });
 
 function replaceGlobal(t, name, value) {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
-  Object.defineProperty(globalThis, name, { configurable:true, writable:true, value });
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   t.after(() => {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else delete globalThis[name];
@@ -25,26 +25,38 @@ function fixture(t) {
   class Element extends EventTarget {
     constructor() {
       super();
-      this.dataset = { playerActive:'true' };
+      this.dataset = { playerActive: 'true' };
       this.style = { setProperty() {} };
       this.isConnected = true;
       this.children = [];
       this.queries = 0;
     }
-    querySelector() { this.queries++; return null; }
+    querySelector() {
+      this.queries++;
+      return null;
+    }
     replaceChildren(...children) { this.children = children; }
   }
   const document = new EventTarget();
   document.visibilityState = 'visible';
   const storage = new Map();
-  const calls = { read:0, write:0, remove:0 };
+  const calls = { read: 0, write: 0, remove: 0 };
   replaceGlobal(t, 'HTMLElement', Element);
   replaceGlobal(t, 'document', document);
-  replaceGlobal(t, 'window', { location:{ origin:'https://tv.example' } });
+  replaceGlobal(t, 'window', { location: { origin: 'https://tv.example' } });
   replaceGlobal(t, 'localStorage', {
-    getItem(key) { calls.read++; return storage.get(key) || null; },
-    setItem(key, value) { calls.write++; storage.set(key, value); },
-    removeItem(key) { calls.remove++; storage.delete(key); }
+    getItem(key) {
+      calls.read++;
+      return storage.get(key) || null;
+    },
+    setItem(key, value) {
+      calls.write++;
+      storage.set(key, value);
+    },
+    removeItem(key) {
+      calls.remove++;
+      storage.delete(key);
+    }
   });
   const timers = new Map();
   let id = 0;
@@ -61,13 +73,13 @@ function fixture(t) {
     const stage = new Element();
     const layer = options.layer === false ? null : new Element();
     const runtime = new PlayerWeatherRuntime(stage, {
-      autoDiscoverLayer:false, ...options, layer,
+      autoDiscoverLayer: false, ...options, layer,
       renderWidget(target, _settings, data) { target.replaceChildren(data); }
     });
     runtimes.push(runtime);
     return { runtime, stage, layer };
   };
-  const activity = (stage, active) => stage.dispatchEvent(new CustomEvent('mira:player-active', { detail:{ active } }));
+  const activity = (stage, active) => stage.dispatchEvent(new CustomEvent('mira:player-active', { detail: { active } }));
   function fireDeadline() {
     const match = [...timers].find(([, timer]) => timer.delay === 65_000);
     assert.ok(match, 'weather timeout includes both provider attempts');
@@ -79,14 +91,14 @@ function fixture(t) {
 
 test('disabled weather does not perform palette lookups, storage writes, requests or schedule refresh', async t => {
   const f = fixture(t);
-  const { runtime, stage } = f.create({ layer:false });
+  const { runtime, stage } = f.create({ layer: false });
   for (let i = 0; i < 10; i++) {
-    runtime.applyContext(null, 7, { menuChanged:true, configurationChanged:true });
+    runtime.applyContext(null, 7, { menuChanged: true, configurationChanged: true });
     f.activity(stage, true);
   }
   await runtime.refresh();
   assert.equal(stage.queries, 0);
-  assert.deepEqual(f.calls, { read:0, write:0, remove:0 });
+  assert.deepEqual(f.calls, { read: 0, write: 0, remove: 0 });
   assert.equal(f.requests.length, 0);
   assert.equal(f.timers.size, 0);
 });
@@ -101,10 +113,10 @@ test('repeated active events and unchanged context preserve the scheduled weathe
   const timer = runtime.timer;
   assert.equal(f.timers.get(timer).delay, 900_000);
   f.activity(stage, true);
-  runtime.applyContext({ ...city(), width_px:500 }, 7, { menuChanged:true });
+  runtime.applyContext({ ...city(), width_px: 500 }, 7, { menuChanged: true });
   assert.equal(runtime.timer, timer);
   assert.equal(f.requests.length, 1);
-  runtime.applyContext({ ...city(), refresh_minutes:5 }, 7);
+  runtime.applyContext({ ...city(), refresh_minutes: 5 }, 7);
   assert.equal(f.timers.get(runtime.timer).delay, 300_000);
 });
 
@@ -114,7 +126,7 @@ test('weather refresh is single-flight while a request for the same source is pe
   runtime.applyContext(city(), 7);
   const pending = runtime.refresh();
   const duplicate = runtime.refresh();
-  runtime.applyContext(city(), 7, { configurationChanged:true });
+  runtime.applyContext(city(), 7, { configurationChanged: true });
   f.activity(stage, true);
   assert.equal(f.requests.length, 1);
   assert.equal(runtime.timer, null);
@@ -144,7 +156,7 @@ test('a server response for a different screen cannot change the weather cache o
   const { runtime } = f.create();
   runtime.applyContext(city(), 7);
   const pending = runtime.refresh();
-  f.requests[0].resolve(response({ ...city(), screen_id:8 }, 99));
+  f.requests[0].resolve(response({ ...city(), screen_id: 8 }, 99));
   await pending;
   assert.equal(runtime.screenId, 7);
   assert.equal(runtime.snapshot, null);
@@ -171,11 +183,14 @@ test('hung weather HTTP releases the request, retains LKG and retries using the 
 
 test('weather timeout also covers response JSON parsing, with normal preview retry', async t => {
   const f = fixture(t);
-  const { runtime } = f.create({ preview:true, endpoint:'/api/weather/preview' });
+  const { runtime } = f.create({ preview: true, endpoint: '/api/weather/preview' });
   runtime.applyContext(city(), 7);
   const pending = runtime.refresh();
   let reading = false;
-  f.requests[0].resolve({ ok:true, status:200, json() { reading = true; return new Promise(() => {}); } });
+  f.requests[0].resolve({ ok: true, status: 200, json() {
+    reading = true;
+    return new Promise(() => {});
+  } });
   for (let i = 0; i < 10 && !reading; i++) await Promise.resolve();
   assert.equal(reading, true);
   f.fireDeadline();
@@ -193,7 +208,7 @@ test('invalidating coordinates removes an old visible widget without requesting 
   f.requests[0].resolve(response(city()));
   await pending;
   assert.equal(layer.children.length, 1);
-  runtime.applyContext({ ...city(), latitude:null }, 7);
+  runtime.applyContext({ ...city(), latitude: null }, 7);
   assert.equal(layer.children.length, 0);
   assert.equal(runtime.timer, null);
   assert.equal(f.requests.length, 1);
@@ -225,7 +240,7 @@ test('stop and resume preserves cache; stale HTTP after disable cannot rearm wea
   const cached = f.storage.get(runtime.cacheKey());
   pending = runtime.refresh();
   f.activity(stage, false);
-  runtime.applyContext({ ...city(), enabled:false }, 7);
+  runtime.applyContext({ ...city(), enabled: false }, 7);
   f.requests[1].resolve(response(city(), 99));
   await pending;
   assert.equal(runtime.timer, null);
@@ -240,7 +255,7 @@ test('stop and resume preserves cache; stale HTTP after disable cannot rearm wea
 test('out-of-range coordinates are unconfigured and do not start a weather request', async t => {
   const f = fixture(t);
   const { runtime } = f.create();
-  for (const settings of [city('Invalid', 91), { ...city(), longitude:181 }]) {
+  for (const settings of [city('Invalid', 91), { ...city(), longitude: 181 }]) {
     runtime.applyContext(settings, 7);
     assert.equal(runtime.timer, null);
     await runtime.refresh();

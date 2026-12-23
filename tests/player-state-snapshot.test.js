@@ -6,7 +6,11 @@ function fixture(initial = 41) {
   let revision = initial;
   let reads = 0;
   return {
-    store: { async getScreenRenderRevision(id) { assert.equal(id, 7); reads++; return revision; } },
+    store: { async getScreenRenderRevision(id) {
+      assert.equal(id, 7);
+      reads++;
+      return revision;
+    } },
     change(value) { revision = value; },
     reads: () => reads
   };

@@ -9,7 +9,10 @@ const context = (assets = [asset]) => ({ content_manifest: { version: 1, revisio
 function deferred() {
   let resolve;
   let reject;
-  const promise = new Promise((res, rej) => { resolve = res; reject = rej; });
+  const promise = new Promise((res, rej) => {
+    resolve = res;
+    reject = rej;
+  });
   return { promise, resolve, reject };
 }
 
@@ -87,7 +90,7 @@ test('fallback body timeout aborts the request when supported', async (t) => {
   const pending = stageCandidateAssets(context(), {});
   const rejected = assert.rejects(pending, { name: 'TimeoutError' });
   // Attach the rejection handler before advancing the deadline.
-  rejected.catch(() => {});
+  rejected.catch (() => {});
   await nextTurn();
   t.mock.timers.tick(15_000);
   try {

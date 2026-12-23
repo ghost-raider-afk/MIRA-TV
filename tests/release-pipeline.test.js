@@ -25,7 +25,7 @@ test('only an evidence-backed main push can bypass the heavy check jobs', () => 
   assert.match(checkWorkflow, /PR head tree matches tested tree/);
   assert.match(checkWorkflow, /steps\.plan\.outputs\.pr_tree_matches == 'true'/);
   for (const job of ['node-check', 'compose-check', 'browser-visual']) {
-    assert.ok(checkWorkflow.includes('  '+job+":\n    needs: ci-plan\n    if: needs.ci-plan.outputs.reuse != 'true'"));
+    assert.ok(checkWorkflow.includes('  ' + job + ":\n    needs: ci-plan\n    if: needs.ci-plan.outputs.reuse != 'true'"));
   }
   assert.match(smokeWorkflow, /workflow_run\.event == 'push'/);
   assert.match(smokeWorkflow, /ci-tree-gate\.mjs security/);

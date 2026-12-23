@@ -1,0 +1,10 @@
+{
+  "ai": "codex",
+  "integration": "codex",
+  "here": true,
+  "script": "sh",
+  "feature_numbering": "sequential",
+  "speckit_version": "1.5.1",
+  "allow_symlinks": false,
+  "ai_skills": true
+}

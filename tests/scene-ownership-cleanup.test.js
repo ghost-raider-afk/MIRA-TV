@@ -47,7 +47,7 @@ test('scene ownership cleanup drops old visual columns and separate weather stor
 
   const globalColumns = await columns(pool, 'animation_settings');
   const screenColumns = await columns(pool, 'screen_animation_settings');
-  for (const legacy of ['entity_json','announcement_json','brand_json','environment_json','aquarium_json']) {
+  for (const legacy of ['entity_json', 'announcement_json', 'brand_json', 'environment_json', 'aquarium_json']) {
     assert.equal(globalColumns.includes(legacy), false);
     assert.equal(screenColumns.includes(legacy), false);
   }

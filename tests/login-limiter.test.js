@@ -8,8 +8,14 @@ function responseMock() {
     headers: {},
     body: null,
     setHeader(name, value) { this.headers[name] = value; },
-    status(value) { this.statusCode = value; return this; },
-    json(value) { this.body = value; return this; }
+    status(value) {
+      this.statusCode = value;
+      return this;
+    },
+    json(value) {
+      this.body = value;
+      return this;
+    }
   };
 }
 

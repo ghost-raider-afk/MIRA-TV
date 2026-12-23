@@ -4,16 +4,16 @@ import { fetchMetNo } from '../src/services/weather/providers/met-no.js';
 import { fetchOpenMeteo } from '../src/services/weather/providers/open-meteo.js';
 import { normalisedSnapshot } from '../src/services/weather/providers/common.js';
 
-const settings = { location_name:'Helsinki', latitude:60, longitude:24, timezone:'Europe/Helsinki' };
+const settings = { location_name: 'Helsinki', latitude: 60, longitude: 24, timezone: 'Europe/Helsinki' };
 const config = {
-  metNoWeatherBaseUrl:'https://met.test', weatherProviderBaseUrl:'https://open.test',
-  weatherFetchTimeoutMs:1000, appVersion:'1.18.32', domain:'tv.example'
+  metNoWeatherBaseUrl: 'https://met.test', weatherProviderBaseUrl: 'https://open.test',
+  weatherFetchTimeoutMs: 1000, appVersion: '1.18.32', domain: 'tv.example'
 };
 
-const metBody = temperature => ({ properties:{ timeseries:[{
-  time:'2026-12-20T08:00:00Z', data:{ instant:{ details:{ air_temperature:temperature } } }
+const metBody = temperature => ({ properties: { timeseries: [{
+  time: '2026-12-20T08:00:00Z', data: { instant: { details: { air_temperature: temperature } } }
 }] } });
-const openBody = temperature => ({ current:{ time:'2026-12-20T10:00', temperature_2m:temperature } });
+const openBody = temperature => ({ current: { time: '2026-12-20T10:00', temperature_2m: temperature } });
 
 for (const [name, provider, makeBody] of [
   ['MET Norway', fetchMetNo, metBody], ['Open-Meteo', fetchOpenMeteo, openBody]

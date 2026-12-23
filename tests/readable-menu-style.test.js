@@ -10,7 +10,7 @@ import {
 } from '../src/web/admin-ui/public/js/editor/renderer.js';
 
 function product(id, name, primary, secondary) {
-  return { id, name, price_primary:primary, price_secondary:secondary, producer:'Производитель', strength:'4,5%' };
+  return { id, name, price_primary: primary, price_secondary: secondary, producer: 'Производитель', strength: '4,5%' };
 }
 
 const TABLE_SURFACE_PATTERN = /<rect x="[^"]+" y="[^"]+" width="[^"]+" height="[^"]+" rx="10" fill="#090C10" fill-opacity="\.76" stroke="#FFFFFF" stroke-opacity="\.12" stroke-width="1"\/>/g;
@@ -20,7 +20,7 @@ test('legacy menus stay legacy while readable settings use the new defaults', ()
   assert.equal(legacy.table_style, 'legacy');
   assert.equal(legacy.price_font_size_pt, 27);
 
-  const readable = menuSettingsInput({ table_style:'readable' });
+  const readable = menuSettingsInput({ table_style: 'readable' });
   assert.equal(readable.table_style, 'readable');
   assert.equal(readable.price_font_size_pt, 32);
 });
@@ -32,20 +32,20 @@ test('new screens explicitly start with readable table style', async () => {
 
 test('readable layout follows persisted manual columns without automatic balancing', () => {
   const rows = [
-    { id:'s1', kind:'section', name:'Фильтрованное', column:'left', enabled:true },
-    { id:'a1', kind:'item', product_id:1, column:'left', enabled:true },
-    { id:'a2', kind:'item', product_id:2, column:'left', enabled:true },
-    { id:'a3', kind:'item', product_id:3, column:'left', enabled:true },
-    { id:'s2', kind:'section', name:'Нефильтрованное', column:'right', enabled:true },
-    { id:'b1', kind:'item', product_id:4, column:'right', enabled:true },
-    { id:'b2', kind:'item', product_id:5, column:'right', enabled:true },
-    { id:'b3', kind:'item', product_id:6, column:'right', enabled:true }
+    { id: 's1', kind: 'section', name: 'Фильтрованное', column: 'left', enabled: true },
+    { id: 'a1', kind: 'item', product_id: 1, column: 'left', enabled: true },
+    { id: 'a2', kind: 'item', product_id: 2, column: 'left', enabled: true },
+    { id: 'a3', kind: 'item', product_id: 3, column: 'left', enabled: true },
+    { id: 's2', kind: 'section', name: 'Нефильтрованное', column: 'right', enabled: true },
+    { id: 'b1', kind: 'item', product_id: 4, column: 'right', enabled: true },
+    { id: 'b2', kind: 'item', product_id: 5, column: 'right', enabled: true },
+    { id: 'b3', kind: 'item', product_id: 6, column: 'right', enabled: true }
   ];
   const products = [
-    product(1,'Алтунин','268','402'), product(2,'Бир Ком','205','307'), product(3,'Двойное золотое','255','382'),
-    product(4,'Бавария','187','280'), product(5,'Бланш Бир','313','469'), product(6,'Снежный эль','294','441')
+    product(1, 'Алтунин', '268', '402'), product(2, 'Бир Ком', '205', '307'), product(3, 'Двойное золотое', '255', '382'),
+    product(4, 'Бавария', '187', '280'), product(5, 'Бланш Бир', '313', '469'), product(6, 'Снежный эль', '294', '441')
   ];
-  const model = buildRenderModel({ settings:{ table_style:'readable' }, rows }, { width:1920, height:1080 });
+  const model = buildRenderModel({ settings: { table_style: 'readable' }, rows }, { width: 1920, height: 1080 });
   const lines = buildDisplayLines(model, { products });
   const layout = buildRenderLayout(model, lines);
 
@@ -70,17 +70,17 @@ test('readable layout follows persisted manual columns without automatic balanci
 
 test('one readable section can span both columns while its products are placed manually', () => {
   const rows = [
-    { id:'s1', kind:'section', name:'Пиво', column:'full', enabled:true },
-    { id:'a1', kind:'item', product_id:1, column:'left', enabled:true },
-    { id:'a2', kind:'item', product_id:2, column:'left', enabled:true },
-    { id:'b1', kind:'item', product_id:3, column:'right', enabled:true },
-    { id:'b2', kind:'item', product_id:4, column:'right', enabled:true }
+    { id: 's1', kind: 'section', name: 'Пиво', column: 'full', enabled: true },
+    { id: 'a1', kind: 'item', product_id: 1, column: 'left', enabled: true },
+    { id: 'a2', kind: 'item', product_id: 2, column: 'left', enabled: true },
+    { id: 'b1', kind: 'item', product_id: 3, column: 'right', enabled: true },
+    { id: 'b2', kind: 'item', product_id: 4, column: 'right', enabled: true }
   ];
   const products = [
-    product(1,'Один','100','150'), product(2,'Два','110','165'),
-    product(3,'Три','120','180'), product(4,'Четыре','130','195')
+    product(1, 'Один', '100', '150'), product(2, 'Два', '110', '165'),
+    product(3, 'Три', '120', '180'), product(4, 'Четыре', '130', '195')
   ];
-  const model = buildRenderModel({ settings:{ table_style:'readable' }, rows }, { width:1920, height:1080 });
+  const model = buildRenderModel({ settings: { table_style: 'readable' }, rows }, { width: 1920, height: 1080 });
   const lines = buildDisplayLines(model, { products });
   const layout = buildRenderLayout(model, lines);
 
@@ -95,17 +95,17 @@ test('one readable section can span both columns while its products are placed m
 
 test('readable packaging is one ordinary visual row per entry and uses manual columns', () => {
   const model = buildRenderModel({
-    settings:{ table_style:'readable' },
-    rows:[
-      { id:'s1', kind:'section', name:'Тара', column:'left', enabled:true },
-      { id:'p1', kind:'packaging', packaging_id:11, column:'left', enabled:true },
-      { id:'p2', kind:'packaging', packaging_id:12, column:'right', enabled:true }
+    settings: { table_style: 'readable' },
+    rows: [
+      { id: 's1', kind: 'section', name: 'Тара', column: 'left', enabled: true },
+      { id: 'p1', kind: 'packaging', packaging_id: 11, column: 'left', enabled: true },
+      { id: 'p2', kind: 'packaging', packaging_id: 12, column: 'right', enabled: true }
     ]
-  }, { width:1920, height:1080 });
+  }, { width: 1920, height: 1080 });
   const lines = buildDisplayLines(model, {
-    packaging:[
-      { id:11, name:'ПЭТ 1 л', unit_price:'25' },
-      { id:12, name:'ПЭТ 1,5 л', unit_price:'30' }
+    packaging: [
+      { id: 11, name: 'ПЭТ 1 л', unit_price: '25' },
+      { id: 12, name: 'ПЭТ 1,5 л', unit_price: '30' }
     ]
   });
   const layout = buildRenderLayout(model, lines);
@@ -124,14 +124,14 @@ test('readable packaging is one ordinary visual row per entry and uses manual co
 
 test('classic style keeps single-column geometry and reuses the readable table surface', () => {
   const model = buildRenderModel({
-    settings:{},
-    rows:[
-      { id:'s1', kind:'section', name:'Первый', enabled:true },
-      { id:'i1', kind:'item', name:'Один', enabled:true },
-      { id:'s2', kind:'section', name:'Второй', enabled:true },
-      { id:'i2', kind:'item', name:'Два', enabled:true }
+    settings: {},
+    rows: [
+      { id: 's1', kind: 'section', name: 'Первый', enabled: true },
+      { id: 'i1', kind: 'item', name: 'Один', enabled: true },
+      { id: 's2', kind: 'section', name: 'Второй', enabled: true },
+      { id: 'i2', kind: 'item', name: 'Два', enabled: true }
     ]
-  }, { width:1920, height:1080 });
+  }, { width: 1920, height: 1080 });
   const lines = buildDisplayLines(model);
   const layout = buildRenderLayout(model, lines);
   const svg = buildTableSvg(model, lines, layout);
@@ -146,16 +146,16 @@ test('classic style keeps single-column geometry and reuses the readable table s
 
 test('readable rows reuse classic alternating tones and keep address out of TV metadata', () => {
   const model = buildRenderModel({
-    settings:{ table_style:'readable' },
-    rows:[
-      { id:'s1', kind:'section', name:'Раздел', column:'left', enabled:true },
-      { id:'i1', kind:'item', product_id:1, column:'left', enabled:true },
-      { id:'i2', kind:'item', product_id:2, column:'left', enabled:true }
+    settings: { table_style: 'readable' },
+    rows: [
+      { id: 's1', kind: 'section', name: 'Раздел', column: 'left', enabled: true },
+      { id: 'i1', kind: 'item', product_id: 1, column: 'left', enabled: true },
+      { id: 'i2', kind: 'item', product_id: 2, column: 'left', enabled: true }
     ]
-  }, { width:1920, height:1080 });
+  }, { width: 1920, height: 1080 });
   const products = [
-    { id:1, name:'Первый', producer:'Завод 1', address:'Адрес не для ТВ', characteristics:'светлое, фильтрованное', strength:'4,5%', price_primary:'100', price_secondary:'150' },
-    { id:2, name:'Второй', producer:'Завод 2', address:'Другой адрес', characteristics:'тёмное, нефильтрованное', strength:'5%', price_primary:'200', price_secondary:'300' }
+    { id: 1, name: 'Первый', producer: 'Завод 1', address: 'Адрес не для ТВ', characteristics: 'светлое, фильтрованное', strength: '4,5%', price_primary: '100', price_secondary: '150' },
+    { id: 2, name: 'Второй', producer: 'Завод 2', address: 'Другой адрес', characteristics: 'тёмное, нефильтрованное', strength: '5%', price_primary: '200', price_secondary: '300' }
   ];
   const lines = buildDisplayLines(model, { products });
   const layout = buildRenderLayout(model, lines);
@@ -187,30 +187,30 @@ test('readable rows reuse classic alternating tones and keep address out of TV m
 
 test('readable alternation is independent per visual column and every logical section resets both', () => {
   const rows = [
-    { id:'s-left', kind:'section', name:'Светлое', column:'left', enabled:true },
-    { id:'l1', kind:'item', product_id:1, column:'left', enabled:true },
-    { id:'r1', kind:'item', product_id:2, column:'right', enabled:true },
-    { id:'l2', kind:'item', product_id:3, column:'left', enabled:true },
-    { id:'s-right', kind:'section', name:'Тёмное', column:'right', enabled:true },
-    { id:'r2', kind:'item', product_id:4, column:'right', enabled:true },
-    { id:'l3', kind:'item', product_id:5, column:'left', enabled:true },
-    { id:'r3', kind:'item', product_id:6, column:'right', enabled:true },
-    { id:'pack', kind:'packaging', packaging_id:10, column:'left', enabled:true },
-    { id:'l4', kind:'item', product_id:7, column:'left', enabled:true },
-    { id:'s-full', kind:'section', name:'Новый раздел', column:'full', enabled:true },
-    { id:'r4', kind:'item', product_id:8, column:'right', enabled:true },
-    { id:'l5', kind:'item', product_id:9, column:'left', enabled:true }
+    { id: 's-left', kind: 'section', name: 'Светлое', column: 'left', enabled: true },
+    { id: 'l1', kind: 'item', product_id: 1, column: 'left', enabled: true },
+    { id: 'r1', kind: 'item', product_id: 2, column: 'right', enabled: true },
+    { id: 'l2', kind: 'item', product_id: 3, column: 'left', enabled: true },
+    { id: 's-right', kind: 'section', name: 'Тёмное', column: 'right', enabled: true },
+    { id: 'r2', kind: 'item', product_id: 4, column: 'right', enabled: true },
+    { id: 'l3', kind: 'item', product_id: 5, column: 'left', enabled: true },
+    { id: 'r3', kind: 'item', product_id: 6, column: 'right', enabled: true },
+    { id: 'pack', kind: 'packaging', packaging_id: 10, column: 'left', enabled: true },
+    { id: 'l4', kind: 'item', product_id: 7, column: 'left', enabled: true },
+    { id: 's-full', kind: 'section', name: 'Новый раздел', column: 'full', enabled: true },
+    { id: 'r4', kind: 'item', product_id: 8, column: 'right', enabled: true },
+    { id: 'l5', kind: 'item', product_id: 9, column: 'left', enabled: true }
   ];
-  const products = Array.from({ length:9 }, (_, i) => product(i+1, `Продукт ${i+1}`, '100', '150'));
-  const model = buildRenderModel({ settings:{ table_style:'readable' }, rows }, { width:1920, height:1080 });
-  const lines = buildDisplayLines(model, { products, packaging:[{ id:10, name:'Тара', unit_price:'20' }] });
+  const products = Array.from({ length: 9 }, (_, i) => product(i + 1, `Продукт ${i+1}`, '100', '150'));
+  const model = buildRenderModel({ settings: { table_style: 'readable' }, rows }, { width: 1920, height: 1080 });
+  const lines = buildDisplayLines(model, { products, packaging: [{ id: 10, name: 'Тара', unit_price: '20' }] });
   const tones = new Map(lines.filter((line) => line.sourceRowId || line.sourceRowIds?.length).map((line) => [
     line.sourceRowId || line.sourceRowIds[0], line.kind === 'packaging' ? line.items[0].tone : line.tone
   ]));
-  assert.deepEqual(['l1','l2','l3','pack','l4','l5'].map((id) => tones.get(id)),
-    ['light','accent','light','accent','light','light']);
-  assert.deepEqual(['r1','r2','r3','r4'].map((id) => tones.get(id)),
-    ['light','light','accent','light']);
+  assert.deepEqual(['l1', 'l2', 'l3', 'pack', 'l4', 'l5'].map((id) => tones.get(id)),
+    ['light', 'accent', 'light', 'accent', 'light', 'light']);
+  assert.deepEqual(['r1', 'r2', 'r3', 'r4'].map((id) => tones.get(id)),
+    ['light', 'light', 'accent', 'light']);
   const layout = buildRenderLayout(model, lines);
   assert.equal(layout.columns.length, 2);
   assert.equal(buildTableSvg(model, lines, layout).match(/class="table-item theme-legacy tone-/g)?.length, 9);
@@ -218,43 +218,43 @@ test('readable alternation is independent per visual column and every logical se
 
 test('moving a readable product between columns only recalculates tones in the affected column', () => {
   const rows = [
-    { id:'s', kind:'section', name:'Меню', column:'full', enabled:true },
-    { id:'l1', kind:'item', product_id:1, column:'left', enabled:true },
-    { id:'r1', kind:'item', product_id:2, column:'right', enabled:true },
-    { id:'l2', kind:'item', product_id:3, column:'left', enabled:true },
-    { id:'r2', kind:'item', product_id:4, column:'right', enabled:true },
-    { id:'l3', kind:'item', product_id:5, column:'left', enabled:true }
+    { id: 's', kind: 'section', name: 'Меню', column: 'full', enabled: true },
+    { id: 'l1', kind: 'item', product_id: 1, column: 'left', enabled: true },
+    { id: 'r1', kind: 'item', product_id: 2, column: 'right', enabled: true },
+    { id: 'l2', kind: 'item', product_id: 3, column: 'left', enabled: true },
+    { id: 'r2', kind: 'item', product_id: 4, column: 'right', enabled: true },
+    { id: 'l3', kind: 'item', product_id: 5, column: 'left', enabled: true }
   ];
-  const products = Array.from({ length:5 }, (_, i) => product(i+1, `Товар ${i+1}`, '100', '150'));
+  const products = Array.from({ length: 5 }, (_, i) => product(i + 1, `Товар ${i+1}`, '100', '150'));
   const tones = (source) => new Map(buildDisplayLines(buildRenderModel({
-    settings:{ table_style:'readable' }, rows:source
+    settings: { table_style: 'readable' }, rows: source
   }), { products }).filter((line) => line.kind === 'item').map((line) => [line.sourceRowId, line.tone]));
   const before = tones(rows);
-  assert.deepEqual(['l1','l2','l3'].map((id) => before.get(id)), ['light','accent','light']);
-  assert.deepEqual(['r1','r2'].map((id) => before.get(id)), ['light','accent']);
-  const after = tones(rows.map((row) => row.id === 'l2' ? { ...row, column:'right' } : row));
-  assert.deepEqual(['l1','l3'].map((id) => after.get(id)), ['light','accent']);
-  assert.deepEqual(['r1','l2','r2'].map((id) => after.get(id)), ['light','accent','light']);
+  assert.deepEqual(['l1', 'l2', 'l3'].map((id) => before.get(id)), ['light', 'accent', 'light']);
+  assert.deepEqual(['r1', 'r2'].map((id) => before.get(id)), ['light', 'accent']);
+  const after = tones(rows.map((row) => row.id === 'l2' ? { ...row, column: 'right' } : row));
+  assert.deepEqual(['l1', 'l3'].map((id) => after.get(id)), ['light', 'accent']);
+  assert.deepEqual(['r1', 'l2', 'r2'].map((id) => after.get(id)), ['light', 'accent', 'light']);
 });
 
 
 test('a new section header resets tones in both columns regardless of its visual column', () => {
   const rows = [
-    { id:'first', kind:'section', name:'Раздел 1', column:'left', enabled:true },
-    { id:'l1', kind:'item', product_id:1, column:'left', enabled:true },
-    { id:'r1', kind:'item', product_id:2, column:'right', enabled:true },
-    { id:'second', kind:'section', name:'Раздел 2', column:'right', enabled:true },
-    { id:'l2', kind:'item', product_id:3, column:'left', enabled:true },
-    { id:'r2', kind:'item', product_id:4, column:'right', enabled:true },
-    { id:'l3', kind:'item', product_id:5, column:'left', enabled:true },
-    { id:'r3', kind:'item', product_id:6, column:'right', enabled:true }
+    { id: 'first', kind: 'section', name: 'Раздел 1', column: 'left', enabled: true },
+    { id: 'l1', kind: 'item', product_id: 1, column: 'left', enabled: true },
+    { id: 'r1', kind: 'item', product_id: 2, column: 'right', enabled: true },
+    { id: 'second', kind: 'section', name: 'Раздел 2', column: 'right', enabled: true },
+    { id: 'l2', kind: 'item', product_id: 3, column: 'left', enabled: true },
+    { id: 'r2', kind: 'item', product_id: 4, column: 'right', enabled: true },
+    { id: 'l3', kind: 'item', product_id: 5, column: 'left', enabled: true },
+    { id: 'r3', kind: 'item', product_id: 6, column: 'right', enabled: true }
   ];
-  const products = Array.from({ length:6 }, (_, i) => product(i+1, `Пиво ${i+1}`, '100', '150'));
-  const render = (sourceRows) => buildDisplayLines(buildRenderModel({ settings:{ table_style:'readable' }, rows:sourceRows }), { products })
+  const products = Array.from({ length: 6 }, (_, i) => product(i + 1, `Пиво ${i+1}`, '100', '150'));
+  const render = (sourceRows) => buildDisplayLines(buildRenderModel({ settings: { table_style: 'readable' }, rows: sourceRows }), { products })
     .filter((line) => line.kind === 'item').map((line) => [line.sourceRowId, line.tone]);
   assert.deepEqual(Object.fromEntries(render(rows)), {
-    l1:'light', r1:'light', l2:'light', r2:'light', l3:'accent', r3:'accent'
+    l1: 'light', r1: 'light', l2: 'light', r2: 'light', l3: 'accent', r3: 'accent'
   });
-  const movedTitle = rows.map((row) => row.id === 'second' ? { ...row, column:'left' } : row);
+  const movedTitle = rows.map((row) => row.id === 'second' ? { ...row, column: 'left' } : row);
   assert.deepEqual(render(movedTitle), render(rows), 'moving the header must not alter its logical tone boundaries');
 });

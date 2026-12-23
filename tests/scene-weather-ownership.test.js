@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { sceneWeatherSettings } from '../src/contracts/scene.js';
 
 test('scene weather element maps to embedded runtime settings', () => {
-  const settings = sceneWeatherSettings({ version:1, elements:[{ id:'w', type:'weather', enabled:true, width:520, weather:{ location_name:'Хельсинки', latitude:60.17, longitude:24.94, timezone:'Europe/Helsinki' } }] }, 7);
+  const settings = sceneWeatherSettings({ version: 1, elements: [{ id: 'w', type: 'weather', enabled: true, width: 520, weather: { location_name: 'Хельсинки', latitude: 60.17, longitude: 24.94, timezone: 'Europe/Helsinki' } }] }, 7);
   assert.equal(settings.screen_id, 7);
   assert.equal(settings.enabled, true);
   assert.equal(settings.embedded, true);

@@ -6,7 +6,7 @@ charset = utf-8
 end_of_line = lf
 insert_final_newline = true
 
-[*.{js,css,html,json,webmanifest,yaml,yml,sh}]
+[*.{js,mjs,css,html,json,webmanifest,yaml,yml,sh,sql}]
 indent_style = space
 indent_size = 2
 

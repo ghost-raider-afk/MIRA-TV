@@ -12,29 +12,29 @@ async function login(page) {
 
 async function fixture(page) {
   const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
-  const locationResponse = await page.request.post('/api/locations', { data:{ name:`Scene ${suffix}`, address:'Visual CI' } });
+  const locationResponse = await page.request.post('/api/locations', { data: { name: `Scene ${suffix}`, address: 'Visual CI' } });
   expect(locationResponse.status()).toBe(201);
   const location = await locationResponse.json();
 
-  const productResponse = await page.request.post('/api/catalog/products', { data:{
-    name:`Scene product ${suffix}`, producer:'MIRA', characteristics:'', strength:'', price_primary:'250',
-    alcoholic:false, beverage_color:'none', filtration:'none', active:true
+  const productResponse = await page.request.post('/api/catalog/products', { data: {
+    name: `Scene product ${suffix}`, producer: 'MIRA', characteristics: '', strength: '', price_primary: '250',
+    alcoholic: false, beverage_color: 'none', filtration: 'none', active: true
   } });
   expect(productResponse.status()).toBe(201);
   const product = await productResponse.json();
 
-  const screenResponse = await page.request.post(`/api/locations/${location.id}/screens`, { data:{} });
+  const screenResponse = await page.request.post(`/api/locations/${location.id}/screens`, { data: {} });
   expect(screenResponse.status()).toBe(201);
   const screen = await screenResponse.json();
   const editor = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
-  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data:{
-    revision:editor.draft.revision,
-    rows:[
-      { id:`scene-section-${suffix}`, kind:'section', name:'СЦЕНА', enabled:true },
-      { id:`scene-item-${suffix}`, kind:'item', product_id:product.id, enabled:true }
+  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data: {
+    revision: editor.draft.revision,
+    rows: [
+      { id: `scene-section-${suffix}`, kind: 'section', name: 'СЦЕНА', enabled: true },
+      { id: `scene-item-${suffix}`, kind: 'item', product_id: product.id, enabled: true }
     ],
-    settings:{ background_color:'#101828', accent_color:'#F4C915', text_color:'#F8FAFC' },
-    screen:{ location_id:screen.location_id, name:screen.name, resolution:'1920×1080', status:'draft', active:true }
+    settings: { background_color: '#101828', accent_color: '#F4C915', text_color: '#F8FAFC' },
+    screen: { location_id: screen.location_id, name: screen.name, resolution: '1920×1080', status: 'draft', active: true }
   } });
   expect(saved.ok()).toBeTruthy();
   return { screen, product, location };
@@ -42,7 +42,7 @@ async function fixture(page) {
 
 async function openThemeConstructor(page) {
   const themeLayer = page.locator('#scene-editor-theme-layer');
-  const layersButton = page.locator('.scene-editor-mobile-toolbar').getByRole('button', { name:/Слои/ });
+  const layersButton = page.locator('.scene-editor-mobile-toolbar').getByRole('button', { name: /Слои/ });
   if (await layersButton.isVisible()) {
     const mobilePanel = await page.locator('body').getAttribute('data-scene-mobile-panel');
     if (mobilePanel !== 'layers') await layersButton.click();
@@ -56,11 +56,11 @@ async function openThemeConstructor(page) {
 
 async function addConstructorElement(page, label) {
   const constructor = await openThemeConstructor(page);
-  await constructor.getByRole('button', { name:`+ ${label}`, exact:true }).click();
+  await constructor.getByRole('button', { name: `+ ${label}`, exact: true }).click();
 }
 
 test('Scene editor keeps layers, shared Player preview and contextual properties on one desktop page', async ({ page }) => {
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen, product } = await fixture(page);
   await page.goto(`/scene?screen=${screen.id}`);
@@ -90,11 +90,11 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   expect(inspectorWidth1600).toBeLessThanOrEqual(400);
   const previewWidth1600 = (await page.locator('#scene-editor-stage-shell').boundingBox())?.width || 0;
   expect(previewWidth1600).toBeGreaterThan(650);
-  await page.setViewportSize({ width:1920, height:1080 });
+  await page.setViewportSize({ width: 1920, height: 1080 });
   const inspectorWidth1920 = (await page.locator('.scene-editor-properties-panel').boundingBox())?.width || 0;
   expect(inspectorWidth1920).toBeGreaterThanOrEqual(370);
   expect(inspectorWidth1920).toBeLessThanOrEqual(400);
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
   await expect(page.locator('#scene-editor-undo')).toBeDisabled();
   await expect(page.locator('#scene-editor-redo')).toBeDisabled();
@@ -102,7 +102,7 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   await page.locator('#scene-editor-table-layer').click();
   await expect(page.locator('#scene-editor-properties-title')).toHaveText('Таблица меню');
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
-  await page.getByRole('button', { name:'Редактировать содержимое', exact:true }).click();
+  await page.getByRole('button', { name: 'Редактировать содержимое', exact: true }).click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeVisible();
   const tableEditorPanel = page.locator('#scene-editor-table-edit-layer .scene-table-editor-dialog');
   await expect(tableEditorPanel).toBeVisible();
@@ -141,12 +141,12 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
     const path = node.querySelector('path');
     const itemName = row?.querySelector('.item-name');
     return {
-      textSize:Number(text?.getAttribute('font-size') || 0),
-      textWeight:Number(text?.getAttribute('font-weight') || 0),
-      textTransform:text?.getAttribute('transform') || '',
-      baselineDelta:Math.abs(Number(text?.getAttribute('y') || 0) - Number(itemName?.getAttribute('y') || 0)),
-      badgeHeight:path?.getBBox?.().height || 0,
-      badgeFill:path?.getAttribute('fill') || ''
+      textSize: Number(text?.getAttribute('font-size') || 0),
+      textWeight: Number(text?.getAttribute('font-weight') || 0),
+      textTransform: text?.getAttribute('transform') || '',
+      baselineDelta: Math.abs(Number(text?.getAttribute('y') || 0) - Number(itemName?.getAttribute('y') || 0)),
+      badgeHeight: path?.getBBox?.().height || 0,
+      badgeFill: path?.getAttribute('fill') || ''
     };
   });
   expect(promotionVisual.textSize).toBeGreaterThanOrEqual(15);
@@ -186,17 +186,17 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   await page.locator('#scene-editor-table-layer').click();
   await expect(page.locator('#scene-editor-properties-title')).toHaveText('Таблица меню');
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
-  await page.getByRole('button', { name:'Редактировать содержимое', exact:true }).click();
+  await page.getByRole('button', { name: 'Редактировать содержимое', exact: true }).click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeVisible();
 
   const geometry = await page.evaluate(() => ({
-    documentClient:document.documentElement.clientHeight,
-    documentScroll:document.documentElement.scrollHeight,
-    layersClient:document.querySelector('.scene-editor-layers-panel')?.clientHeight || 0,
-    layersScroll:document.querySelector('.scene-editor-layers-panel')?.scrollHeight || 0,
-    propertiesClient:document.querySelector('.scene-editor-properties-panel')?.clientHeight || 0,
-    propertiesScroll:document.querySelector('.scene-editor-properties-panel')?.scrollHeight || 0,
-    propertiesWidth:document.querySelector('.scene-editor-properties-panel')?.getBoundingClientRect().width || 0
+    documentClient: document.documentElement.clientHeight,
+    documentScroll: document.documentElement.scrollHeight,
+    layersClient: document.querySelector('.scene-editor-layers-panel')?.clientHeight || 0,
+    layersScroll: document.querySelector('.scene-editor-layers-panel')?.scrollHeight || 0,
+    propertiesClient: document.querySelector('.scene-editor-properties-panel')?.clientHeight || 0,
+    propertiesScroll: document.querySelector('.scene-editor-properties-panel')?.scrollHeight || 0,
+    propertiesWidth: document.querySelector('.scene-editor-properties-panel')?.getBoundingClientRect().width || 0
   }));
   expect(geometry.documentScroll).toBeLessThanOrEqual(geometry.documentClient + 2);
   expect(geometry.layersScroll).toBeLessThanOrEqual(geometry.layersClient + 2);
@@ -215,24 +215,24 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   await page.route('**/api/weather/preview**', async (route) => {
     const url = new URL(route.request().url());
     await route.fulfill({
-      status:200,
-      contentType:'application/json',
-      body:JSON.stringify({
-        location_name:'Тестовый город',
-        latitude:Number(url.searchParams.get('latitude')),
-        longitude:Number(url.searchParams.get('longitude')),
-        timezone:url.searchParams.get('timezone') || 'UTC',
-        temperature:9,
-        apparent_temperature:7,
-        humidity:68,
-        wind_speed:11,
-        weather_code:3,
-        is_day:true,
-        condition:'Облачно',
-        icon:'cloud',
-        updated_at:'2026-09-23T18:00',
-        forecast:[
-          { time:'2026-09-23T19:00', temperature:8, weather_code:3, icon:'cloud' }
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        location_name: 'Тестовый город',
+        latitude: Number(url.searchParams.get('latitude')),
+        longitude: Number(url.searchParams.get('longitude')),
+        timezone: url.searchParams.get('timezone') || 'UTC',
+        temperature: 9,
+        apparent_temperature: 7,
+        humidity: 68,
+        wind_speed: 11,
+        weather_code: 3,
+        is_day: true,
+        condition: 'Облачно',
+        icon: 'cloud',
+        updated_at: '2026-09-23T18:00',
+        forecast: [
+          { time: '2026-09-23T19:00', temperature: 8, weather_code: 3, icon: 'cloud' }
         ]
       })
     });
@@ -240,7 +240,7 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
 
   const constructor = await openThemeConstructor(page);
   await expect(constructor.getByRole('button')).toHaveCount(4);
-  await constructor.getByRole('button', { name:'+ Текстовое поле', exact:true }).click();
+  await constructor.getByRole('button', { name: '+ Текстовое поле', exact: true }).click();
   await expect(page.locator('.scene-editor-layer')).toHaveCount(1);
   await expect(page.locator('.scene-editor-layer-select strong')).toHaveText('Текстовое поле');
   await expect(page.locator('.scene-editor-selection-box')).toHaveCount(1);
@@ -250,11 +250,11 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   await expect(page.locator('#scene-editor-stage [data-scene-element-type="text"]')).toHaveCount(1);
 
   const inspector = page.locator('#scene-editor-properties');
-  await inspector.getByLabel('Текст', { exact:true }).fill('бар маяк');
-  await inspector.getByLabel('X', { exact:true }).fill('300');
-  await inspector.getByLabel('Y', { exact:true }).fill('160');
-  await inspector.getByText('Шрифт и абзац', { exact:true }).click();
-  await inspector.getByLabel('Размер, px', { exact:true }).fill('96');
+  await inspector.getByLabel('Текст', { exact: true }).fill('бар маяк');
+  await inspector.getByLabel('X', { exact: true }).fill('300');
+  await inspector.getByLabel('Y', { exact: true }).fill('160');
+  await inspector.getByText('Шрифт и абзац', { exact: true }).click();
+  await inspector.getByLabel('Размер, px', { exact: true }).fill('96');
   await expect(page.locator('#scene-editor-dirty-state')).toHaveText('Не сохранено');
   await expect(page.locator('#scene-editor-stage [data-scene-element-type="text"]')).toContainText('бар маяк');
   await expect(page.locator('#scene-editor-undo')).toBeEnabled();
@@ -268,8 +268,8 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   await page.mouse.down();
   await page.mouse.move(handleBox.x + 34, handleBox.y + 20);
   await page.mouse.up();
-  expect(Number(await inspector.getByLabel('Ширина', { exact:true }).inputValue())).toBeGreaterThan(720);
-  expect(Number(await inspector.getByLabel('Высота', { exact:true }).inputValue())).toBeGreaterThan(220);
+  expect(Number(await inspector.getByLabel('Ширина', { exact: true }).inputValue())).toBeGreaterThan(720);
+  expect(Number(await inspector.getByLabel('Высота', { exact: true }).inputValue())).toBeGreaterThan(220);
 
   await addConstructorElement(page, 'Погода');
   await expect(page.locator('.scene-editor-layer')).toHaveCount(2);
@@ -284,11 +284,11 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
   await expect(inspector.getByLabel('Шрифт температуры')).toHaveValue('arial');
   await inspector.getByLabel('Широта').fill('50.55034');
   await inspector.getByLabel('Долгота').fill('137.00995');
-  await expect(weatherElement.locator('.weather-widget')).toBeVisible({ timeout:5000 });
+  await expect(weatherElement.locator('.weather-widget')).toBeVisible({ timeout: 5000 });
 
   const weatherFontOptions = await inspector.getByLabel('Шрифт температуры').locator('option').allTextContents();
   expect(weatherFontOptions).toEqual(expect.arrayContaining([
-    'MIRA Sans','MIRA Sans Condensed','MIRA Sans Mono','MIRA Serif','MIRA Serif Condensed'
+    'MIRA Sans', 'MIRA Sans Condensed', 'MIRA Sans Mono', 'MIRA Serif', 'MIRA Serif Condensed'
   ]));
   await inspector.getByLabel('Шрифт температуры').selectOption('mira-mono');
   await inspector.getByLabel('Кегль температуры, pt').fill('62');
@@ -298,18 +298,18 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
     Number.parseFloat(node.style.getPropertyValue('--weather-icon-size-px'))
   )).toBeGreaterThan(120);
 
-  await inspector.getByLabel('Ширина', { exact:true }).fill('260');
-  await inspector.getByLabel('Высота', { exact:true }).fill('180');
+  await inspector.getByLabel('Ширина', { exact: true }).fill('260');
+  await inspector.getByLabel('Высота', { exact: true }).fill('180');
   await expect.poll(() => weatherContent.evaluate((node) => ({
-    scale:Number(node.dataset.sceneContentScale),
-    width:node.style.width,
-    height:node.style.height,
-    transform:node.style.transform
-  }))).toEqual({ scale:1, width:'100%', height:'100%', transform:'none' });
+    scale: Number(node.dataset.sceneContentScale),
+    width: node.style.width,
+    height: node.style.height,
+    transform: node.style.transform
+  }))).toEqual({ scale: 1, width: '100%', height: '100%', transform: 'none' });
 
   const constructorAfterWeather = await openThemeConstructor(page);
-  await expect(constructorAfterWeather.getByRole('button', { name:'+ Погода', exact:true })).toBeDisabled();
-  await constructorAfterWeather.getByRole('button', { name:'+ Логотип', exact:true }).click();
+  await expect(constructorAfterWeather.getByRole('button', { name: '+ Погода', exact: true })).toBeDisabled();
+  await constructorAfterWeather.getByRole('button', { name: '+ Логотип', exact: true }).click();
   await expect(page.locator('.scene-editor-layer')).toHaveCount(3);
   await expect(page.locator('#scene-editor-stage [data-scene-element-type="logo"]')).toHaveCount(1);
 
@@ -347,18 +347,18 @@ test('Scene editor keeps layers, shared Player preview and contextual properties
 });
 
 test('background, weather and image settings apply atomically to selected monitors', async ({ page }) => {
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen, location } = await fixture(page);
-  const targetResponse = await page.request.post(`/api/locations/${screen.location_id}/screens`, { data:{} });
+  const targetResponse = await page.request.post(`/api/locations/${screen.location_id}/screens`, { data: {} });
   expect(targetResponse.status()).toBe(201);
   const target = await targetResponse.json();
 
   const targetBefore = await (await page.request.get(`/api/screens/${target.id}/editor`)).json();
-  const rejected = await page.request.put(`/api/screens/${screen.id}/scene/apply`, { data:{
-    kind:'background',
-    target_screen_ids:[target.id, 99999999],
-    background:{ background_color:'#223344', background_image_url:'' }
+  const rejected = await page.request.put(`/api/screens/${screen.id}/scene/apply`, { data: {
+    kind: 'background',
+    target_screen_ids: [target.id, 99999999],
+    background: { background_color: '#223344', background_image_url: '' }
   } });
   expect(rejected.status()).toBe(400);
   const targetAfterRejected = await (await page.request.get(`/api/screens/${target.id}/editor`)).json();
@@ -371,82 +371,82 @@ test('background, weather and image settings apply atomically to selected monito
   await page.locator('#scene-editor-background-layer').click();
   await inspector.getByLabel('Цвет фона').evaluate((node) => {
     node.value = '#223344';
-    node.dispatchEvent(new Event('input', { bubbles:true }));
+    node.dispatchEvent(new Event('input', { bubbles: true }));
   });
   let applyGroup = inspector.locator('.scene-editor-multi-apply');
   await expect(applyGroup.locator('summary')).toHaveText('Применить к мониторам');
   await applyGroup.locator('summary').click();
-  await applyGroup.getByRole('checkbox', { name:`Применить к ${location.name} — ${target.name}`, exact:true }).check();
-  await applyGroup.getByRole('button', { name:'Применить к выбранным' }).click();
+  await applyGroup.getByRole('checkbox', { name: `Применить к ${location.name} — ${target.name}`, exact: true }).check();
+  await applyGroup.getByRole('button', { name: 'Применить к выбранным' }).click();
   await expect(page.locator('#scene-editor-message')).toContainText('Настройки применены');
 
   await addConstructorElement(page, 'Погода');
-  await inspector.getByLabel('X', { exact:true }).fill('410');
-  await inspector.getByLabel('Y', { exact:true }).fill('180');
+  await inspector.getByLabel('X', { exact: true }).fill('410');
+  await inspector.getByLabel('Y', { exact: true }).fill('180');
   applyGroup = inspector.locator('.scene-editor-multi-apply');
   await applyGroup.locator('summary').click();
-  await applyGroup.getByRole('checkbox', { name:`Применить к ${location.name} — ${target.name}`, exact:true }).check();
-  await applyGroup.getByRole('button', { name:'Применить к выбранным' }).click();
+  await applyGroup.getByRole('checkbox', { name: `Применить к ${location.name} — ${target.name}`, exact: true }).check();
+  await applyGroup.getByRole('button', { name: 'Применить к выбранным' }).click();
   await expect(page.locator('#scene-editor-message')).toContainText('Настройки применены');
 
   await addConstructorElement(page, 'Картинка');
-  await inspector.getByLabel('X', { exact:true }).fill('520');
-  await inspector.getByLabel('Ширина', { exact:true }).fill('360');
+  await inspector.getByLabel('X', { exact: true }).fill('520');
+  await inspector.getByLabel('Ширина', { exact: true }).fill('360');
   applyGroup = inspector.locator('.scene-editor-multi-apply');
   await applyGroup.locator('summary').click();
-  await applyGroup.getByRole('checkbox', { name:`Применить к ${location.name} — ${target.name}`, exact:true }).check();
-  await applyGroup.getByRole('button', { name:'Применить к выбранным' }).click();
+  await applyGroup.getByRole('checkbox', { name: `Применить к ${location.name} — ${target.name}`, exact: true }).check();
+  await applyGroup.getByRole('button', { name: 'Применить к выбранным' }).click();
   await expect(page.locator('#scene-editor-message')).toContainText('Настройки применены');
 
   const constructorAfterImage = await openThemeConstructor(page);
-  await expect(constructorAfterImage.getByRole('button', { name:'+ Видео', exact:true })).toHaveCount(0);
+  await expect(constructorAfterImage.getByRole('button', { name: '+ Видео', exact: true })).toHaveCount(0);
 
   const storedTarget = await (await page.request.get(`/api/screens/${target.id}/editor`)).json();
   expect(storedTarget.draft.settings.background_color).toBe('#223344');
   const weather = storedTarget.draft.scene.elements.find((item) => item.type === 'weather');
   const image = storedTarget.draft.scene.elements.find((item) => item.type === 'image');
-  expect({ x:weather.x, y:weather.y }).toEqual({ x:410, y:180 });
-  expect({ x:image.x, width:image.width }).toEqual({ x:520, width:360 });
+  expect({ x: weather.x, y: weather.y }).toEqual({ x: 410, y: 180 });
+  expect({ x: image.x, width: image.width }).toEqual({ x: 520, width: 360 });
   expect(storedTarget.draft.scene.elements.some((item) => item.type === 'video')).toBe(false);
 });
 
 test('Scene table editor stays readable and scrollable with a dense menu', async ({ page }) => {
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen, product } = await fixture(page);
   const editor = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
   const rows = [];
   for (let section = 0; section < 3; section += 1) {
-    rows.push({ id:`dense-section-${section}`, kind:'section', name:`РАЗДЕЛ ${section + 1}`, enabled:true });
+    rows.push({ id: `dense-section-${section}`, kind: 'section', name: `РАЗДЕЛ ${section + 1}`, enabled: true });
     for (let index = 0; index < 10; index += 1) {
       rows.push({
-        id:`dense-item-${section}-${index}`,
-        kind:'item',
-        product_id:product.id,
-        promotion:index === 2,
-        promotion_text:index === 2 ? 'АКЦИЯ' : '',
-        enabled:true
+        id: `dense-item-${section}-${index}`,
+        kind: 'item',
+        product_id: product.id,
+        promotion: index === 2,
+        promotion_text: index === 2 ? 'АКЦИЯ' : '',
+        enabled: true
       });
     }
   }
-  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data:{
-    revision:editor.draft.revision,
+  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data: {
+    revision: editor.draft.revision,
     rows,
-    settings:{
+    settings: {
       ...editor.draft.settings,
-      table_x:56,
-      table_y:15,
-      table_width_px:1374,
-      table_height_px:925
+      table_x: 56,
+      table_y: 15,
+      table_width_px: 1374,
+      table_height_px: 925
     },
-    scene:editor.draft.scene
+    scene: editor.draft.scene
   } });
   expect(saved.ok()).toBeTruthy();
 
   await page.goto(`/scene?screen=${screen.id}`);
   await page.locator('#scene-editor-table-layer').click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
-  await page.getByRole('button', { name:'Редактировать содержимое', exact:true }).click();
+  await page.getByRole('button', { name: 'Редактировать содержимое', exact: true }).click();
 
   const panel = page.locator('.scene-table-editor-dialog');
   const scroll = page.locator('.scene-table-editor-scroll');
@@ -459,14 +459,14 @@ test('Scene table editor stays readable and scrollable with a dense menu', async
     const scroller = document.querySelector('.scene-table-editor-scroll');
     const rows = [...document.querySelectorAll('.scene-table-editor-row')].slice(0, 8);
     return {
-      clientHeight:scroller?.clientHeight || 0,
-      scrollHeight:scroller?.scrollHeight || 0,
-      rowGap:parseFloat(getComputedStyle(scroller).rowGap || getComputedStyle(scroller).gap || '0'),
-      fontSizes:rows.map((row) => parseFloat(getComputedStyle(row.querySelector('.editor-preview-inline-control') || row).fontSize)),
-      controlHeights:rows.map((row) => (row.querySelector('.editor-preview-inline-control') || row).getBoundingClientRect().height),
-      boxes:rows.map((row) => {
+      clientHeight: scroller?.clientHeight || 0,
+      scrollHeight: scroller?.scrollHeight || 0,
+      rowGap: parseFloat(getComputedStyle(scroller).rowGap || getComputedStyle(scroller).gap || '0'),
+      fontSizes: rows.map((row) => parseFloat(getComputedStyle(row.querySelector('.editor-preview-inline-control') || row).fontSize)),
+      controlHeights: rows.map((row) => (row.querySelector('.editor-preview-inline-control') || row).getBoundingClientRect().height),
+      boxes: rows.map((row) => {
         const rect = row.getBoundingClientRect();
-        return { top:rect.top, bottom:rect.bottom, height:rect.height };
+        return { top: rect.top, bottom: rect.bottom, height: rect.height };
       })
     };
   });
@@ -491,25 +491,25 @@ test('Scene table editor stays readable and scrollable with a dense menu', async
 });
 
 test('Glass table modal updates canonical Preview live and never changes table geometry on close', async ({ page }) => {
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen, product } = await fixture(page);
   const editor = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
   const rows = [
-    { id:'modal-section-1', kind:'section', name:'ИСХОДНЫЙ РАЗДЕЛ', enabled:true },
-    { id:'modal-item-1', kind:'item', product_id:product.id, promotion:false, promotion_text:'', enabled:true }
+    { id: 'modal-section-1', kind: 'section', name: 'ИСХОДНЫЙ РАЗДЕЛ', enabled: true },
+    { id: 'modal-item-1', kind: 'item', product_id: product.id, promotion: false, promotion_text: '', enabled: true }
   ];
-  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data:{
-    revision:editor.draft.revision,
+  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data: {
+    revision: editor.draft.revision,
     rows,
-    settings:{
+    settings: {
       ...editor.draft.settings,
-      table_x:56,
-      table_y:15,
-      table_width_px:1374,
-      table_height_px:925
+      table_x: 56,
+      table_y: 15,
+      table_width_px: 1374,
+      table_height_px: 925
     },
-    scene:editor.draft.scene
+    scene: editor.draft.scene
   } });
   expect(saved.ok()).toBeTruthy();
 
@@ -518,8 +518,8 @@ test('Glass table modal updates canonical Preview live and never changes table g
   await expect(sectionRect).toBeVisible();
 
   const before = await sectionRect.evaluate((node) => ({
-    x:Number(node.getAttribute('x')),
-    width:Number(node.getAttribute('width'))
+    x: Number(node.getAttribute('x')),
+    width: Number(node.getAttribute('width'))
   }));
   expect(before.x).toBeCloseTo(56, 1);
   expect(before.width).toBeCloseTo(1374, 1);
@@ -527,7 +527,7 @@ test('Glass table modal updates canonical Preview live and never changes table g
   await page.locator('.scene-editor-table-selection-box').click();
   const modal = page.locator('#scene-editor-table-edit-layer');
   await expect(modal).toBeHidden();
-  await page.getByRole('button', { name:'Редактировать содержимое', exact:true }).click();
+  await page.getByRole('button', { name: 'Редактировать содержимое', exact: true }).click();
   await expect(modal).toBeVisible();
   const dialog = page.locator('.scene-table-editor-dialog');
   await expect(dialog).toBeVisible();
@@ -542,7 +542,7 @@ test('Glass table modal updates canonical Preview live and never changes table g
       const parts = rgba[1].split(',').map((part) => part.trim());
       if (parts.length === 4) alpha = Number(parts[3]);
     } else if (slash) alpha = Number(slash[1]);
-    return { alpha, backdropFilter:style.backdropFilter || style.webkitBackdropFilter || 'none' };
+    return { alpha, backdropFilter: style.backdropFilter || style.webkitBackdropFilter || 'none' };
   });
   expect(glass.alpha).toBeLessThan(.8);
   expect(glass.backdropFilter).not.toBe('none');
@@ -552,14 +552,14 @@ test('Glass table modal updates canonical Preview live and never changes table g
   await expect(page.locator('#scene-editor-stage .section-title').first()).toHaveText('LIVE РАЗДЕЛ');
 
   const sectionsBeforeAdd = await page.locator('#scene-editor-stage .table-section').count();
-  await modal.getByRole('button', { name:'+ Раздел', exact:true }).click();
+  await modal.getByRole('button', { name: '+ Раздел', exact: true }).click();
   await expect(page.locator('#scene-editor-stage .table-section')).toHaveCount(sectionsBeforeAdd + 1);
   const canonicalStage = await page.locator('#scene-editor-stage').evaluate((node) => ({
-    width:node.style.width,
-    height:node.style.height,
-    viewportWidth:node.dataset.sceneViewportWidth,
-    viewportHeight:node.dataset.sceneViewportHeight,
-    transform:node.style.transform
+    width: node.style.width,
+    height: node.style.height,
+    viewportWidth: node.dataset.sceneViewportWidth,
+    viewportHeight: node.dataset.sceneViewportHeight,
+    transform: node.style.transform
   }));
   expect(canonicalStage.width).toBe('1920px');
   expect(canonicalStage.height).toBe('1080px');
@@ -572,8 +572,8 @@ test('Glass table modal updates canonical Preview live and never changes table g
   await expect(page.locator('body')).not.toHaveClass(/scene-table-editor-open/);
 
   const after = await sectionRect.evaluate((node) => ({
-    x:Number(node.getAttribute('x')),
-    width:Number(node.getAttribute('width'))
+    x: Number(node.getAttribute('x')),
+    width: Number(node.getAttribute('width'))
   }));
   expect(after.x).toBeCloseTo(before.x, 2);
   expect(after.width).toBeCloseTo(before.width, 2);
@@ -595,53 +595,53 @@ test('Glass table modal updates canonical Preview live and never changes table g
 });
 
 test('Scene editor stays a single-page touch workspace on mobile', async ({ page }) => {
-  await page.setViewportSize({ width:390, height:844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
   const { screen } = await fixture(page);
   await page.goto(`/scene?screen=${screen.id}`);
 
   await expect(page.locator('.scene-editor-mobile-toolbar')).toBeVisible();
   const size = await page.evaluate(() => ({
-    clientHeight:document.documentElement.clientHeight,
-    scrollHeight:document.documentElement.scrollHeight,
-    clientWidth:document.documentElement.clientWidth,
-    scrollWidth:document.documentElement.scrollWidth
+    clientHeight: document.documentElement.clientHeight,
+    scrollHeight: document.documentElement.scrollHeight,
+    clientWidth: document.documentElement.clientWidth,
+    scrollWidth: document.documentElement.scrollWidth
   }));
   expect(size.scrollHeight).toBeLessThanOrEqual(size.clientHeight + 2);
   expect(size.scrollWidth).toBeLessThanOrEqual(size.clientWidth + 2);
 
-  await page.getByRole('button', { name:/Слои/ }).click();
+  await page.getByRole('button', { name: /Слои/ }).click();
   await expect(page.locator('.scene-editor-layers-panel')).toBeVisible();
   await page.locator('#scene-editor-table-layer').click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
-  await page.getByRole('button', { name:'Редактировать содержимое', exact:true }).click();
+  await page.getByRole('button', { name: 'Редактировать содержимое', exact: true }).click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeVisible();
   await expect(page.locator('.scene-table-editor-dialog')).toBeVisible();
   await page.locator('.scene-table-editor-close').click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
   await expect(page.locator('.scene-editor-properties-panel')).toBeVisible();
   await expect(page.locator('[data-scene-panel-backdrop]')).toBeVisible();
-  await expect(page.getByRole('button', { name:/Свойства/ })).toHaveAttribute('aria-expanded', 'true');
+  await expect(page.getByRole('button', { name: /Свойства/ })).toHaveAttribute('aria-expanded', 'true');
   await expect(page.locator('.scene-editor-layers-panel')).toHaveAttribute('inert', '');
-  await page.setViewportSize({ width:390, height:650 }); // Simulates reduced visual height while typing.
+  await page.setViewportSize({ width: 390, height: 650 }); // Simulates reduced visual height while typing.
   await expect(page.locator('.scene-editor-properties-panel')).toBeVisible();
-  await page.setViewportSize({ width:390, height:844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   const propertySheet = await page.locator('.scene-editor-properties-panel').boundingBox();
   expect(propertySheet.width).toBeGreaterThanOrEqual(370);
   const propertyLabels = await page.locator('.scene-editor-properties .field>span').all();
   expect(propertyLabels.length).toBeGreaterThan(0);
   expect(await propertyLabels[0].evaluate((node) => parseFloat(getComputedStyle(node).fontSize))).toBeGreaterThanOrEqual(14);
-  const closeProperties = page.getByRole('button', { name:'Закрыть свойства' });
+  const closeProperties = page.getByRole('button', { name: 'Закрыть свойства' });
   await closeProperties.click();
   await expect(page.locator('.scene-editor-properties-panel')).toBeHidden();
   await expect(page.locator('[data-scene-panel-backdrop]')).toBeHidden();
-  await page.getByRole('button', { name:/Свойства/ }).click();
+  await page.getByRole('button', { name: /Свойства/ }).click();
   await expect(page.locator('.scene-editor-properties-panel')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.locator('.scene-editor-properties-panel')).toBeHidden();
-  await page.getByRole('button', { name:/Слои/ }).click();
+  await page.getByRole('button', { name: /Слои/ }).click();
   await expect(page.locator('.scene-editor-layers-panel')).toBeVisible();
-  await page.getByRole('button', { name:'Закрыть слои' }).click();
+  await page.getByRole('button', { name: 'Закрыть слои' }).click();
   await expect(page.locator('.scene-editor-layers-panel')).toBeHidden();
 
   await addConstructorElement(page, 'Текстовое поле');
@@ -651,25 +651,25 @@ test('Scene editor stays a single-page touch workspace on mobile', async ({ page
 
 
 test('Scene weather preview resolves selected city and intrinsic autoscale keeps content inside the element box', async ({ page }) => {
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen } = await fixture(page);
   const promotionBundle = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
-  const promotionSave = await page.request.put(`/api/screens/${screen.id}/draft`, { data:{
-    revision:promotionBundle.draft.revision,
-    rows:promotionBundle.draft.rows.map((row) => row.kind === 'item'
-      ? { ...row, promotion:true, promotion_text:'АКЦИЯ' }
+  const promotionSave = await page.request.put(`/api/screens/${screen.id}/draft`, { data: {
+    revision: promotionBundle.draft.revision,
+    rows: promotionBundle.draft.rows.map((row) => row.kind === 'item'
+      ? { ...row, promotion: true, promotion_text: 'АКЦИЯ' }
       : row),
-    settings:promotionBundle.draft.settings,
-    scene:promotionBundle.draft.scene
+    settings: promotionBundle.draft.settings,
+    scene: promotionBundle.draft.scene
   } });
   expect(promotionSave.ok()).toBeTruthy();
 
   await page.route('**/api/weather/locations**', async (route) => {
     await route.fulfill({
-      status:200,
-      contentType:'application/json',
-      body:JSON.stringify([{ name:'Комсомольск-на-Амуре', admin1:'Хабаровский край', country:'Россия', latitude:50.5503, longitude:137.0079, timezone:'Asia/Vladivostok' }])
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify([{ name: 'Комсомольск-на-Амуре', admin1: 'Хабаровский край', country: 'Россия', latitude: 50.5503, longitude: 137.0079, timezone: 'Asia/Vladivostok' }])
     });
   });
   const previewRequests = [];
@@ -679,31 +679,31 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
     previewRequests.push(Object.fromEntries(url.searchParams));
     previewAttempts += 1;
     if (previewAttempts === 1) {
-      await route.fulfill({ status:503, contentType:'application/json', body:JSON.stringify({ error:'temporary weather provider failure' }) });
+      await route.fulfill({ status: 503, contentType: 'application/json', body: JSON.stringify({ error: 'temporary weather provider failure' }) });
       return;
     }
     await route.fulfill({
-      status:200,
-      contentType:'application/json',
-      body:JSON.stringify({
-        location_name:url.searchParams.get('name'),
-        latitude:Number(url.searchParams.get('latitude')),
-        longitude:Number(url.searchParams.get('longitude')),
-        timezone:url.searchParams.get('timezone'),
-        temperature:7,
-        apparent_temperature:5,
-        humidity:71,
-        wind_speed:9,
-        wind_direction:225,
-        weather_code:3,
-        is_day:true,
-        condition:'Облачно',
-        icon:'cloud',
-        updated_at:new Date().toISOString(),
-        forecast:[
-          { time:new Date(Date.now()+3600000).toISOString(), temperature:8, icon:'cloud' },
-          { time:new Date(Date.now()+7200000).toISOString(), temperature:7, icon:'cloud' },
-          { time:new Date(Date.now()+10800000).toISOString(), temperature:6, icon:'cloud' }
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        location_name: url.searchParams.get('name'),
+        latitude: Number(url.searchParams.get('latitude')),
+        longitude: Number(url.searchParams.get('longitude')),
+        timezone: url.searchParams.get('timezone'),
+        temperature: 7,
+        apparent_temperature: 5,
+        humidity: 71,
+        wind_speed: 9,
+        wind_direction: 225,
+        weather_code: 3,
+        is_day: true,
+        condition: 'Облачно',
+        icon: 'cloud',
+        updated_at: new Date().toISOString(),
+        forecast: [
+          { time: new Date(Date.now() + 3600000).toISOString(), temperature: 8, icon: 'cloud' },
+          { time: new Date(Date.now() + 7200000).toISOString(), temperature: 7, icon: 'cloud' },
+          { time: new Date(Date.now() + 10800000).toISOString(), temperature: 6, icon: 'cloud' }
         ]
       })
     });
@@ -735,14 +735,14 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
     const contentRect = content?.getBoundingClientRect();
     const style = getComputedStyle(node);
     return {
-      text:node.textContent,
-      width:rect.width,
-      contentWidth:contentRect?.width || 0,
-      whiteSpace:style.whiteSpace,
-      textOverflow:style.textOverflow,
-      overflowX:style.overflowX,
-      scrollWidth:node.scrollWidth,
-      clientWidth:node.clientWidth
+      text: node.textContent,
+      width: rect.width,
+      contentWidth: contentRect?.width || 0,
+      whiteSpace: style.whiteSpace,
+      textOverflow: style.textOverflow,
+      overflowX: style.overflowX,
+      scrollWidth: node.scrollWidth,
+      clientWidth: node.clientWidth
     };
   });
   expect(locationLayout.text).toBe('Комсомольск-на-Амуре');
@@ -757,16 +757,16 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
   await expect(weatherIcon).toBeVisible();
   await expect(weatherNode.locator('.weather-widget-visual')).toHaveCount(0);
   await expect(weatherNode.locator('.weather-atmosphere')).toHaveCount(0);
-  await expect(weatherNode.locator('.weather-widget-fact', { hasText:'Ощущается' }).locator('.weather-widget-fact-value')).toHaveText('5°');
-  await expect(weatherNode.locator('.weather-widget-fact', { hasText:'Влажность' }).locator('.weather-widget-fact-value')).toHaveText('71%');
-  await expect(weatherNode.locator('.weather-widget-fact', { hasText:'Ветер' }).locator('.weather-widget-fact-value')).toHaveText('ЮЗ · 9 км/ч');
+  await expect(weatherNode.locator('.weather-widget-fact', { hasText: 'Ощущается' }).locator('.weather-widget-fact-value')).toHaveText('5°');
+  await expect(weatherNode.locator('.weather-widget-fact', { hasText: 'Влажность' }).locator('.weather-widget-fact-value')).toHaveText('71%');
+  await expect(weatherNode.locator('.weather-widget-fact', { hasText: 'Ветер' }).locator('.weather-widget-fact-value')).toHaveText('ЮЗ · 9 км/ч');
   const weatherColumns = await weatherNode.evaluate((node) => {
     const icon = node.querySelector('.weather-widget-icon')?.getBoundingClientRect();
     const temperature = node.querySelector('.weather-widget-temperature')?.getBoundingClientRect();
     if (!icon || !temperature) return null;
     return {
-      iconCenter:icon.left + icon.width / 2,
-      temperatureCenter:temperature.left + temperature.width / 2
+      iconCenter: icon.left + icon.width / 2,
+      temperatureCenter: temperature.left + temperature.width / 2
     };
   });
   expect(weatherColumns).not.toBeNull();
@@ -781,10 +781,10 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
     const height = node.style.height;
     if (![left, top, width, height].every((value) => value.endsWith('%'))) return null;
     return {
-      x:logicalFromPercent(left, 1920),
-      y:logicalFromPercent(top, 1080),
-      width:logicalFromPercent(width, 1920),
-      height:logicalFromPercent(height, 1080)
+      x: logicalFromPercent(left, 1920),
+      y: logicalFromPercent(top, 1080),
+      width: logicalFromPercent(width, 1920),
+      height: logicalFromPercent(height, 1080)
     };
   });
   const weatherBefore = await weatherMetrics();
@@ -808,8 +808,8 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
     const facts = node.querySelector('.weather-widget-facts');
     const time = node.querySelector('.weather-widget-forecast-item > span');
     return {
-      factsSize:facts ? parseFloat(getComputedStyle(facts).fontSize) : 0,
-      timeSize:time ? parseFloat(getComputedStyle(time).fontSize) : 0
+      factsSize: facts ? parseFloat(getComputedStyle(facts).fontSize) : 0,
+      timeSize: time ? parseFloat(getComputedStyle(time).fontSize) : 0
     };
   });
   expect(weatherType.factsSize).toBeGreaterThanOrEqual(12);
@@ -821,12 +821,12 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
     const locationStyle = location ? getComputedStyle(location) : null;
     const temperatureStyle = temperature ? getComputedStyle(temperature) : null;
     return {
-      locationSize:locationStyle ? parseFloat(locationStyle.fontSize) : 0,
-      temperatureSize:temperatureStyle ? parseFloat(temperatureStyle.fontSize) : 0,
-      locationShadow:locationStyle?.textShadow || 'none',
-      temperatureShadow:temperatureStyle?.textShadow || 'none',
-      iconWidth:icon ? parseFloat(getComputedStyle(icon).width) : 0,
-      iconFilter:icon ? getComputedStyle(icon).filter : 'none'
+      locationSize: locationStyle ? parseFloat(locationStyle.fontSize) : 0,
+      temperatureSize: temperatureStyle ? parseFloat(temperatureStyle.fontSize) : 0,
+      locationShadow: locationStyle?.textShadow || 'none',
+      temperatureShadow: temperatureStyle?.textShadow || 'none',
+      iconWidth: icon ? parseFloat(getComputedStyle(icon).width) : 0,
+      iconFilter: icon ? getComputedStyle(icon).filter : 'none'
     };
   });
   expect(weatherEmphasis.locationSize).toBeGreaterThanOrEqual(12);
@@ -835,15 +835,15 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
   expect(weatherEmphasis.temperatureShadow).not.toBe('none');
   expect(weatherEmphasis.iconWidth).toBeGreaterThanOrEqual(50);
   expect(weatherEmphasis.iconFilter).toBe('none');
-  await expect.poll(() => previewRequests.length, { timeout:7000 }).toBeGreaterThanOrEqual(2);
+  await expect.poll(() => previewRequests.length, { timeout: 7000 }).toBeGreaterThanOrEqual(2);
   expect(previewRequests.at(-1)).toMatchObject({
-    name:'Комсомольск-на-Амуре',
-    latitude:'50.5503',
-    longitude:'137.0079',
-    timezone:'Asia/Vladivostok'
+    name: 'Комсомольск-на-Амуре',
+    latitude: '50.5503',
+    longitude: '137.0079',
+    timezone: 'Asia/Vladivostok'
   });
 
-  await page.locator('.scene-editor-layer-select', { hasText:'Погода' }).click();
+  await page.locator('.scene-editor-layer-select', { hasText: 'Погода' }).click();
   await expect(page.locator('#scene-editor-properties-title')).toContainText('Элемент');
 
   const width = page.locator('#scene-editor-properties').getByLabel('Ширина');
@@ -878,10 +878,10 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
     const mount = node.querySelector('[data-scene-weather-mount]')?.getBoundingClientRect();
     if (!mount) return null;
     return {
-      widthDelta:Math.abs(outer.width - mount.width),
-      heightDelta:Math.abs(outer.height - mount.height),
-      leftDelta:Math.abs(outer.left - mount.left),
-      topDelta:Math.abs(outer.top - mount.top)
+      widthDelta: Math.abs(outer.width - mount.width),
+      heightDelta: Math.abs(outer.height - mount.height),
+      leftDelta: Math.abs(outer.left - mount.left),
+      topDelta: Math.abs(outer.top - mount.top)
     };
   });
   expect(fillGeometry).not.toBeNull();
@@ -891,9 +891,9 @@ test('Scene weather preview resolves selected city and intrinsic autoscale keeps
 
 test('Scene weather uses same-origin preview even when navigator reports offline', async ({ page }) => {
   await page.addInitScript(() => {
-    Object.defineProperty(navigator, 'onLine', { configurable:true, get:() => false });
+    Object.defineProperty(navigator, 'onLine', { configurable: true, get: () => false });
   });
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen } = await fixture(page);
 
@@ -901,44 +901,44 @@ test('Scene weather uses same-origin preview even when navigator reports offline
   expect(editorResponse.ok()).toBeTruthy();
   const editor = await editorResponse.json();
   const weatherElement = {
-    id:'weather-offline-probe',
-    type:'weather',
-    enabled:true,
-    x:1400,
-    y:0,
-    width:520,
-    height:360,
-    z_index:20,
-    opacity:1,
-    rotation_deg:0,
-    content_auto_scale:true,
-    content_scale_percent:100,
-    content_reference_width:520,
-    content_reference_height:360,
-    weather:{
-      mode:'current-and-forecast',
-      location_name:'Комсомольск-на-Амуре',
-      latitude:50.55034,
-      longitude:137.00995,
-      timezone:'Asia/Vladivostok',
-      refresh_minutes:15,
-      show_location:true,
-      show_condition:true,
-      show_feels_like:true,
-      show_humidity:true,
-      show_wind:true,
-      show_forecast:true,
-      forecast_items:3,
-      temperature_font_family:'arial',
-      temperature_size_percent:100,
-      location_size_percent:100
+    id: 'weather-offline-probe',
+    type: 'weather',
+    enabled: true,
+    x: 1400,
+    y: 0,
+    width: 520,
+    height: 360,
+    z_index: 20,
+    opacity: 1,
+    rotation_deg: 0,
+    content_auto_scale: true,
+    content_scale_percent: 100,
+    content_reference_width: 520,
+    content_reference_height: 360,
+    weather: {
+      mode: 'current-and-forecast',
+      location_name: 'Комсомольск-на-Амуре',
+      latitude: 50.55034,
+      longitude: 137.00995,
+      timezone: 'Asia/Vladivostok',
+      refresh_minutes: 15,
+      show_location: true,
+      show_condition: true,
+      show_feels_like: true,
+      show_humidity: true,
+      show_wind: true,
+      show_forecast: true,
+      forecast_items: 3,
+      temperature_font_family: 'arial',
+      temperature_size_percent: 100,
+      location_size_percent: 100
     }
   };
-  const save = await page.request.put(`/api/screens/${screen.id}/draft`, { data:{
-    revision:editor.draft.revision,
-    rows:editor.draft.rows,
-    settings:editor.draft.settings,
-    scene:{ version:1, elements:[weatherElement] }
+  const save = await page.request.put(`/api/screens/${screen.id}/draft`, { data: {
+    revision: editor.draft.revision,
+    rows: editor.draft.rows,
+    settings: editor.draft.settings,
+    scene: { version: 1, elements: [weatherElement] }
   } });
   expect(save.ok()).toBeTruthy();
 
@@ -947,43 +947,43 @@ test('Scene weather uses same-origin preview even when navigator reports offline
     previewRequests += 1;
     const url = new URL(route.request().url());
     await route.fulfill({
-      status:200,
-      contentType:'application/json',
-      body:JSON.stringify({
-        location_name:url.searchParams.get('name'),
-        latitude:Number(url.searchParams.get('latitude')),
-        longitude:Number(url.searchParams.get('longitude')),
-        timezone:url.searchParams.get('timezone'),
-        temperature:9,
-        apparent_temperature:7,
-        humidity:68,
-        wind_speed:11,
-        weather_code:3,
-        is_day:true,
-        condition:'Облачно',
-        icon:'cloud',
-        updated_at:new Date().toISOString(),
-        forecast:[]
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        location_name: url.searchParams.get('name'),
+        latitude: Number(url.searchParams.get('latitude')),
+        longitude: Number(url.searchParams.get('longitude')),
+        timezone: url.searchParams.get('timezone'),
+        temperature: 9,
+        apparent_temperature: 7,
+        humidity: 68,
+        wind_speed: 11,
+        weather_code: 3,
+        is_day: true,
+        condition: 'Облачно',
+        icon: 'cloud',
+        updated_at: new Date().toISOString(),
+        forecast: []
       })
     });
   });
 
   await page.goto(`/scene?screen=${screen.id}`);
   const weather = page.locator('[data-scene-element-id="weather-offline-probe"]');
-  await expect(weather.locator('.weather-widget-location')).toHaveText('Комсомольск-на-Амуре', { timeout:5000 });
+  await expect(weather.locator('.weather-widget-location')).toHaveText('Комсомольск-на-Амуре', { timeout: 5000 });
   await expect(weather.locator('.weather-widget-temperature')).toHaveText('9°');
   expect(previewRequests).toBeGreaterThanOrEqual(1);
 });
 
 test('Scene editor stays readable at desktop and small phone widths without changing TV geometry', async ({ page }) => {
-  await page.setViewportSize({ width:1366, height:768 });
+  await page.setViewportSize({ width: 1366, height: 768 });
   await login(page);
   const { screen } = await fixture(page);
   await page.goto(`/scene?screen=${screen.id}`);
   await page.locator('#scene-editor-table-layer').click();
 
   for (const width of [1366, 1920]) {
-    await page.setViewportSize({ width, height:900 });
+    await page.setViewportSize({ width, height: 900 });
     const props = page.locator('.scene-editor-properties-panel');
     const bounds = await props.boundingBox();
     expect(bounds.width).toBeGreaterThanOrEqual(335);
@@ -995,11 +995,11 @@ test('Scene editor stays readable at desktop and small phone widths without chan
   }
 
   for (const width of [320, 360, 390, 430, 768]) {
-    await page.setViewportSize({ width, height:800 });
+    await page.setViewportSize({ width, height: 800 });
     const commandbar = await page.locator('.scene-editor-commandbar').boundingBox();
     expect(commandbar.x).toBeGreaterThanOrEqual(0);
     expect(commandbar.x + commandbar.width).toBeLessThanOrEqual(width + 1);
-    await page.getByRole('button', { name:/Свойства/ }).click();
+    await page.getByRole('button', { name: /Свойства/ }).click();
     const panel = page.locator('.scene-editor-properties-panel');
     await expect(panel).toBeVisible();
     const box = await panel.boundingBox();
@@ -1012,22 +1012,22 @@ test('Scene editor stays readable at desktop and small phone widths without chan
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
     const stageGeometry = await page.locator('#scene-editor-stage').evaluate((el) => ({
-      width:el.dataset.sceneViewportWidth,
-      height:el.dataset.sceneViewportHeight
+      width: el.dataset.sceneViewportWidth,
+      height: el.dataset.sceneViewportHeight
     }));
-    expect(stageGeometry).toEqual({ width:'1920', height:'1080' });
-    await page.getByRole('button', { name:'Закрыть свойства' }).click();
+    expect(stageGeometry).toEqual({ width: '1920', height: '1080' });
+    await page.getByRole('button', { name: 'Закрыть свойства' }).click();
     await expect(panel).toBeHidden();
     expect(await page.evaluate(() => window.scrollX)).toBe(0);
   }
 });
 
 test('apply to monitors keeps readable independent rows and uses a single scroll area', async ({ page }) => {
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen, location } = await fixture(page);
   for (let i = 0; i < 6; i += 1) {
-    const response = await page.request.post(`/api/locations/${location.id}/screens`, { data:{} });
+    const response = await page.request.post(`/api/locations/${location.id}/screens`, { data: {} });
     expect(response.status()).toBe(201);
   }
   await page.goto(`/scene?screen=${screen.id}`);
@@ -1035,12 +1035,12 @@ test('apply to monitors keeps readable independent rows and uses a single scroll
   const multiApply = page.locator('.scene-editor-multi-apply');
   await multiApply.locator('summary').click();
   const list = multiApply.locator('.scene-editor-multi-apply-list');
-  const rows = list.locator('.scene-editor-multi-apply-target').filter({ hasText:location.name });
+  const rows = list.locator('.scene-editor-multi-apply-target').filter({ hasText: location.name });
   await expect(rows).toHaveCount(6);
   for (const width of [1600, 390, 320]) {
-    await page.setViewportSize({ width, height:760 });
+    await page.setViewportSize({ width, height: 760 });
     if (width <= 1100) {
-      await page.getByRole('button', { name:/Свойства/ }).click();
+      await page.getByRole('button', { name: /Свойства/ }).click();
       await expect(page.locator('.scene-editor-properties-panel')).toBeVisible();
     }
     const measurements = await rows.evaluateAll((targets) => targets.map((row) => {
@@ -1048,10 +1048,10 @@ test('apply to monitors keeps readable independent rows and uses a single scroll
       const name = row.querySelector('span');
       const r = row.getBoundingClientRect(), c = check.getBoundingClientRect();
       return {
-        rowHeight:r.height, checkboxHeight:c.height, checkboxWidth:c.width,
-        font:parseFloat(getComputedStyle(name).fontSize),
-        contained:c.top >= r.top - 1 && c.bottom <= r.bottom + 1,
-        nameWrap:getComputedStyle(name).whiteSpace
+        rowHeight: r.height, checkboxHeight: c.height, checkboxWidth: c.width,
+        font: parseFloat(getComputedStyle(name).fontSize),
+        contained: c.top >= r.top - 1 && c.bottom <= r.bottom + 1,
+        nameWrap: getComputedStyle(name).whiteSpace
       };
     }));
     for (const item of measurements) {
@@ -1064,21 +1064,21 @@ test('apply to monitors keeps readable independent rows and uses a single scroll
       expect(item.nameWrap).toBe('normal');
     }
     expect(await list.evaluate((node) => getComputedStyle(node).overflowY)).toBe('visible');
-    const apply = multiApply.getByRole('button', { name:'Применить к выбранным' });
+    const apply = multiApply.getByRole('button', { name: 'Применить к выбранным' });
     await expect(apply).toBeDisabled();
     expect((await apply.boundingBox()).height).toBeGreaterThanOrEqual(width <= 1100 ? 48 : 44);
     if (width <= 1100) {
       expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width + 1);
-      await page.getByRole('button', { name:'Закрыть свойства' }).click();
+      await page.getByRole('button', { name: 'Закрыть свойства' }).click();
     }
   }
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await rows.first().getByRole('checkbox').check();
-  await expect(multiApply.getByRole('button', { name:'Применить к выбранным' })).toBeEnabled();
+  await expect(multiApply.getByRole('button', { name: 'Применить к выбранным' })).toBeEnabled();
 });
 
 test('winter decoration is optional, previewed, saved and removed in the scene editor', async ({ page }) => {
-  await page.setViewportSize({ width:1600, height:900 });
+  await page.setViewportSize({ width: 1600, height: 900 });
   await login(page);
   const { screen } = await fixture(page);
   await page.goto(`/scene?screen=${screen.id}`);
@@ -1095,13 +1095,13 @@ test('winter decoration is optional, previewed, saved and removed in the scene e
   const snow = page.getByLabel('Высота снега');
   const frost = page.getByLabel('Морозный иней');
   const piles = page.getByLabel('Плотность снега');
-  for(const control of [snow,frost]) await expect(control).toHaveValue('50');
+  for (const control of [snow, frost]) await expect(control).toHaveValue('50');
   await expect(piles).toHaveValue('12.5');
   await piles.fill('0');
   await expect(layer.locator('[data-winter-kind="snow"]')).toHaveCount(0);
   await expect(layer.locator('.player-winter-flake')).toHaveCount(18);
-  await expect(piles).toHaveAttribute('min','0');
-  await expect(piles).toHaveAttribute('max','100');
+  await expect(piles).toHaveAttribute('min', '0');
+  await expect(piles).toHaveAttribute('max', '100');
   await piles.fill('50');
   await expect(layer.locator('[data-winter-kind="snow"]').first()).toBeVisible();
   await piles.fill('100');
@@ -1147,7 +1147,10 @@ test('client-side navigation respects unsaved scene changes and disposes the edi
     const { navigate } = await import('/js/core/router.js');
     const confirm = window.confirm;
     const prompts = [];
-    window.confirm = message => { prompts.push(message); return false; };
+    window.confirm = message => {
+      prompts.push(message);
+      return false;
+    };
     try {
       return { result: await navigate('/screens'), prompts, path: location.pathname };
     } finally {

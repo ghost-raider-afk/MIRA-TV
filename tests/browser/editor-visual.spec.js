@@ -93,8 +93,8 @@ test('TV management reflows without page-level horizontal overflow', async ({ pa
 
   await expect(page.locator('.screen-tv-management-dialog')).toBeVisible();
   const overflow = await page.evaluate(() => ({
-    client:document.documentElement.clientWidth,
-    scroll:document.documentElement.scrollWidth
+    client: document.documentElement.clientWidth,
+    scroll: document.documentElement.scrollWidth
   }));
   expect(overflow.scroll).toBeLessThanOrEqual(overflow.client + 1);
 });
@@ -203,7 +203,7 @@ test('TV network separates technical management from the read-only TV snapshot',
   const unit = page.locator(`[data-tv-unit][data-screen-id="${screen.id}"]`);
   await expect(unit).toBeVisible();
   await expect(unit.locator('[data-tv-meta]')).not.toContainText('IP-адрес');
-  await unit.getByRole('button', { name:/Управление/ }).click();
+  await unit.getByRole('button', { name: /Управление/ }).click();
   const management = page.locator('.screen-tv-management-dialog');
   await expect(management.locator('[data-tv-management-device]')).toContainText('IP-адрес');
   await management.locator('[data-tv-management-cancel]').click();
@@ -224,9 +224,9 @@ test('Scene preview keeps one canonical stage inside its responsive shell withou
       if (/ResizeObserver loop/i.test(message)) window.__miraResizeObserverErrors.push(message);
     });
   });
-  await page.setViewportSize({ width:1024, height:768 });
+  await page.setViewportSize({ width: 1024, height: 768 });
   await login(page);
-  const { screen } = await createEditorFixture(page, { rows:4 });
+  const { screen } = await createEditorFixture(page, { rows: 4 });
   await page.goto(`/scene?screen=${screen.id}`);
 
   const shell = page.locator('#scene-editor-stage-shell');
@@ -241,13 +241,13 @@ test('Scene preview keeps one canonical stage inside its responsive shell withou
     const shellBox = shell.getBoundingClientRect();
     const stageBox = stage.getBoundingClientRect();
     return {
-      inlineWidth:stage.style.width,
-      inlineHeight:stage.style.height,
-      scale:Number(stage.dataset.sceneViewportScale),
-      shellWidth:shellBox.width,
-      shellHeight:shellBox.height,
-      stageWidth:stageBox.width,
-      stageHeight:stageBox.height
+      inlineWidth: stage.style.width,
+      inlineHeight: stage.style.height,
+      scale: Number(stage.dataset.sceneViewportScale),
+      shellWidth: shellBox.width,
+      shellHeight: shellBox.height,
+      stageWidth: stageBox.width,
+      stageHeight: stageBox.height
     };
   });
 
@@ -273,7 +273,7 @@ test('Scene preview keeps one canonical stage inside its responsive shell withou
   await expect.poll(geometryIsReady).toBe(true);
   await assertGeometry();
 
-  await page.setViewportSize({ width:390, height:844 });
+  await page.setViewportSize({ width: 390, height: 844 });
   await expect.poll(geometryIsReady).toBe(true);
   await assertGeometry();
 

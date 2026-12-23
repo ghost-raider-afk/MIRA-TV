@@ -14,12 +14,12 @@ function offlineContext() {
     revision: '7:1',
     render_revision: 1,
     hashes,
-    screen: { id:17, name:'Офлайн ТВ', resolution:'1920x1080', status:'active', location_id:3, location_name:'Точка', location_number:1 },
-    draft: { rows:[], settings:{ background_color:'#123456' }, revision:7 },
+    screen: { id: 17, name: 'Офлайн ТВ', resolution: '1920x1080', status: 'active', location_id: 3, location_name: 'Точка', location_number: 1 },
+    draft: { rows: [], settings: { background_color: '#123456' }, revision: 7 },
     products: [],
     packaging: [],
-    scene: { version:1, elements:[] },
-    content_manifest: { version:1, revision:'7:1', assets:[] },
+    scene: { version: 1, elements: [] },
+    content_manifest: { version: 1, revision: '7:1', assets: [] },
     app_version: currentAppVersion,
     fallback_poll_interval_ms: 60000,
     log_batch_size: 100,
@@ -37,42 +37,42 @@ async function waitForCurrentPlayerShell(page) {
     if (!registration.active?.scriptURL?.includes('/player-sw.js')) return false;
     const names = await caches.keys();
     return navigator.serviceWorker.controller !== null && names.includes(cacheName);
-  }, currentShellCache), { timeout:10000 }).toBe(true);
+  }, currentShellCache), { timeout: 10000 }).toBe(true);
   await page.waitForLoadState('domcontentloaded');
   await expect(page.locator('[data-tv-player]')).not.toHaveClass(/is-hidden/);
 }
 
 test('TV cold-starts the last working screen after a browser restart with no network', async ({ browser }) => {
-  const context = await browser.newContext({ baseURL, serviceWorkers:'allow' });
+  const context = await browser.newContext({ baseURL, serviceWorkers: 'allow' });
   const page = await context.newPage();
   const saved = offlineContext();
 
   try {
     await page.route('**/api/device/session', (route) => route.fulfill({
-      status:200,
-      contentType:'application/json',
-      body:JSON.stringify({
-        authorized:true,
-        device_id:17,
-        device_key:'offline-cold-start-device',
-        session_expires_at:new Date(Date.now() + 86_400_000).toISOString(),
-        screen:saved.screen
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        authorized: true,
+        device_id: 17,
+        device_key: 'offline-cold-start-device',
+        session_expires_at: new Date(Date.now() + 86_400_000).toISOString(),
+        screen: saved.screen
       })
     }));
     await page.route('**/api/device/player-delta', (route) => route.fulfill({
-      status:200,
-      contentType:'application/json',
-      body:JSON.stringify({ full_snapshot_required:true, context:saved })
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ full_snapshot_required: true, context: saved })
     }));
     await page.route('**/api/device/player-logs', (route) => route.fulfill({
-      status:202,
-      contentType:'application/json',
-      body:'{"accepted_through":1000}'
+      status: 202,
+      contentType: 'application/json',
+      body: '{"accepted_through":1000}'
     }));
     await page.route('**/api/device/metrics', (route) => route.fulfill({
-      status:202,
-      contentType:'application/json',
-      body:'{"accepted":true}'
+      status: 202,
+      contentType: 'application/json',
+      body: '{"accepted":true}'
     }));
 
     await page.goto('/player');
@@ -84,7 +84,7 @@ test('TV cold-starts the last working screen after a browser restart with no net
       const store = await import('/js/player/player-store.js');
       const record = await store.loadLastKnownGood();
       return record?.revision || '';
-    }), { timeout:5000 }).toBe('7:1');
+    }), { timeout: 5000 }).toBe('7:1');
 
     await waitForCurrentPlayerShell(page);
     await page.goto('/signin');
@@ -95,14 +95,14 @@ test('TV cold-starts the last working screen after a browser restart with no net
     await page.unroute('**/api/device/metrics');
 
     await context.setOffline(true);
-    await page.goto('/player', { waitUntil:'domcontentloaded' });
+    await page.goto('/player', { waitUntil: 'domcontentloaded' });
 
     await expect(page.locator('[data-tv-player]')).not.toHaveClass(/is-hidden/);
     await expect(page.locator('[data-player-menu-layer] svg.menu-table-svg')).toHaveCount(1);
     await expect(page.locator('[data-player-stage]')).toHaveCSS('background-color', 'rgb(18, 52, 86)');
     await expect(page.locator('[data-player-message]')).toContainText(/последнему рабочему состоянию|Нет связи/);
   } finally {
-    await context.setOffline(false).catch(() => {});
+    await context.setOffline(false).catch (() => {});
     await context.close();
   }
 });

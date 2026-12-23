@@ -19,7 +19,10 @@ test('missing render state is created without changing an existing revision', as
   const calls = [];
   const repo = createScreenRenderJournalRepository({ async query(sql) {
     calls.push(sql);
-    if (sql.startsWith('INSERT')) { revision = 1; return { rows: [] }; }
+    if (sql.startsWith('INSERT')) {
+      revision = 1;
+      return { rows: [] };
+    }
     return { rows: revision === null ? [] : [{ revision }] };
   } });
   assert.equal(await repo.getScreenRenderRevision(7), 1);
@@ -37,7 +40,11 @@ test('Player state confirms the real revision before publishing even with a supp
     getScreenDraft: async () => ({ rows: [], settings: {}, scene: { version: 1, elements: [] } }),
     listProductsByIds: async () => [],
     listPackagingByIds: async () => [],
-    getScreenRenderRevision: async id => { assert.equal(id, 7); reads++; return 41; }
+    getScreenRenderRevision: async id => {
+      assert.equal(id, 7);
+      reads++;
+      return 41;
+    }
   };
   const config = {
     appVersion: '1.18.32', screenMaxWidth: 3840, screenMaxHeight: 2160,

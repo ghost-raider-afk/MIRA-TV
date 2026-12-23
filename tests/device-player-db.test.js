@@ -99,7 +99,7 @@ test('TV activation carries persistent identity through a first-class monitor bi
   assert.equal(listed.manufacturer, 'Xiaomi');
   assert.equal(listed.model, 'MIBOX4');
 
-  await repository.updateDeviceIdentification(device.id, { manufacturer:'Xiaomi', model:'Mi Box S 2nd Gen', userAgent:'updated-tv-agent' });
+  await repository.updateDeviceIdentification(device.id, { manufacturer: 'Xiaomi', model: 'Mi Box S 2nd Gen', userAgent: 'updated-tv-agent' });
   listed = (await repository.listDeviceBindings()).find((item) => item.device_id === device.id);
   assert.equal(listed.manufacturer, 'Xiaomi');
   assert.equal(listed.model, 'Mi Box S 2nd Gen');

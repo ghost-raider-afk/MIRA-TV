@@ -13,7 +13,7 @@ test('Scene Editor exposes only static element types plus live weather', async (
     read('src/api/screens/routes.js'),
     read('src/services/scene-assets-service.js')
   ]);
-  for (const label of ['Текстовое поле','Погода','Картинка','Логотип']) assert.ok(elements.includes(label), label);
+  for (const label of ['Текстовое поле', 'Погода', 'Картинка', 'Логотип']) assert.ok(elements.includes(label), label);
   assert.doesNotMatch(elements, /\['video', 'Видео'\]|animation_enabled|Анимация/);
   assert.doesNotMatch(html, /scene-editor-animation-layer|scene-editor-promotion-row-layer|scene-editor-publish|Render Agent|data-scene-element-type="video"/);
   assert.match(page, /new PlayerSceneRenderer/);

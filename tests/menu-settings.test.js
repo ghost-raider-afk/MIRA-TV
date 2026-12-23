@@ -16,33 +16,33 @@ test('monitor settings contract stores only canonical renderer and theme fields'
       preset_id: 'legacy',
       preset_version: 1,
       brand: {
-        name:'', caption:'', logo_element_id:'', logo_url:'',
-        name_font_family:'', name_font_size_px:64, name_font_weight:900,
-        caption_font_family:'', caption_font_size_px:20, caption_font_weight:700
+        name: '', caption: '', logo_element_id: '', logo_url: '',
+        name_font_family: '', name_font_size_px: 64, name_font_weight: 900,
+        caption_font_family: '', caption_font_size_px: 20, caption_font_weight: 700
       },
       utility_slot: {
-        mode:'none', text:'', weather_element_id:'',
-        font_family:'', font_size_px:28, font_weight:800,
-        temperature_font_family:'', temperature_font_size_pt:48,
-        location_font_size_pt:14, icon_scale_percent:100,
-        weather:{
-          location_name:'', latitude:null, longitude:null, timezone:'auto',
-          refresh_minutes:15, show_condition:true, show_forecast:true, forecast_items:3
+        mode: 'none', text: '', weather_element_id: '',
+        font_family: '', font_size_px: 28, font_weight: 800,
+        temperature_font_family: '', temperature_font_size_pt: 48,
+        location_font_size_pt: 14, icon_scale_percent: 100,
+        weather: {
+          location_name: '', latitude: null, longitude: null, timezone: 'auto',
+          refresh_minutes: 15, show_condition: true, show_forecast: true, forecast_items: 3
         }
       },
-      decor:{ source_url:'' },
-      legal:{
-        text:'', age_text:'18+', font_family:'mira-condensed',
-        font_size_px:30, font_weight:600, letter_spacing_px:0
+      decor: { source_url: '' },
+      legal: {
+        text: '', age_text: '18+', font_family: 'mira-condensed',
+        font_size_px: 30, font_weight: 600, letter_spacing_px: 0
       },
       overrides: []
     },
-    table_style:'legacy',
+    table_style: 'legacy',
     background_color: '#101828',
     background_image_url: '/site-assets/screens/background-123e4567-e89b-12d3-a456-426614174000.png',
     accent_color: '#F4C915', text_color: '#F8FAFC', font_scale_percent: 92, font_family: 'tahoma-bold',
     price_font_size_pt: 27,
-    show_secondary_price:false,
+    show_secondary_price: false,
     promotion_badge_shape: 'base', promotion_font_family: 'arial-narrow', promotion_font_size_percent: 100,
     promotion_font_weight: 900, promotion_font_height_percent: 112, promotion_letter_spacing_px: 0,
     table_x: 40, table_y: 20, table_width_px: 1200, table_height_px: 700
@@ -76,12 +76,12 @@ test('table font is allowlisted and defaults to Arial Narrow', () => {
 
 test('promotion badge shape and typography are allowlisted', () => {
   const settings = menuSettingsInput({
-    promotion_badge_shape:'chevron',
-    promotion_font_family:'tahoma-bold',
-    promotion_font_size_percent:128,
-    promotion_font_weight:800,
-    promotion_font_height_percent:124,
-    promotion_letter_spacing_px:2
+    promotion_badge_shape: 'chevron',
+    promotion_font_family: 'tahoma-bold',
+    promotion_font_size_percent: 128,
+    promotion_font_weight: 800,
+    promotion_font_height_percent: 124,
+    promotion_letter_spacing_px: 2
   });
   assert.equal(settings.promotion_badge_shape, 'chevron');
   assert.equal(settings.promotion_font_family, 'tahoma-bold');
@@ -89,8 +89,8 @@ test('promotion badge shape and typography are allowlisted', () => {
   assert.equal(settings.promotion_font_weight, 800);
   assert.equal(settings.promotion_font_height_percent, 124);
   assert.equal(settings.promotion_letter_spacing_px, 2);
-  assert.throws(() => menuSettingsInput({ promotion_badge_shape:'starburst' }), /Форма плашки/);
-  assert.throws(() => menuSettingsInput({ promotion_font_family:'remote-font' }), /Шрифт акции/);
+  assert.throws(() => menuSettingsInput({ promotion_badge_shape: 'starburst' }), /Форма плашки/);
+  assert.throws(() => menuSettingsInput({ promotion_font_family: 'remote-font' }), /Шрифт акции/);
 });
 
 test('table geometry is bounded by monitor dimensions', () => {
@@ -108,8 +108,8 @@ test('client cannot inject arbitrary or legacy background asset URL', () => {
 });
 
 test('one-and-a-half-litre price visibility is optional and strictly boolean', () => {
-  assert.equal(menuSettingsInput({}).show_secondary_price,false);
-  assert.equal(menuSettingsInput({show_secondary_price:true}).show_secondary_price,true);
-  assert.equal(menuSettingsInput({show_secondary_price:false}).show_secondary_price,false);
-  assert.throws(()=>menuSettingsInput({show_secondary_price:'true'}),/Показ цены/);
+  assert.equal(menuSettingsInput({}).show_secondary_price, false);
+  assert.equal(menuSettingsInput({ show_secondary_price: true }).show_secondary_price, true);
+  assert.equal(menuSettingsInput({ show_secondary_price: false }).show_secondary_price, false);
+  assert.throws(() => menuSettingsInput({ show_secondary_price: 'true' }), /Показ цены/);
 });

@@ -5,7 +5,7 @@ import { publishPlayerPreview } from '../src/web/admin-ui/public/js/player/playe
 
 function replaceGlobal(t, name, value) {
   const descriptor = Object.getOwnPropertyDescriptor(globalThis, name);
-  Object.defineProperty(globalThis, name, { configurable:true, writable:true, value });
+  Object.defineProperty(globalThis, name, { configurable: true, writable: true, value });
   t.after(() => {
     if (descriptor) Object.defineProperty(globalThis, name, descriptor);
     else delete globalThis[name];
@@ -21,9 +21,9 @@ async function until(predicate, message) {
 }
 
 function observe(promise) {
-  const result = { done:false };
-  promise.then(value => Object.assign(result, { done:true, value }),
-    error => Object.assign(result, { done:true, error }));
+  const result = { done: false };
+  promise.then(value => Object.assign(result, { done: true, value }),
+    error => Object.assign(result, { done: true, error }));
   return result;
 }
 
@@ -58,24 +58,40 @@ function harness(t, { urls = [], hang = '', legacyImage = false } = {}) {
     cloneNode() { return new Element(this.children.map(x => x.cloneNode())); }
   }
   class ImageElement extends Element {
-    constructor(src) { super(); this.src = src; this.complete = true; }
+    constructor(src) {
+      super();
+      this.src = src;
+      this.complete = true;
+    }
     cloneNode() { return new ImageElement(this.src); }
   }
   class Reader extends EventTarget {
-    constructor() { super(); readers.push(this); }
+    constructor() {
+      super();
+      readers.push(this);
+    }
     readAsDataURL(blob) {
       if (hang === 'reader') return;
       this.result = 'data:' + blob.type + ';base64,YWJj';
-      queueMicrotask(() => { this.onload?.(); this.dispatchEvent(new Event('load')); });
+      queueMicrotask(() => {
+        this.onload?.();
+        this.dispatchEvent(new Event('load'));
+      });
     }
-    abort() { aborted += 1; this.onabort?.(); }
+    abort() {
+      aborted += 1;
+      this.onabort?.();
+    }
   }
   class CaptureImage {
     constructor() {
       images.push(this);
       if (!legacyImage) this.decode = () => hang === 'decode' ? pending : Promise.resolve();
     }
-    set src(value) { this.source = value; if (legacyImage) queueMicrotask(() => this.onload?.()); }
+    set src(value) {
+      this.source = value;
+      if (legacyImage) queueMicrotask(() => this.onload?.());
+    }
     removeAttribute() { this.source = ''; }
   }
   replaceGlobal(t, 'HTMLElement', Element);
@@ -83,41 +99,41 @@ function harness(t, { urls = [], hang = '', legacyImage = false } = {}) {
   replaceGlobal(t, 'FileReader', Reader);
   replaceGlobal(t, 'Image', CaptureImage);
   replaceGlobal(t, 'XMLSerializer', class { serializeToString() { return '<div/>'; } });
-  replaceGlobal(t, 'getComputedStyle', () => ({ backgroundImage:'none' }));
+  replaceGlobal(t, 'getComputedStyle', () => ({ backgroundImage: 'none' }));
   replaceGlobal(t, 'location', new URL('https://tv.example/player'));
-  replaceGlobal(t, 'navigator', { onLine:true });
+  replaceGlobal(t, 'navigator', { onLine: true });
   replaceGlobal(t, 'PerformanceObserver', undefined);
-  replaceGlobal(t, 'performance', { now:() => now });
+  replaceGlobal(t, 'performance', { now: () => now });
   replaceGlobal(t, 'document', {
-    fonts:{ ready:hang === 'fonts' ? pending : Promise.resolve() },
-    styleSheets:[],
+    fonts: { ready: hang === 'fonts' ? pending : Promise.resolve() },
+    styleSheets: [],
     createElement() {
       const canvas = {
-        width:0, height:0,
-        getContext:() => ({ fillRect() {}, drawImage() {} }),
-        toBlob(callback) { if (hang !== 'canvas') queueMicrotask(() => callback(new Blob(['frame'], {type:'image/webp'}))); }
+        width: 0, height: 0,
+        getContext: () => ({ fillRect() {}, drawImage() {} }),
+        toBlob(callback) { if (hang !== 'canvas') queueMicrotask(() => callback(new Blob(['frame'], { type: 'image/webp' }))); }
       };
       canvases.push(canvas);
       return canvas;
     }
   });
   t.mock.method(globalThis, 'fetch', async (url, options) => {
-    calls.push({url, options});
-    if (url === '/api/device/preview') return hang === 'upload' ? pending : { ok:true, status:200 };
+    calls.push({ url, options });
+    if (url === '/api/device/preview') return hang === 'upload' ? pending : { ok: true, status: 200 };
     assetActive += 1;
     assetPeak = Math.max(assetPeak, assetActive);
-    return { ok:true, status:200, async blob() {
+    return { ok: true, status: 200, async blob() {
       if (hang === 'asset') await pending;
       await Promise.resolve();
       assetActive -= 1;
-      return new Blob(['image'], {type:'image/png'});
-    }};
+      return new Blob(['image'], { type: 'image/png' });
+    } };
   });
   return {
-    stage:new Element(urls.map(url => new ImageElement(url))), calls, timers, canvases, readers, images, release,
+    stage: new Element(urls.map(url => new ImageElement(url))), calls, timers, canvases, readers, images, release,
     get peak() { return assetPeak; }, get aborted() { return aborted; },
     fire(delay) {
-      const timer = [...timers].find(([,v]) => v.delay === delay);
+      const timer = [...timers].find(([, v]) => v.delay === delay);
       assert.ok(timer, 'expected deadline ' + delay);
       timers.delete(timer[0]);
       now += delay;
@@ -129,7 +145,7 @@ function harness(t, { urls = [], hang = '', legacyImage = false } = {}) {
 const asset = name => 'https://tv.example/site-assets/' + name + '.png';
 
 test('preview deduplicates a resource only within a single capture', async t => {
-  const h = harness(t, { urls:[asset('repeat'), asset('repeat')] });
+  const h = harness(t, { urls: [asset('repeat'), asset('repeat')] });
   assert.equal(await publishPlayerPreview(h.stage), true);
   assert.equal(await publishPlayerPreview(h.stage), true);
   assert.equal(h.calls.filter(c => c.url === asset('repeat')).length, 2);
@@ -137,13 +153,13 @@ test('preview deduplicates a resource only within a single capture', async t => 
 });
 
 test('preview limits resource body reads to one at a time', async t => {
-  const h = harness(t, { urls:[asset('one'), asset('two'), asset('three')] });
+  const h = harness(t, { urls: [asset('one'), asset('two'), asset('three')] });
   assert.equal(await publishPlayerPreview(h.stage), true);
   assert.equal(h.peak, 1);
 });
 
 test('pending document fonts cannot block an on-demand preview', async t => {
-  const h = harness(t, { hang:'fonts' });
+  const h = harness(t, { hang: 'fonts' });
   const result = observe(publishPlayerPreview(h.stage));
   await until(() => [...h.timers.values()].some(t => t.delay === 1200), 'font wait has deadline');
   h.fire(1200);
@@ -153,7 +169,7 @@ test('pending document fonts cannot block an on-demand preview', async t => {
 });
 
 test('stalled asset body is aborted and a best-effort snapshot still publishes', async t => {
-  const h = harness(t, { urls:[asset('stalled')], hang:'asset' });
+  const h = harness(t, { urls: [asset('stalled')], hang: 'asset' });
   const result = observe(publishPlayerPreview(h.stage));
   await until(() => h.calls.length === 1, 'asset request starts');
   h.fire(5000);
@@ -164,7 +180,7 @@ test('stalled asset body is aborted and a best-effort snapshot still publishes',
 });
 
 test('stalled FileReader is aborted and releases capture', async t => {
-  const h = harness(t, { hang:'reader' });
+  const h = harness(t, { hang: 'reader' });
   const result = observe(publishPlayerPreview(h.stage));
   await until(() => h.readers.length === 1, 'reader created');
   h.fire(5000);
@@ -176,7 +192,7 @@ test('stalled FileReader is aborted and releases capture', async t => {
 });
 
 test('stalled raster image decode releases the image source', async t => {
-  const h = harness(t, { hang:'decode' });
+  const h = harness(t, { hang: 'decode' });
   const result = observe(publishPlayerPreview(h.stage));
   await until(() => h.images.length === 1, 'decode starts');
   h.fire(5000);
@@ -187,7 +203,7 @@ test('stalled raster image decode releases the image source', async t => {
 });
 
 test('stalled canvas encoding is bounded and frees the backing canvas', async t => {
-  const h = harness(t, { hang:'canvas' });
+  const h = harness(t, { hang: 'canvas' });
   const result = observe(publishPlayerPreview(h.stage));
   await until(() => h.canvases.length === 1, 'canvas created');
   h.fire(5000);
@@ -199,7 +215,7 @@ test('stalled canvas encoding is bounded and frees the backing canvas', async t 
 });
 
 test('preview upload with no HTTP reply aborts at its deadline', async t => {
-  const h = harness(t, { hang:'upload' });
+  const h = harness(t, { hang: 'upload' });
   const result = observe(publishPlayerPreview(h.stage));
   await until(() => h.calls.length === 1, 'upload begins');
   h.fire(5000);
@@ -210,9 +226,9 @@ test('preview upload with no HTTP reply aborts at its deadline', async t => {
 });
 
 test('cancelled preview cannot POST after a late decode', async t => {
-  const h = harness(t, { hang:'decode' });
+  const h = harness(t, { hang: 'decode' });
   let current = true;
-  const result = observe(publishPlayerPreview(h.stage, { isCurrent:() => current }));
+  const result = observe(publishPlayerPreview(h.stage, { isCurrent: () => current }));
   await until(() => h.images.length === 1, 'decode starts');
   current = false;
   h.release();
@@ -222,7 +238,7 @@ test('cancelled preview cannot POST after a late decode', async t => {
 });
 
 test('preview loads raster image on browsers without Image.decode', async t => {
-  const h = harness(t, { legacyImage:true });
+  const h = harness(t, { legacyImage: true });
   assert.equal(await publishPlayerPreview(h.stage), true);
   assert.equal(h.calls.length, 1);
 });
@@ -254,7 +270,7 @@ test('background coalesces rapid requests and does not periodically capture', as
 });
 
 test('stop during a capture prevents an old snapshot and allows a new request', async t => {
-  const h = harness(t, { hang:'decode' });
+  const h = harness(t, { hang: 'decode' });
   const service = createPlayerBackgroundServices(h.stage);
   t.after(() => service.stop());
   service.requestPreview();
@@ -274,7 +290,7 @@ test('stop during a capture prevents an old snapshot and allows a new request', 
 
 
 test('many stalled assets cannot extend the overall capture deadline', async t => {
-  const h = harness(t, { urls:Array.from({ length:8 }, (_,i) => asset('budget-' + i)), hang:'asset' });
+  const h = harness(t, { urls: Array.from({ length: 8 }, (_, i) => asset('budget-' + i)), hang: 'asset' });
   const result = observe(publishPlayerPreview(h.stage));
   for (let count = 1; count <= 5; count += 1) {
     await until(() => h.calls.length === count, 'next asset begins');
