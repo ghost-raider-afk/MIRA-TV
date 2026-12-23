@@ -19,7 +19,7 @@ let fullscreenScreenId = null;
 let fullscreenEntries = [];
 let fullscreenIndex = -1;
 let fullscreenRequestToken = 0;
-let catalog = { products:[], packaging:[] };
+let catalog = { products: [], packaging: [] };
 let catalogMode = 'products';
 let catalogSearchText = '';
 let proposalTarget = null;
@@ -106,16 +106,16 @@ async function hydratePreview(stage, screenId, loading) {
     previewRenderers.get(Number(screenId))?.destroy();
     const canonical = canonicalStage(false);
     stage.replaceChildren(canonical);
-    const renderer = new PlayerSceneRenderer(canonical, { weatherEndpoint:weatherEndpoint(screenId) });
+    const renderer = new PlayerSceneRenderer(canonical, { weatherEndpoint: weatherEndpoint(screenId) });
     previewRenderers.set(Number(screenId), renderer);
     await renderer.render(context);
   } catch (error) {
     if (stage.isConnected) {
       stage.replaceChildren(Object.assign(document.createElement('p'), {
-        className:'manager-preview-empty',
-        textContent:error.message
+        className: 'manager-preview-empty',
+        textContent: error.message
       }));
-      showToast(error.message,{severity:'error',error,source:'manager-preview'});
+      showToast(error.message, { severity: 'error', error, source: 'manager-preview' });
     }
   } finally {
     loading?.classList.add('is-hidden');
@@ -198,7 +198,7 @@ function renderLocations(locations) {
     identity.append(title, address);
     const count = document.createElement('span');
     count.className = 'manager-location-count';
-    count.textContent = formatRussianCount(location.screens.length, ['телевизор','телевизора','телевизоров']);
+    count.textContent = formatRussianCount(location.screens.length, ['телевизор', 'телевизора', 'телевизоров']);
     const toggle = document.createElement('button');
     toggle.type = 'button';
     toggle.className = 'manager-location-toggle';
@@ -282,15 +282,15 @@ async function openFullscreen(screen, location, orderIndex) {
   updateFullscreenNavigation();
   destroyFullscreenRenderer();
   stage.replaceChildren(Object.assign(document.createElement('p'), {
-    className:'manager-preview-empty is-fullscreen',
-    textContent:'Открываем актуальное состояние…'
+    className: 'manager-preview-empty is-fullscreen',
+    textContent: 'Открываем актуальное состояние…'
   }));
   document.getElementById('manager-fullscreen-title').textContent = screen.name;
   document.getElementById('manager-fullscreen-subtitle').textContent = `${location.name} · ${screen.resolution}`;
   overlay.classList.remove('is-hidden');
 
   if (!document.fullscreenElement && overlay.requestFullscreen) {
-    void overlay.requestFullscreen({ navigationUI:'hide' }).catch(() => undefined);
+    void overlay.requestFullscreen({ navigationUI: 'hide' }).catch (() => undefined);
   }
 
   try {
@@ -298,14 +298,14 @@ async function openFullscreen(screen, location, orderIndex) {
     if (requestToken !== fullscreenRequestToken || fullscreenScreenId !== screen.id || overlay.classList.contains('is-hidden')) return;
     const canonical = canonicalStage(true);
     stage.replaceChildren(canonical);
-    fullscreenRenderer = new PlayerSceneRenderer(canonical, { weatherEndpoint:weatherEndpoint(screen.id) });
+    fullscreenRenderer = new PlayerSceneRenderer(canonical, { weatherEndpoint: weatherEndpoint(screen.id) });
     await fullscreenRenderer.render(context);
   } catch (error) {
     if (requestToken !== fullscreenRequestToken) return;
-    const note=document.createElement('p');
-    note.className='manager-preview-empty is-fullscreen';
+    const note = document.createElement('p');
+    note.className = 'manager-preview-empty is-fullscreen';
     stage.replaceChildren(note);
-    showManagerInlineError(note,error,'manager-fullscreen');
+    showManagerInlineError(note, error, 'manager-fullscreen');
   }
 }
 
@@ -317,7 +317,7 @@ async function closeFullscreen() {
   destroyFullscreenRenderer();
   const overlay = document.getElementById('manager-fullscreen');
   overlay?.classList.add('is-hidden');
-  if (document.fullscreenElement === overlay) await document.exitFullscreen().catch(() => undefined);
+  if (document.fullscreenElement === overlay) await document.exitFullscreen().catch (() => undefined);
 }
 
 function formatPrice(value) {
@@ -363,8 +363,8 @@ function renderCatalog() {
     propose.type = 'button';
     propose.textContent = 'Изменить';
     propose.addEventListener('click', () => {
-      if (catalogMode === 'packaging') openProposal('packaging',item);
-      else void openManagerRequestForm({type:'property_change',productId:item.id}).catch((error)=>setMessage('manager-message',error.message));
+      if (catalogMode === 'packaging') openProposal('packaging', item);
+      else void openManagerRequestForm({ type: 'property_change', productId: item.id }).catch ((error) => setMessage('manager-message', error.message));
     });
     row.append(copy, propose);
     list.append(row);
@@ -377,8 +377,8 @@ function renderCatalog() {
 async function loadCatalog() {
   const response = await api.get(API.managerCatalog);
   catalog = {
-    products:Array.isArray(response?.products) ? response.products : [],
-    packaging:Array.isArray(response?.packaging) ? response.packaging : []
+    products: Array.isArray(response?.products) ? response.products : [],
+    packaging: Array.isArray(response?.packaging) ? response.packaging : []
   };
   renderCatalog();
 }
@@ -394,45 +394,45 @@ function proposalChanges(proposal) {
   const proposed = proposal?.proposed_payload || {};
   return Object.keys(proposed)
     .filter((key) => JSON.stringify(base[key] ?? null) !== JSON.stringify(proposed[key] ?? null))
-    .map((key) => ({ key, label:catalogPropertyLabel(key), before:base[key], after:proposed[key] }));
+    .map((key) => ({ key, label: catalogPropertyLabel(key), before: base[key], after: proposed[key] }));
 }
 
 function openManagerRequest(proposal) {
   const dialog = document.getElementById('manager-request-detail');
   if (!(dialog instanceof HTMLDialogElement)) return;
   document.getElementById('manager-request-title').textContent = requestTopic(proposal);
-  const meta=document.getElementById('manager-request-meta');
-  const details=[
+  const meta = document.getElementById('manager-request-meta');
+  const details = [
     '№' + proposal.id,
     'Создана: ' + requestDate(proposal.created_at),
     'Дата: ' + requestDate(proposal.status_changed_at || proposal.decided_at || proposal.updated_at || proposal.created_at),
     proposal.location_name
   ].filter(Boolean).join(' · ');
-  meta.replaceChildren(document.createTextNode(details+' · '),requestStatusBadge(proposal));
+  meta.replaceChildren(document.createTextNode(details + ' · '), requestStatusBadge(proposal));
   const body = document.getElementById('manager-request-body');
   body.dataset.requestId = String(proposal.id);
   body.replaceChildren();
   if (proposal.entity_type === 'request') {
     dialog.showModal();
-    void renderManagerWorkflow(proposal,body,async()=>{
+    void renderManagerWorkflow(proposal, body, async() => {
       dialog.close();
       await loadProposals();
-    }).catch((error)=>{
-      const notice=document.createElement('p');
+    }).catch ((error) => {
+      const notice = document.createElement('p');
       body.replaceChildren(notice);
-      showManagerInlineError(notice,error,'manager-request-detail');
+      showManagerInlineError(notice, error, 'manager-request-detail');
     });
     return;
   }
   const lines = [];
   if (proposal.description) lines.push(proposal.description);
   if (proposal.entity_type === 'product') {
-    const heading=document.createElement('strong');
-    heading.textContent=catalogProductTitle({...proposal.base_payload,...proposal.proposed_payload});
+    const heading = document.createElement('strong');
+    heading.textContent = catalogProductTitle({ ...proposal.base_payload, ...proposal.proposed_payload });
     body.append(heading);
   }
   for (const change of proposalChanges(proposal)) {
-    const parts=catalogChangeParts(change.key,change.before,change.after);
+    const parts = catalogChangeParts(change.key, change.before, change.after);
     lines.push(parts.field + ': ' + parts.before + ' → ' + parts.after);
   }
   if (proposal.review_comment) lines.push('Комментарий администратора: ' + proposal.review_comment);
@@ -457,57 +457,57 @@ function openManagerRequest(proposal) {
       } catch (error) {
         const notice = document.createElement('p');
         body.append(notice);
-        showManagerInlineError(notice,error,'manager-request-delete');
+        showManagerInlineError(notice, error, 'manager-request-delete');
         remove.disabled = false;
       }
     });
     body.append(remove);
   }
   if (proposal.entity_type === 'message' && proposal.status === 'rework') {
-    const subject=document.createElement('input');
-    subject.value=proposal.title||'';
-    subject.maxLength=120;
-    const description=document.createElement('textarea');
-    description.value=proposal.description||'';
-    description.maxLength=2000;
-    description.rows=5;
-    const location=document.createElement('select');
-    location.add(new Option('Общее обращение',''));
-    const label=(text,control)=>{
-      const wrapper=document.createElement('label');
-      wrapper.className='manager-proposal-field';
-      const caption=document.createElement('span');
-      caption.textContent=text;
-      wrapper.append(caption,control);
+    const subject = document.createElement('input');
+    subject.value = proposal.title || '';
+    subject.maxLength = 120;
+    const description = document.createElement('textarea');
+    description.value = proposal.description || '';
+    description.maxLength = 2000;
+    description.rows = 5;
+    const location = document.createElement('select');
+    location.add(new Option('Общее обращение', ''));
+    const label = (text, control) => {
+      const wrapper = document.createElement('label');
+      wrapper.className = 'manager-proposal-field';
+      const caption = document.createElement('span');
+      caption.textContent = text;
+      wrapper.append(caption, control);
       return wrapper;
     };
-    const box=document.createElement('div');
-    box.className='crm-message-rework';
-    box.append(label('Тема обращения',subject),label('Сообщение',description),label('Торговая точка',location));
+    const box = document.createElement('div');
+    box.className = 'crm-message-rework';
+    box.append(label('Тема обращения', subject), label('Сообщение', description), label('Торговая точка', location));
     body.append(box);
-    void api.get(API.managerOverview).then((points)=>{
+    void api.get(API.managerOverview).then((points) => {
       if (!Array.isArray(points)) return;
-      for (const point of points) location.add(new Option(point.name,String(point.id)));
-      location.value=String(proposal.location_id||'');
-    }).catch(()=>{});
-    const save=document.createElement('button');
-    save.type='button';
-    save.className='button button-primary';
-    save.textContent='Отправить исправления';
-    save.addEventListener('click',async()=>{
-      save.disabled=true;
+      for (const point of points) location.add(new Option(point.name, String(point.id)));
+      location.value = String(proposal.location_id || '');
+    }).catch (() => {});
+    const save = document.createElement('button');
+    save.type = 'button';
+    save.className = 'button button-primary';
+    save.textContent = 'Отправить исправления';
+    save.addEventListener('click', async() => {
+      save.disabled = true;
       try {
-        await api.put(API.managerProposals+'/'+proposal.id+'/message-rework',{
-          title:subject.value,description:description.value,
-          location_id:location.value ? Number(location.value) : null
+        await api.put(API.managerProposals + '/' + proposal.id + '/message-rework', {
+          title: subject.value, description: description.value,
+          location_id: location.value ? Number(location.value) : null
         });
         dialog.close();
         await loadProposals();
-      } catch(error) {
-        const note=document.createElement('p');
+      } catch (error) {
+        const note = document.createElement('p');
         body.append(note);
-        showManagerInlineError(note,error,'manager-message-rework');
-      } finally {save.disabled=false;}
+        showManagerInlineError(note, error, 'manager-message-rework');
+      } finally { save.disabled = false; }
     });
     body.append(save);
   }
@@ -589,28 +589,28 @@ function openProposal(entityType, record) {
   fields.replaceChildren();
   document.getElementById('manager-proposal-title').textContent = record.name || 'Каталог';
   setMessage('manager-proposal-message', '');
-  const comment=document.getElementById('manager-proposal-description');
-  if (comment) comment.value='';
+  const comment = document.getElementById('manager-proposal-description');
+  if (comment) comment.value = '';
 
   if (entityType === 'product') {
     fields.append(
-      textField('Название', 'name', record.name, { maxLength:120 }),
-      textField('Цена за 1 л', 'price_primary', record.price_primary, { maxLength:16 }),
-      textField('Производитель', 'producer', record.producer, { maxLength:120 }),
-      textField('Адрес', 'address', record.address, { maxLength:180 }),
-      textField('Характеристики', 'characteristics', record.characteristics, { maxLength:180 }),
-      textField('Крепость', 'strength', record.strength, { maxLength:20 }),
+      textField('Название', 'name', record.name, { maxLength: 120 }),
+      textField('Цена за 1 л', 'price_primary', record.price_primary, { maxLength: 16 }),
+      textField('Производитель', 'producer', record.producer, { maxLength: 120 }),
+      textField('Адрес', 'address', record.address, { maxLength: 180 }),
+      textField('Характеристики', 'characteristics', record.characteristics, { maxLength: 180 }),
+      textField('Крепость', 'strength', record.strength, { maxLength: 20 }),
       selectField('Цвет напитка', 'beverage_color', record.beverage_color, [
-        ['none','Не задан'],['light','Светлое'],['dark','Тёмное'],['white','Белое'],['semi_dark','Полутёмное'],['amber','Янтарное'],['red','Красное']
+        ['none', 'Не задан'], ['light', 'Светлое'], ['dark', 'Тёмное'], ['white', 'Белое'], ['semi_dark', 'Полутёмное'], ['amber', 'Янтарное'], ['red', 'Красное']
       ]),
-      selectField('Фильтрация', 'filtration', record.filtration, [['none','Не задана'],['filtered','Фильтрованное'],['unfiltered','Нефильтрованное']]),
+      selectField('Фильтрация', 'filtration', record.filtration, [['none', 'Не задана'], ['filtered', 'Фильтрованное'], ['unfiltered', 'Нефильтрованное']]),
       checkboxField('Алкогольная продукция', 'alcoholic', record.alcoholic),
       checkboxField('Активна', 'active', record.active !== false)
     );
   } else {
     fields.append(
-      textField('Название', 'name', record.name, { maxLength:120 }),
-      textField('Цена тары', 'unit_price', record.unit_price, { maxLength:16 }),
+      textField('Название', 'name', record.name, { maxLength: 120 }),
+      textField('Цена тары', 'unit_price', record.unit_price, { maxLength: 16 }),
       checkboxField('Активна', 'active', record.active !== false)
     );
   }
@@ -624,19 +624,19 @@ function proposalPayload() {
   const checked = (name) => fields.querySelector(`[name="${name}"]`)?.checked === true;
   if (proposalTarget.entityType === 'product') {
     return {
-      name:value('name'),
-      price_primary:value('price_primary'),
-      producer:value('producer'),
-      address:value('address'),
-      characteristics:value('characteristics'),
-      strength:value('strength'),
-      beverage_color:value('beverage_color'),
-      filtration:value('filtration'),
-      alcoholic:checked('alcoholic'),
-      active:checked('active')
+      name: value('name'),
+      price_primary: value('price_primary'),
+      producer: value('producer'),
+      address: value('address'),
+      characteristics: value('characteristics'),
+      strength: value('strength'),
+      beverage_color: value('beverage_color'),
+      filtration: value('filtration'),
+      alcoholic: checked('alcoholic'),
+      active: checked('active')
     };
   }
-  return { name:value('name'), unit_price:value('unit_price'), active:checked('active') };
+  return { name: value('name'), unit_price: value('unit_price'), active: checked('active') };
 }
 
 async function submitProposal() {
@@ -645,10 +645,10 @@ async function submitProposal() {
   if (button) button.disabled = true;
   try {
     await api.post(API.managerProposals, {
-      entity_type:proposalTarget.entityType,
-      entity_id:proposalTarget.record.id,
-      proposed:proposalPayload(),
-      description:document.getElementById('manager-proposal-description')?.value || ''
+      entity_type: proposalTarget.entityType,
+      entity_id: proposalTarget.record.id,
+      proposed: proposalPayload(),
+      description: document.getElementById('manager-proposal-description')?.value || ''
     });
     document.getElementById('manager-proposal-dialog')?.close();
     proposalTarget = null;
@@ -662,30 +662,30 @@ async function submitProposal() {
 }
 
 async function submitMessageCard() {
-  const button=document.getElementById('manager-message-submit');
-  if (button) button.disabled=true;
+  const button = document.getElementById('manager-message-submit');
+  if (button) button.disabled = true;
   try {
-    const subject=document.getElementById('manager-message-subject');
-    const description=document.getElementById('manager-message-body');
+    const subject = document.getElementById('manager-message-subject');
+    const description = document.getElementById('manager-message-body');
     if (!subject?.value.trim() || !description?.value.trim()) {
       setMessage('manager-message-error', 'Заполните тему и текст обращения.');
       return;
     }
-    const value=document.getElementById('manager-message-location')?.value;
-    await api.post(`${API.managerProposals}/message`,{
-      title:subject.value,
-      description:description.value,
-      location_id:value ? Number(value) : null
+    const value = document.getElementById('manager-message-location')?.value;
+    await api.post(`${API.managerProposals}/message`, {
+      title: subject.value,
+      description: description.value,
+      location_id: value ? Number(value) : null
     });
     document.getElementById('manager-message-dialog')?.close();
     document.getElementById('manager-message-form')?.reset();
-    setMessage('manager-message-error','');
+    setMessage('manager-message-error', '');
     await loadProposals();
-    setMessage('manager-message','Обращение отправлено администратору.','success');
+    setMessage('manager-message', 'Обращение отправлено администратору.', 'success');
   } catch (error) {
-    setMessage('manager-message-error',error.message,'error',error);
+    setMessage('manager-message-error', error.message, 'error', error);
   } finally {
-    if (button) button.disabled=false;
+    if (button) button.disabled = false;
   }
 }
 
@@ -693,15 +693,15 @@ async function loadWorkspace() {
   const button = document.getElementById('manager-refresh');
   if (button) button.disabled = true;
   try {
-    const access=await api.get(`${API.managerBase}/access`);
+    const access = await api.get(`${API.managerBase}/access`);
     managerCatalogAvailable = access.catalog_enabled === true;
-    const catalogCard=document.querySelector('[aria-labelledby="manager-catalog-title"]');
-    if (catalogCard) catalogCard.hidden=!access.catalog_enabled;
-    await Promise.all([loadOverview(),access.catalog_enabled ? loadCatalog() : Promise.resolve(),loadProposals()]);
+    const catalogCard = document.querySelector('[aria-labelledby="manager-catalog-title"]');
+    if (catalogCard) catalogCard.hidden = !access.catalog_enabled;
+    await Promise.all([loadOverview(), access.catalog_enabled ? loadCatalog() : Promise.resolve(), loadProposals()]);
     syncManagerTabs();
     setMessage('manager-message', '');
   } catch (error) {
-    setMessage('manager-message', error.message,'error',error);
+    setMessage('manager-message', error.message, 'error', error);
   } finally {
     if (button) button.disabled = false;
   }
@@ -715,7 +715,10 @@ async function logout() {
 export function initialiseManagerView() {
   document.querySelector('.manager-header')?.replaceWith(createHeader());
   initialiseHeader();
-  window.addEventListener('hashchange', () => { syncManagerTabs(); refreshHeaderRoute(); });
+  window.addEventListener('hashchange', () => {
+    syncManagerTabs();
+    refreshHeaderRoute();
+  });
   document.title = `${appName()} — Рабочее место менеджера`;
   const app = document.querySelector('[data-manager-app-name]');
   const user = document.querySelector('[data-manager-user]');
@@ -737,15 +740,18 @@ export function initialiseManagerView() {
     }
     renderCatalog();
   };
-  search?.addEventListener('input', () => { catalogSearchText = search.value; renderCatalog(); });
+  search?.addEventListener('input', () => {
+    catalogSearchText = search.value;
+    renderCatalog();
+  });
   document.getElementById('manager-tab-products')?.addEventListener('click', () => setMode('products'));
   document.getElementById('manager-tab-packaging')?.addEventListener('click', () => setMode('packaging'));
   document.getElementById('manager-proposal-submit')?.addEventListener('click', () => void submitProposal());
-  document.getElementById('manager-create-request')?.addEventListener('click', () => void openManagerRequestForm({type:managerCatalogAvailable ? 'price_change' : 'message'}).catch((error)=>setMessage('manager-message',error.message,'error',error)));
+  document.getElementById('manager-create-request')?.addEventListener('click', () => void openManagerRequestForm({ type: managerCatalogAvailable ? 'price_change' : 'message' }).catch ((error) => setMessage('manager-message', error.message, 'error', error)));
   document.addEventListener('crm-request-created', () => { void loadProposals(); });
   document.getElementById('manager-new-message')?.addEventListener('click', () => {
     document.getElementById('manager-message-form')?.reset();
-    setMessage('manager-message-error','');
+    setMessage('manager-message-error', '');
     document.getElementById('manager-message-dialog')?.showModal();
   });
   document.getElementById('manager-message-submit')?.addEventListener('click', () => void submitMessageCard());
@@ -776,6 +782,6 @@ export function initialiseManagerView() {
   window.addEventListener('pagehide', () => {
     clearPreviewRenderers();
     destroyFullscreenRenderer();
-  }, { once:true });
+  }, { once: true });
   void loadWorkspace();
 }

@@ -15,15 +15,15 @@ function reportPositions() {
   return [...rows].slice(0, 12).map((row) => {
     const product = selected(row, 'product_id');
     return {
-      product_id:product?.value || '',
-      product_name:product?.selectedOptions?.[0]?.textContent || '',
-      location_id:selected(row, 'location_id')?.value || '',
-      screen_id:selected(row, 'screen_id')?.value || '',
-      row_id:selected(row, 'row_id')?.value || '',
-      property:selected(row, 'property')?.value
+      product_id: product?.value || '',
+      product_name: product?.selectedOptions?.[0]?.textContent || '',
+      location_id: selected(row, 'location_id')?.value || '',
+      screen_id: selected(row, 'screen_id')?.value || '',
+      row_id: selected(row, 'row_id')?.value || '',
+      property: selected(row, 'property')?.value
         || (document.getElementById('manager-crm-dialog')?.open
           && document.getElementById('crm-preset')?.value === 'price_change' ? 'price_primary' : ''),
-      new_value:selected(row, 'value')?.value || ''
+      new_value: selected(row, 'value')?.value || ''
     };
   });
 }
@@ -33,23 +33,23 @@ export function managerErrorPayload(message, error = null, source = '') {
   const activeDetail = detail?.open ? detail.querySelector('#manager-request-body') : null;
   const request = error?.request || {};
   return {
-    message:short(error?.message || message, 1000),
-    stack:short(error?.stack || '', 6000),
-    page:window.location.pathname,
-    source:short(source, 160),
-    operation:short(document.getElementById('manager-crm-dialog')?.open
+    message: short(error?.message || message, 1000),
+    stack: short(error?.stack || '', 6000),
+    page: window.location.pathname,
+    source: short(source, 160),
+    operation: short(document.getElementById('manager-crm-dialog')?.open
       ? document.getElementById('crm-preset')?.value || source || 'Заявка'
       : source || 'Рабочее место менеджера', 120),
-    request:{
-      method:request.method || '',
-      path:request.path || '',
-      status:request.status ?? error?.status ?? null
+    request: {
+      method: request.method || '',
+      path: request.path || '',
+      status: request.status ?? error?.status ?? null
     },
-    preset:document.getElementById('manager-crm-dialog')?.open
+    preset: document.getElementById('manager-crm-dialog')?.open
       ? document.getElementById('crm-preset')?.value || '' : '',
-    proposal_id:activeDetail?.dataset.requestId || null,
-    positions:reportPositions(),
-    occurred_at:new Date().toISOString()
+    proposal_id: activeDetail?.dataset.requestId || null,
+    positions: reportPositions(),
+    occurred_at: new Date().toISOString()
   };
 }
 
@@ -69,15 +69,15 @@ export function attachManagerErrorAction(body, message, { error = null, source =
     status.textContent = '';
     try {
       const response = await fetch(ENDPOINT, {
-        method:'POST',credentials:'same-origin',cache:'no-store',
-        headers:{'Content-Type':'application/json'},
-        body:JSON.stringify(report)
+        method: 'POST', credentials: 'same-origin', cache: 'no-store',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(report)
       });
       if (!response.ok) throw new Error('Не удалось передать отчёт.');
       const result = await response.json();
       if (!Number.isSafeInteger(Number(result.id)) || Number(result.id) <= 0) throw new Error('Нет номера отчёта.');
       button.textContent = 'Отчёт отправлен';
-      status.textContent = 'Администратор получил заявку №'+result.id+'.';
+      status.textContent = 'Администратор получил заявку №' + result.id + '.';
       document.dispatchEvent(new CustomEvent('crm-request-created'));
     } catch {
       button.disabled = false;
@@ -85,7 +85,7 @@ export function attachManagerErrorAction(body, message, { error = null, source =
       status.textContent = 'Нет связи с сервером. Повторите отправку, когда связь восстановится.';
     }
   });
-  body.append(button,status);
+  body.append(button, status);
 }
 
 export function showManagerInlineError(target, error, source = '') {
@@ -100,7 +100,7 @@ export function showManagerInlineError(target, error, source = '') {
 export function installManagerGlobalErrorReporting(showToast) {
   if (installed) return;
   installed = true;
-  const present = (message,error,source) => {
+  const present = (message, error, source) => {
     const dialogs = [...document.querySelectorAll('dialog[open]')];
     const dialog = dialogs.at(-1);
     if (dialog) {
@@ -108,11 +108,11 @@ export function installManagerGlobalErrorReporting(showToast) {
       note.className = 'form-message';
       dialog.append(note);
       showManagerInlineError(note, error, source);
-    } else showToast(message, { severity:'error',persist:false,error,source });
+    } else showToast(message, { severity: 'error', persist: false, error, source });
   };
   window.addEventListener('error', (event) => {
     present('Произошла ошибка интерфейса.',
-      event.error || new Error(event.message || 'Ошибка'),short(event.filename || 'javascript',160));
+      event.error || new Error(event.message || 'Ошибка'), short(event.filename || 'javascript', 160));
   });
   window.addEventListener('unhandledrejection', (event) => {
     present('Не удалось выполнить действие.',

@@ -1,7 +1,7 @@
 // One PG LISTEN connection distributes transactional invalidations to web users.
 export function createRequestNotificationHub(pool, { resolveSession }) {
-  const subscribers=new Map();
-  let connection=null,closed=false,retry=null,heartbeat=null;
+  const subscribers = new Map();
+  let connection = null, closed = false, retry = null, heartbeat = null;
 
   function remove(subscription) {
     const clients = subscribers.get(subscription.username);
@@ -58,55 +58,61 @@ export function createRequestNotificationHub(pool, { resolveSession }) {
   }
 
   function scheduleRetry() {
-    if(closed||retry||!pool?.connect)return;
-    retry=setTimeout(()=>{retry=null;void connect();},5000);
+    if (closed || retry || !pool?.connect)return;
+    retry = setTimeout(() => {
+      retry = null;
+      void connect();
+    }, 5000);
     retry.unref?.();
   }
   async function connect() {
-    if(closed||connection||!pool?.connect)return;
+    if (closed || connection || !pool?.connect)return;
     let client;
     try {
-      client=await pool.connect();
+      client = await pool.connect();
       await client.query('LISTEN mira_request_notifications');
-      if(closed){client.release();return;}
-      connection=client;
-      client.on('notification',({channel,payload})=>{
-        if(channel!=='mira_request_notifications')return;
+      if (closed) {
+        client.release();
+        return;
+      }
+      connection = client;
+      client.on('notification', ({ channel, payload }) => {
+        if (channel !== 'mira_request_notifications')return;
         for (const subscription of subscribers.get(payload) || []) {
           write(subscription, 'event: changed\ndata: {}\n\n');
         }
       });
-      const lost=()=>{
-        if(connection!==client)return;
-        connection=null;
-        try{client.release();}catch{}
+      const lost = () => {
+        if (connection !== client)return;
+        connection = null;
+        try { client.release(); } catch{}
         scheduleRetry();
       };
-      client.on('error',lost);
-      client.on('end',lost);
-    }catch{
-      if(client)try{client.release();}catch{}
+      client.on('error', lost);
+      client.on('end', lost);
+    } catch{
+      if (client)try { client.release(); } catch{}
       scheduleRetry();
     }
   }
   function start() {
-    if(!heartbeat) {
-      heartbeat=setInterval(()=>{
+    if (!heartbeat) {
+      heartbeat = setInterval(() => {
         for (const clients of subscribers.values()) {
           for (const subscription of clients) void heartbeatSubscriber(subscription);
         }
-      },45000);
+      }, 45000);
       heartbeat.unref?.();
     }
     void connect();
   }
-  function subscribe(username,request,response) {
+  function subscribe(username, request, response) {
     response.status(200);
     response.set({
-      'Content-Type':'text/event-stream; charset=utf-8',
-      'Cache-Control':'no-cache, no-transform',
-      'X-Accel-Buffering':'no',
-      'Connection':'keep-alive'
+      'Content-Type': 'text/event-stream; charset=utf-8',
+      'Cache-Control': 'no-cache, no-transform',
+      'X-Accel-Buffering': 'no',
+      'Connection': 'keep-alive'
     });
     response.flushHeaders();
     const subscription = { username, request, response, checking: false };
@@ -120,12 +126,16 @@ export function createRequestNotificationHub(pool, { resolveSession }) {
     write(subscription, 'retry: 5000\n\n');
   }
   function close() {
-    closed=true;clearTimeout(retry);clearInterval(heartbeat);
+    closed = true; clearTimeout(retry); clearInterval(heartbeat);
     for (const clients of subscribers.values()) {
       for (const subscription of clients) disconnect(subscription);
     }
     subscribers.clear();
-    if(connection){const c=connection;connection=null;c.release();}
+    if (connection) {
+      const c = connection;
+      connection = null;
+      c.release();
+    }
   }
-  return {start,subscribe,close};
+  return { start, subscribe, close };
 }

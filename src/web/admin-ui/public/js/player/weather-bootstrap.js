@@ -210,10 +210,10 @@ export class PlayerWeatherRuntime {
         cache: 'no-store', credentials: 'include'
       }, WEATHER_REQUEST_TIMEOUT_MS, async (response) => {
         if (response.status === 204 || response.status === 401 || response.status === 403) {
-          return { status:response.status, body:null };
+          return { status: response.status, body: null };
         }
         if (!response.ok) throw new Error(`Weather HTTP ${response.status}`);
-        return { status:response.status, body:await response.json() };
+        return { status: response.status, body: await response.json() };
       });
       if (!isCurrent()) return;
       if (status === 204) {

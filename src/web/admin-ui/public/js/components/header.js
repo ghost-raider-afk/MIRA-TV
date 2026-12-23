@@ -175,7 +175,7 @@ function setHeaderSearchOpen(search, open) {
     input.value = '';
     input.removeAttribute('aria-invalid');
   }
-  if (open) requestAnimationFrame(() => input?.focus({ preventScroll:true }));
+  if (open) requestAnimationFrame(() => input?.focus({ preventScroll: true }));
 }
 
 function navigateFromHeaderSearch(search) {
@@ -222,7 +222,7 @@ function initialiseHeaderSearch(header) {
     if (event.key !== 'Escape') return;
     event.preventDefault();
     setHeaderSearchOpen(search, false);
-    trigger?.focus({ preventScroll:true });
+    trigger?.focus({ preventScroll: true });
   });
   document.addEventListener('pointerdown', (event) => {
     if (search.classList.contains('is-open') && !search.contains(event.target)) setHeaderSearchOpen(search, false);
@@ -253,7 +253,7 @@ export function refreshHeaderRoute(root = document) {
 
 export function createHeader() {
   const manager = state.session?.role === 'manager';
-  const { title, section } = manager ? { title:'Рабочее место менеджера', section:'manager-locations' } : navigationState();
+  const { title, section } = manager ? { title: 'Рабочее место менеджера', section: 'manager-locations' } : navigationState();
   document.title = `${appName()} — ${title}`;
   const header = document.createElement('header');
   header.className = 'app-header';

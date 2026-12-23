@@ -55,8 +55,8 @@ export function createPlayerRealtime({ store }) {
       device_timestamp: new Date().toISOString(),
       level, type, data
     };
-    void store.insertPlayerLogBatch(session.device_id, connectionBootId, [event]).catch((error) => {
-      logger.warn('TV connection diagnostic could not be persisted', { device_id:session.device_id, error });
+    void store.insertPlayerLogBatch(session.device_id, connectionBootId, [event]).catch ((error) => {
+      logger.warn('TV connection diagnostic could not be persisted', { device_id: session.device_id, error });
     });
   }
 
@@ -72,10 +72,10 @@ export function createPlayerRealtime({ store }) {
       if (screen.sockets.size === 0) {
         byScreen.delete(screen.id);
         recordConnection(session, 'connection.offline', {
-          close_code:Number(code) || 1006,
-          cause:socket.miraTerminationReason || (code === 1000 ? 'normal_close' : 'transport_closed'),
-          reason:String(reason || '').slice(0, 120),
-          uptime_ms:Math.max(0, Date.now() - Date.parse(socket.miraConnectedAt))
+          close_code: Number(code) || 1006,
+          cause: socket.miraTerminationReason || (code === 1000 ? 'normal_close' : 'transport_closed'),
+          reason: String(reason || '').slice(0, 120),
+          uptime_ms: Math.max(0, Date.now() - Date.parse(socket.miraConnectedAt))
         }, 'warn');
       }
       if (device.sockets.size === 0) byDevice.delete(device.id);
@@ -124,7 +124,7 @@ export function createPlayerRealtime({ store }) {
     const payload = {
       type: 'context.changed',
       revision: revisionText,
-      ...(forceRender ? { force_render:true } : {})
+      ...(forceRender ? { force_render: true } : {})
     };
     let sent = 0;
     for (const socket of sockets) {
@@ -163,13 +163,13 @@ export function createPlayerRealtime({ store }) {
     let sent = 0;
     for (const socket of sockets || []) {
       if (send(socket, {
-        type:'context.changed',
-        revision:state.revision,
-        force_reprovision:state.commandId
+        type: 'context.changed',
+        revision: state.revision,
+        force_reprovision: state.commandId
       })) sent += 1;
     }
     if (sent > 0) state.deliveredAt = new Date().toISOString();
-    return { command_id:state.commandId, delivered:sent > 0, connections:sent };
+    return { command_id: state.commandId, delivered: sent > 0, connections: sent };
   }
 
   function reprovisionStatus(screenId, commandId) {
@@ -179,13 +179,13 @@ export function createPlayerRealtime({ store }) {
     const state = reprovisionByScreen.get(id);
     if (!state || state.commandId !== command) return null;
     return {
-      command_id:state.commandId,
-      revision:state.revision,
-      status:state.completedAt ? 'completed' : state.acknowledgedAt ? 'acknowledged' : state.deliveredAt ? 'delivered' : 'pending',
-      requested_at:state.requestedAt,
-      delivered_at:state.deliveredAt,
-      acknowledged_at:state.acknowledgedAt,
-      completed_at:state.completedAt
+      command_id: state.commandId,
+      revision: state.revision,
+      status: state.completedAt ? 'completed' : state.acknowledgedAt ? 'acknowledged' : state.deliveredAt ? 'delivered' : 'pending',
+      requested_at: state.requestedAt,
+      delivered_at: state.deliveredAt,
+      acknowledged_at: state.acknowledgedAt,
+      completed_at: state.completedAt
     };
   }
 
@@ -206,7 +206,7 @@ export function createPlayerRealtime({ store }) {
     if (!sockets) return 0;
     let sent = 0;
     for (const socket of sockets) {
-      if (send(socket, { type:'preview.request' })) sent += 1;
+      if (send(socket, { type: 'preview.request' })) sent += 1;
     }
     return sent;
   }
@@ -280,7 +280,7 @@ export function createPlayerRealtime({ store }) {
     screenPreviews.set(id, preview);
     const reprovision = reprovisionByScreen.get(id);
     if (reprovision?.acknowledgedAt && !reprovision.completedAt) reprovision.completedAt = updatedAt;
-    return { content_type:type, updated_at:updatedAt, etag:preview.etag, bytes:preview.buffer.length };
+    return { content_type: type, updated_at: updatedAt, etag: preview.etag, bytes: preview.buffer.length };
   }
 
   function screenPreview(screenId) {
@@ -293,7 +293,7 @@ export function createPlayerRealtime({ store }) {
       content_type: preview.contentType,
       updated_at: preview.updatedAt,
       etag: preview.etag,
-      bytes:preview.buffer.length
+      bytes: preview.buffer.length
     } : null;
   }
 
@@ -308,7 +308,7 @@ export function createPlayerRealtime({ store }) {
 
   function revokeScreen(screenId) {
     const sockets = byScreen.get(Number(screenId));
-    for (const socket of sockets ? [...sockets] : []) send(socket, { type:'device.revoked' });
+    for (const socket of sockets ? [...sockets] : []) send(socket, { type: 'device.revoked' });
     return disconnectScreen(screenId);
   }
 
@@ -367,8 +367,8 @@ export function createPlayerRealtime({ store }) {
           ws.on('error', (error) => {
             ws.miraTerminationReason = 'websocket_server_error';
             logger.warn('TV WebSocket transport error', {
-              device_id:session.device_id,
-              code:String(error?.code || 'unknown').slice(0, 40)
+              device_id: session.device_id,
+              code: String(error?.code || 'unknown').slice(0, 40)
             });
             ws.terminate();
           });
@@ -386,33 +386,33 @@ export function createPlayerRealtime({ store }) {
                          Number.isSafeInteger(message.seq) && message.seq > 0) {
                 // App-level acknowledgement proves the same live WS can
                 // exchange messages, not just that HTTP fallback still works.
-                send(ws, { type:'health.ack', seq:message.seq });
+                send(ws, { type: 'health.ack', seq: message.seq });
               }
             } catch {}
           });
           add(session, ws);
-          send(ws, { type: 'ready', screen_id: session.screen_id, transport_health_protocol:1 });
+          send(ws, { type: 'ready', screen_id: session.screen_id, transport_health_protocol: 1 });
           const screenId = Number(session.screen_id);
           pruneReprovision(screenId);
           const reprovision = reprovisionByScreen.get(screenId);
           if (reprovision && !reprovision.acknowledgedAt) {
             if (send(ws, {
-              type:'context.changed',
-              revision:reprovision.revision,
-              force_reprovision:reprovision.commandId
+              type: 'context.changed',
+              revision: reprovision.revision,
+              force_reprovision: reprovision.commandId
             })) reprovision.deliveredAt = new Date().toISOString();
             return;
           }
           if (forceRenderOnNextConnect.has(screenId)) {
             const revision = forceRenderOnNextConnect.get(screenId) || '';
             forceRenderOnNextConnect.delete(screenId);
-            if (!send(ws, { type:'context.changed', revision, force_render:true })) {
+            if (!send(ws, { type: 'context.changed', revision, force_render: true })) {
               forceRenderOnNextConnect.set(screenId, revision);
             }
             return;
           }
           const forcePreview = previewOnNextConnect.delete(screenId);
-          if (forcePreview || !screenPreviews.has(screenId)) send(ws, { type:'preview.request' });
+          if (forcePreview || !screenPreviews.has(screenId)) send(ws, { type: 'preview.request' });
         });
       } catch {
         socket.destroy();

@@ -73,17 +73,17 @@ export function createPlayerMetricsRepository(pool) {
          ORDER BY screen_id, sampled_at DESC, id DESC`
       );
       return rows.map((row) => ({
-        screen_id:Number(row.screen_id),
-        device_id:Number(row.device_id),
-        sampled_at:row.sampled_at instanceof Date ? row.sampled_at.toISOString() : String(row.sampled_at),
-        server_received_at:row.server_received_at instanceof Date ? row.server_received_at.toISOString() : String(row.server_received_at),
-        fps_avg:row.fps_avg === null ? null : Number(row.fps_avg),
-        player_load_percent:row.player_load_percent === null ? null : Number(row.player_load_percent),
-        js_heap_used_bytes:row.js_heap_used_bytes === null ? null : Number(row.js_heap_used_bytes),
-        memory_mb:row.js_heap_used_bytes === null ? null : Number(row.js_heap_used_bytes) / 1048576,
-        device_memory_gb:row.device_memory_gb === null ? null : Number(row.device_memory_gb),
-        hardware_concurrency:row.hardware_concurrency === null ? null : Number(row.hardware_concurrency),
-        uptime_seconds:row.uptime_seconds === null ? null : Number(row.uptime_seconds)
+        screen_id: Number(row.screen_id),
+        device_id: Number(row.device_id),
+        sampled_at: row.sampled_at instanceof Date ? row.sampled_at.toISOString() : String(row.sampled_at),
+        server_received_at: row.server_received_at instanceof Date ? row.server_received_at.toISOString() : String(row.server_received_at),
+        fps_avg: row.fps_avg === null ? null : Number(row.fps_avg),
+        player_load_percent: row.player_load_percent === null ? null : Number(row.player_load_percent),
+        js_heap_used_bytes: row.js_heap_used_bytes === null ? null : Number(row.js_heap_used_bytes),
+        memory_mb: row.js_heap_used_bytes === null ? null : Number(row.js_heap_used_bytes) / 1048576,
+        device_memory_gb: row.device_memory_gb === null ? null : Number(row.device_memory_gb),
+        hardware_concurrency: row.hardware_concurrency === null ? null : Number(row.hardware_concurrency),
+        uptime_seconds: row.uptime_seconds === null ? null : Number(row.uptime_seconds)
       }));
     },
 

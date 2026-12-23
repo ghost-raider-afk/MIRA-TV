@@ -94,10 +94,10 @@ function defaultWeather() {
 
 function defaultMedia() {
   return {
-    source_url:'',
-    fit:'contain',
-    position_x_percent:50,
-    position_y_percent:50
+    source_url: '',
+    fit: 'contain',
+    position_x_percent: 50,
+    position_y_percent: 50
   };
 }
 
@@ -222,7 +222,7 @@ function mutateWeather(state, id, mutate) {
 function mutateMedia(state, id, mutate) {
   const next = structuredClone(elementById(state, id)?.media || defaultMedia());
   mutate(next);
-  patch(state, id, { media:next });
+  patch(state, id, { media: next });
 }
 
 function section(title, description = '') {
@@ -619,7 +619,7 @@ function mediaSettings(state, element, options) {
   const media = element.media || defaultMedia();
   const block = section(typeLabel(element.type), 'Изображение для сцены TV Player');
 
-  const file = input('file', null, { accept:'image/png,image/jpeg,image/webp' });
+  const file = input('file', null, { accept: 'image/png,image/jpeg,image/webp' });
   const upload = document.createElement('button');
   upload.type = 'button';
   upload.className = 'button button-secondary';
@@ -648,12 +648,12 @@ function mediaSettings(state, element, options) {
 
   const grid = document.createElement('div');
   grid.className = 'compact-form-grid';
-  const fit = select(media.fit, [['contain','Вписать'],['cover','Заполнить'],['fill','Растянуть']]);
+  const fit = select(media.fit, [['contain', 'Вписать'], ['cover', 'Заполнить'], ['fill', 'Растянуть']]);
   bind(fit, 'change', () => mutateMedia(state, element.id, (next) => { next.fit = fit.value; }), options);
   grid.append(label('Вписывание', fit));
 
-  for (const [caption,key] of [['Позиция X, %','position_x_percent'],['Позиция Y, %','position_y_percent']]) {
-    const control = input('number', media[key], { min:0,max:100,step:1 });
+  for (const [caption, key] of [['Позиция X, %', 'position_x_percent'], ['Позиция Y, %', 'position_y_percent']]) {
+    const control = input('number', media[key], { min: 0, max: 100, step: 1 });
     bind(control, 'input', () => mutateMedia(state, element.id, (next) => { next[key] = numberValue(control, 50); }), options);
     grid.append(label(caption, control));
   }
@@ -876,8 +876,8 @@ function inspectorGroups(element, sections) {
   }
   if (element.type === 'weather') {
     return [
-      ['Трансформация', sections.slice(0,1), true],
-      ['Погода', sections.slice(1,3), true],
+      ['Трансформация', sections.slice(0, 1), true],
+      ['Погода', sections.slice(1, 3), true],
       ['Типографика', sections.slice(3), true]
     ];
   }

@@ -15,8 +15,8 @@ const SERVER_EVENT = (entry) =>
 
 function formatter(timeZone) {
   return new Intl.DateTimeFormat('en-GB', {
-    timeZone, year:'numeric', month:'2-digit', day:'2-digit',
-    hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'
+    timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   });
 }
 
@@ -84,14 +84,14 @@ function overlapMs(start, end, windows) {
 
 function eventTime(entry) {
   const received = Date.parse(entry.server_received_at);
-  if (SERVER_EVENT(entry)) return { ms:received, clock:'server' };
+  if (SERVER_EVENT(entry)) return { ms: received, clock: 'server' };
   const device = Date.parse(entry.device_timestamp);
   // Device clocks can be wrong and queued logs may arrive hours after an outage.
   if (Number.isFinite(device) && device <= received + 5 * 60000 &&
       device >= received - 30 * 86400000) {
-    return { ms:device, clock: 'TV' };
+    return { ms: device, clock: 'TV' };
   }
-  return { ms:received, clock: 'server (TV clock unavailable/unreliable)' };
+  return { ms: received, clock: 'server (TV clock unavailable/unreliable)' };
 }
 
 function sanitized(value, maxLength = 180) {
@@ -110,18 +110,18 @@ function reason(entry) {
   const cause = entry.metadata?.cause;
   switch (cause) {
     case 'server_shutdown':
-      return { verdict:'ПОДТВЕРЖДЕНО: остановка сервера', operational:false };
+      return { verdict: 'ПОДТВЕРЖДЕНО: остановка сервера', operational: false };
     case 'admin_revoked':
     case 'admin_unbind':
-      return { verdict:'ПОДТВЕРЖДЕНО: отключение администратором', operational:false };
+      return { verdict: 'ПОДТВЕРЖДЕНО: отключение администратором', operational: false };
     case 'normal_close':
-      return { verdict:'Штатное закрытие WebSocket (не подтверждает сетевую аварию)', operational:false };
+      return { verdict: 'Штатное закрытие WebSocket (не подтверждает сетевую аварию)', operational: false };
     case 'heartbeat_timeout':
-      return { verdict:'Нет ответа на heartbeat: возможен обрыв сети, зависание браузера или перегрузка ТВ', operational:true };
+      return { verdict: 'Нет ответа на heartbeat: возможен обрыв сети, зависание браузера или перегрузка ТВ', operational: true };
     case 'heartbeat_send_failed':
-      return { verdict:'Сервер не смог отправить heartbeat; причина транспорта не подтверждена', operational:true };
+      return { verdict: 'Сервер не смог отправить heartbeat; причина транспорта не подтверждена', operational: true };
     default:
-      return { verdict:'Транспорт WebSocket разорван; точная причина (TV/сеть/прокси/сервер) неизвестна', operational:true };
+      return { verdict: 'Транспорт WebSocket разорван; точная причина (TV/сеть/прокси/сервер) неизвестна', operational: true };
   }
 }
 
@@ -143,7 +143,7 @@ export function buildConnectionSelfTest({
   const end = Date.parse(until);
   const annotated = (events || []).map((entry) => {
     const clock = eventTime(entry);
-    return { ...entry, at:clock.ms, clock:clock.clock };
+    return { ...entry, at: clock.ms, clock: clock.clock };
   }).filter((entry) => Number.isFinite(entry.at))
     .sort((a, b) => a.at - b.at || Number(a.seq || 0) - Number(b.seq || 0));
   const workingEvents = annotated.filter((event) => included(event.at, windows));
@@ -155,14 +155,14 @@ export function buildConnectionSelfTest({
   let pending = null;
   for (const event of serverEvents) {
     if (event.event_type === 'connection.offline') {
-      if (pending) incidents.push({ start:pending, finish:null, gap:true });
+      if (pending) incidents.push({ start: pending, finish: null, gap: true });
       pending = event;
     } else if (event.event_type === 'connection.online' && pending) {
-      incidents.push({ start:pending, finish:event, gap:false });
+      incidents.push({ start: pending, finish: event, gap: false });
       pending = null;
     }
   }
-  if (pending) incidents.push({ start:pending, finish:null, gap:true });
+  if (pending) incidents.push({ start: pending, finish: null, gap: true });
 
   const impacted = incidents.map((incident) => ({
     ...incident,

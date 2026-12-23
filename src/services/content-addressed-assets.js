@@ -14,7 +14,7 @@ const assetOperations = new Map();
 
 async function withAssetOperation(file, work) {
   const previous = assetOperations.get(file) || Promise.resolve();
-  const current = previous.catch(() => undefined).then(work);
+  const current = previous.catch (() => undefined).then(work);
   assetOperations.set(file, current);
   try { return await current; }
   finally {
@@ -85,7 +85,7 @@ export async function writeContentAsset(bytes, { extension, config }) {
         await writeFile(temporary, bytes, { mode: 0o640 });
         await rename(temporary, descriptor.target);
       } catch (error) {
-        await unlink(temporary).catch(() => undefined);
+        await unlink(temporary).catch (() => undefined);
         if (!await renewExistingAsset(descriptor.target)) throw error;
       }
     }
@@ -98,12 +98,12 @@ export async function commitContentAssetTemporary(temporary, { hash, extension, 
   await mkdir(descriptor.directory, { recursive: true, mode: 0o770 });
   return withAssetOperation(descriptor.target, async () => {
     if (await renewExistingAsset(descriptor.target)) {
-      await unlink(temporary).catch(() => undefined);
+      await unlink(temporary).catch (() => undefined);
     } else {
       try {
         await rename(temporary, descriptor.target);
       } catch (error) {
-        await unlink(temporary).catch(() => undefined);
+        await unlink(temporary).catch (() => undefined);
         if (!await renewExistingAsset(descriptor.target)) throw error;
       }
     }

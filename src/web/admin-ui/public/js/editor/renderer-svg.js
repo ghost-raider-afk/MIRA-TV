@@ -39,7 +39,7 @@ function priceMarkup(value, x, baseline, scale, toneColor, typography, priceFont
   const wholeSize = baseSize * fontScale;
   const centsSize = wholeSize * (14 / 27);
   const centsLift = wholeSize * (16 / 27);
-  const attributes = textAttributes({ size: wholeSize, weight: 700, fill: toneColor, anchor: 'end', fontFamily:typography?.family }, typography);
+  const attributes = textAttributes({ size: wholeSize, weight: 700, fill: toneColor, anchor: 'end', fontFamily: typography?.family }, typography);
   if (!parts) return `<text x="${x}" y="${baseline}" class="${className}" ${attributes}>—</text>`;
   return `<text x="${x}" y="${baseline}" class="${className}" ${attributes}>${escapeXml(parts.whole)}<tspan class="cents" dy="${-centsLift}" font-size="${centsSize}" font-weight="700" fill="${centsColor}">${escapeXml(parts.cents)}</tspan></text>`;
 }
@@ -66,7 +66,7 @@ function promotionShapePath(shape, x, top, width, height, notch) {
 }
 
 function promotionMarkup(line, x, box, scale, typography, textBaseline, settings = {}) {
-  if (!line.promotion || !line.promotionText) return { markup:'', width:0 };
+  if (!line.promotion || !line.promotionText) return { markup: '', width: 0 };
   const fontScale = TV1_REFERENCE_SCALE * scale;
   const text = truncateText(line.promotionText, 12);
   const width = Math.min(143 * fontScale, Math.max(75 * fontScale, ([...text].length * 9.8 + 26) * fontScale));
@@ -78,7 +78,7 @@ function promotionMarkup(line, x, box, scale, typography, textBaseline, settings
   const top = Math.min(maxTop, Math.max(minTop, preferredTop));
   const textY = top + 20.3 * fontScale;
   const notch = 9.9 * fontScale;
-  const shapeKey = ['base','capsule','cut','chevron','tag'].includes(settings.promotion_badge_shape)
+  const shapeKey = ['base', 'capsule', 'cut', 'chevron', 'tag'].includes(settings.promotion_badge_shape)
     ? settings.promotion_badge_shape
     : 'base';
   const shape = promotionShapePath(shapeKey, x, top, width, height, notch);
@@ -96,7 +96,7 @@ function promotionMarkup(line, x, box, scale, typography, textBaseline, settings
 
   return {
     width,
-    markup:`<defs><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><path d="${shape}"/></clipPath></defs>
+    markup: `<defs><clipPath id="${clipId}" clipPathUnits="userSpaceOnUse"><path d="${shape}"/></clipPath></defs>
     <g class="promotion-badge" data-promotion-badge-shape="${shapeKey}">
       <path d="${shape}" fill="url(#mira-promo-badge-depth)" stroke="rgba(255,255,255,.30)" stroke-width="${Math.max(.7,.85 * fontScale)}"/>
       <rect x="${x}" y="${top}" width="${width}" height="${height * .48}" fill="url(#mira-promo-badge-bevel)" clip-path="url(#${clipId})" pointer-events="none"/>
@@ -150,7 +150,7 @@ function sectionMarkup(line, box, horizontal, palette, scale, typography, themeI
         : palette.accent;
   const radius = themeId === 'chalk' ? 3 : themeId === 'legacy' ? 5 : 7;
   const stroke = themeId === 'chalk' ? ' stroke="#F4E7B0" stroke-opacity=".20" stroke-width="1"' : '';
-  const titleAttributes = textAttributes({ size: (readable ? 32 : 28) * fontScale, weight: 800, fill: palette.sectionText, letterSpacing: 0.3, fontFamily:typography?.family }, typography);
+  const titleAttributes = textAttributes({ size: (readable ? 32 : 28) * fontScale, weight: 800, fill: palette.sectionText, letterSpacing: 0.3, fontFamily: typography?.family }, typography);
   const titleText = `<text x="${titleX}" y="${baseline}" class="section-title" ${titleAttributes}>${escapeXml(truncateText(title, maximumCharacters))}</text>`;
   const clipId = `mira-section-title-clip-${Math.round(box.top * 10)}-${Math.round(horizontal.left * 10)}`;
   const titleMarkup = line.showPriceLabels
@@ -186,7 +186,7 @@ function itemMarkup(line, box, horizontal, palette, scale, typography, settings,
   const metaFont = themeTypography.meta || typography;
   const priceFont = themeTypography.price || typography;
   const promotion = priceOnlyPromotion
-    ? { markup:'', width:0 }
+    ? { markup: '', width: 0 }
     : promotionMarkup(line, nameX, box, scale, itemFont, nameBaseline, settings);
   const itemNameX = nameX + (promotion.width ? promotion.width + 11 * fontScale : 0);
   const textRight = readable && Number.isFinite(horizontal.textRight)
@@ -270,8 +270,8 @@ export function buildTableSvg(model, lines, layout = buildMenuRenderLayout(model
     const lineHorizontal = layout.horizontals?.[index] || horizontal;
     if (line.kind === 'section') {
       const sectionLine = readable
-        ? { ...line, showPriceLabels:line.sectionType !== 'packaging' && lineHorizontal.fullWidth !== true }
-        : { ...line, showPriceLabels:line.sectionType !== 'packaging' && line.showPriceLabels === true };
+        ? { ...line, showPriceLabels: line.sectionType !== 'packaging' && lineHorizontal.fullWidth !== true }
+        : { ...line, showPriceLabels: line.sectionType !== 'packaging' && line.showPriceLabels === true };
       return sectionMarkup(sectionLine, box, lineHorizontal, palette, scale, themeTypography.section || typography, themeId, layout.styleId, model.settings);
     }
     if (line.kind === 'packaging') return packagingMarkup(line, box, lineHorizontal, palette, scale, typography, layout.priceFontSizePt, themeId, themeStyle, themeTypography);

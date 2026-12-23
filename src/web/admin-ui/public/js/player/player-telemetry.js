@@ -11,10 +11,10 @@ function bootId() {
 
 function publicLogRecord(record) {
   return {
-    seq:record.seq, level:record.level, type:record.type,
-    revision:record.revision || '',
-    device_timestamp:record.device_timestamp || null,
-    data:record.data || {}
+    seq: record.seq, level: record.level, type: record.type,
+    revision: record.revision || '',
+    device_timestamp: record.device_timestamp || null,
+    data: record.data || {}
   };
 }
 
@@ -48,19 +48,19 @@ export function createPlayerTelemetry({ getRevision, getRuntime } = {}) {
   function log(type, data = {}, level = 'info') {
     const runtime = getRuntime();
     const event = {
-      boot_id:currentBootId, seq:++sequence, level, type,
-      revision:getRevision() || '',
-      device_timestamp:new Date().toISOString(), data
+      boot_id: currentBootId, seq: ++sequence, level, type,
+      revision: getRevision() || '',
+      device_timestamp: new Date().toISOString(), data
     };
     writes += 1;
     dirty = true;
     writeGeneration += 1;
     void appendPlayerLog(event, {
-      maxEntries:runtime.logMaxEntries, maxBytes:runtime.logMaxBytes
+      maxEntries: runtime.logMaxEntries, maxBytes: runtime.logMaxBytes
     }).then(() => {
       // The record may have been written after an earlier empty read.
       dirty = true;
-    }).catch(() => undefined).finally(() => {
+    }).catch (() => undefined).finally(() => {
       writes -= 1;
       scheduleFlush(250);
     });
@@ -68,15 +68,15 @@ export function createPlayerTelemetry({ getRevision, getRuntime } = {}) {
 
   function reportDiagnostic(type, data = {}, level = 'warn') {
     const event = {
-      seq:++diagnosticSequence, level, type, revision:getRevision() || '',
-      device_timestamp:new Date().toISOString(), data
+      seq: ++diagnosticSequence, level, type, revision: getRevision() || '',
+      device_timestamp: new Date().toISOString(), data
     };
     // Direct error evidence remains available if IndexedDB itself is broken.
     void fetchWithTimeout('/api/device/player-logs', {
-      method:'POST', credentials:'include', cache:'no-store',
-      headers:{ 'content-type':'application/json' },
-      body:JSON.stringify({ boot_id:diagnosticBootId, events:[event] })
-    }, LOG_REQUEST_TIMEOUT_MS).catch(() => undefined);
+      method: 'POST', credentials: 'include', cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ boot_id: diagnosticBootId, events: [event] })
+    }, LOG_REQUEST_TIMEOUT_MS).catch (() => undefined);
   }
 
   function flushLogs() {
@@ -96,9 +96,9 @@ export function createPlayerTelemetry({ getRevision, getRuntime } = {}) {
         const batchBootId = pending[0].boot_id;
         const batch = pending.filter((record) => record.boot_id === batchBootId);
         const acceptedThrough = await fetchWithTimeout('/api/device/player-logs', {
-          method:'POST', credentials:'include', cache:'no-store',
-          headers:{ 'content-type':'application/json' },
-          body:JSON.stringify({ boot_id:batchBootId, events:batch.map(publicLogRecord) })
+          method: 'POST', credentials: 'include', cache: 'no-store',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ boot_id: batchBootId, events: batch.map(publicLogRecord) })
         }, LOG_REQUEST_TIMEOUT_MS, async (response) => {
           if (response.status === 401 || response.status === 403) return null;
           if (!response.ok) throw new Error('Player log upload failed: HTTP ' + response.status);
@@ -110,10 +110,10 @@ export function createPlayerTelemetry({ getRevision, getRuntime } = {}) {
         const lastSeq = Math.max(...batch.map((record) => record.seq));
         if (!Number.isSafeInteger(acknowledged) || acknowledged < firstSeq) return;
         // A server response must never delete events outside this upload.
-        await acknowledgePlayerLogs(batchBootId, Math.min(acknowledged,lastSeq));
+        await acknowledgePlayerLogs(batchBootId, Math.min(acknowledged, lastSeq));
       }
       continueBatch = true;
-    })().catch(() => undefined).finally(() => {
+    })().catch (() => undefined).finally(() => {
       flushPromise = null;
       // Preserve the queue on failure. Retry on the existing next sync,
       // reconnect or new event; no permanent background polling is added.

@@ -112,8 +112,15 @@ function editProduct(product) {
 
 async function deleteProduct(product) {
   if (!window.confirm(`Переместить продукцию «${product.name}» в корзину?`)) return false;
-  try { await api.delete(`${API.products}/${product.id}`); await loadCatalog(); return true; }
-  catch (error) { setMessage('product-message', error.message); return false; }
+  try {
+    await api.delete(`${API.products}/${product.id}`);
+    await loadCatalog();
+    return true;
+  }
+  catch (error) {
+    setMessage('product-message', error.message);
+    return false;
+  }
 }
 
 function downloadCsv(csv) {
@@ -167,7 +174,10 @@ function editPackaging(item) {
 
 async function deletePackaging(item) {
   if (!window.confirm(`Удалить тару «${item.name}»?`)) return;
-  try { await api.delete(`${API.packaging}/${item.id}`); await loadCatalog(); }
+  try {
+    await api.delete(`${API.packaging}/${item.id}`);
+    await loadCatalog();
+  }
   catch (error) { setMessage('packaging-message', error.message); }
 }
 
@@ -177,7 +187,7 @@ export function initialiseCatalog() {
   if (!(productForm instanceof HTMLFormElement) || !(packagingForm instanceof HTMLFormElement)) return;
 
   openProductDetails = initialiseProductDetails({ onEdit: editProduct, onDelete: deleteProduct, onChange: loadCatalog });
-  void loadCatalog().catch((error) => setMessage('product-message', error.message));
+  void loadCatalog().catch ((error) => setMessage('product-message', error.message));
   initialiseProductImport({
     onApplied: async () => {
       resetProductForm();
@@ -199,9 +209,15 @@ export function initialiseCatalog() {
     openCatalogDialog('packaging-dialog');
     requestAnimationFrame(() => element('packaging-name')?.focus());
   });
-  element('cancel-product-edit')?.addEventListener('click', () => { resetProductForm(); closeCatalogDialog('product-dialog'); });
-  element('cancel-packaging-edit')?.addEventListener('click', () => { resetPackagingForm(); closeCatalogDialog('packaging-dialog'); });
-  for (const id of ['product-dialog','packaging-dialog']) {
+  element('cancel-product-edit')?.addEventListener('click', () => {
+    resetProductForm();
+    closeCatalogDialog('product-dialog');
+  });
+  element('cancel-packaging-edit')?.addEventListener('click', () => {
+    resetPackagingForm();
+    closeCatalogDialog('packaging-dialog');
+  });
+  for (const id of ['product-dialog', 'packaging-dialog']) {
     catalogDialog(id)?.addEventListener('click', (event) => {
       if (event.target === event.currentTarget) {
         if (id === 'product-dialog') resetProductForm(); else resetPackagingForm();

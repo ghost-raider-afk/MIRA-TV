@@ -7,10 +7,10 @@ export function createEditorRow(kind) {
   return {
     id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
     kind,
-    column:'left',
+    column: 'left',
     enabled: true,
     ...(kind === 'section'
-      ? { name: 'Новый раздел', section_type:'products' }
+      ? { name: 'Новый раздел', section_type: 'products' }
       : kind === 'item'
         ? { product_id: '', promotion: false, promotion_text: '' }
         : { packaging_id: '' })
@@ -44,7 +44,7 @@ function activeRecords(records, selectedId) {
   return records
     .filter((item) => item.active || Number(item.id) === Number(selectedId))
     .slice()
-    .sort((left, right) => String(left.name || '').localeCompare(String(right.name || ''), 'ru', { sensitivity:'base' }));
+    .sort((left, right) => String(left.name || '').localeCompare(String(right.name || ''), 'ru', { sensitivity: 'base' }));
 }
 
 function choiceControl({
@@ -241,8 +241,8 @@ function rowColumnControl(editorState, row, options) {
   shell.setAttribute('role', 'group');
   shell.setAttribute('aria-label', 'Расположение строки');
   const choices = row.kind === 'section'
-    ? [['left','←','Левая колонка'], ['full','↔','На всю ширину'], ['right','→','Правая колонка']]
-    : [['left','←','Левая колонка'], ['right','→','Правая колонка']];
+    ? [['left', '←', 'Левая колонка'], ['full', '↔', 'На всю ширину'], ['right', '→', 'Правая колонка']]
+    : [['left', '←', 'Левая колонка'], ['right', '→', 'Правая колонка']];
   const current = row.kind === 'section' && row.column === 'full'
     ? 'full'
     : row.column === 'right' ? 'right' : 'left';
@@ -302,7 +302,7 @@ function sectionInlineControl(editorState, row, options) {
   type.addEventListener('focus', () => activateRow(editorState, row.id, options));
   type.addEventListener('change', () => {
     options.onBeforeMutate?.();
-    updateRow(editorState, row.id, { section_type:type.value });
+    updateRow(editorState, row.id, { section_type: type.value });
     options.onVisualChange?.();
   });
 
@@ -321,16 +321,16 @@ function sectionInlineControl(editorState, row, options) {
 
 function itemInlineControl(editorState, row, options) {
   return choiceControl({
-    records:options.products,
-    selectedId:row.product_id,
-    placeholder:'Выберите продукцию',
-    ariaLabel:'Продукция из общей базы',
-    datasetName:'previewProductSelect',
-    className:'editor-preview-product-choice',
-    optionMeta:(item) => [item.producer, item.strength].filter(Boolean).join(' · '),
-    onOpen:() => activateRow(editorState, row.id, options),
-    onChange:(value) => {
-      updateRow(editorState, row.id, { product_id:value });
+    records: options.products,
+    selectedId: row.product_id,
+    placeholder: 'Выберите продукцию',
+    ariaLabel: 'Продукция из общей базы',
+    datasetName: 'previewProductSelect',
+    className: 'editor-preview-product-choice',
+    optionMeta: (item) => [item.producer, item.strength].filter(Boolean).join(' · '),
+    onOpen: () => activateRow(editorState, row.id, options),
+    onChange: (value) => {
+      updateRow(editorState, row.id, { product_id: value });
       options.onVisualChange?.();
     }
   });
@@ -343,15 +343,15 @@ function packagingInlineControls(editorState, rowIds, options) {
     const row = editorState.rows.find((item) => item.id === rowId);
     if (!row) return;
     const choice = choiceControl({
-      records:options.packaging,
-      selectedId:row.packaging_id,
-      placeholder:'Выберите тару',
-      ariaLabel:`Тара из общей базы, позиция ${index + 1}`,
-      datasetName:'previewPackagingSelect',
-      className:'editor-preview-packaging-choice',
-      onOpen:() => activateRow(editorState, row.id, options),
-      onChange:(value) => {
-        updateRow(editorState, row.id, { packaging_id:value });
+      records: options.packaging,
+      selectedId: row.packaging_id,
+      placeholder: 'Выберите тару',
+      ariaLabel: `Тара из общей базы, позиция ${index + 1}`,
+      datasetName: 'previewPackagingSelect',
+      className: 'editor-preview-packaging-choice',
+      onOpen: () => activateRow(editorState, row.id, options),
+      onChange: (value) => {
+        updateRow(editorState, row.id, { packaging_id: value });
         options.onVisualChange?.();
       }
     });
@@ -556,15 +556,15 @@ function tableEditorGroups(editorState, readable = false) {
   for (let index = 0; index < visible.length; index += 1) {
     const row = visible[index];
     if (readable || row.kind !== 'packaging') {
-      groups.push({ kind:row.kind, rows:[row] });
+      groups.push({ kind: row.kind, rows: [row] });
       continue;
     }
     const next = visible[index + 1];
     if (next?.kind === 'packaging') {
-      groups.push({ kind:'packaging', rows:[row, next] });
+      groups.push({ kind: 'packaging', rows: [row, next] });
       index += 1;
     } else {
-      groups.push({ kind:'packaging', rows:[row] });
+      groups.push({ kind: 'packaging', rows: [row] });
     }
   }
   return groups;
@@ -579,12 +579,12 @@ function tableEditorPositions(groups) {
       const position = Math.max(...cursors);
       cursors[0] = position + 1;
       cursors[1] = position + 1;
-      return { row:position, column:'full' };
+      return { row: position, column: 'full' };
     }
     const column = row?.column === 'right' ? 1 : 0;
     const position = cursors[column];
     cursors[column] += 1;
-    return { row:position, column };
+    return { row: position, column };
   });
 }
 
@@ -660,7 +660,7 @@ export function renderTableEditorRows(editorState, {
   styleSelect.value = editorState.settings?.table_style || 'legacy';
   styleSelect.addEventListener('change', () => {
     onBeforeMutate?.();
-    editorState.settings = { ...(editorState.settings || {}), table_style:styleSelect.value };
+    editorState.settings = { ...(editorState.settings || {}), table_style: styleSelect.value };
     onStructureChange?.();
   });
   styleLabel.append(styleCaption, styleSelect);
@@ -669,7 +669,7 @@ export function renderTableEditorRows(editorState, {
   const toolbarLabel = document.createElement('span');
   toolbarLabel.textContent = 'Добавить';
   toolbar.append(toolbarLabel);
-  for (const [label, kind] of [['Раздел','section'],['Продукт','item'],['Тара','packaging']]) {
+  for (const [label, kind] of [['Раздел', 'section'], ['Продукт', 'item'], ['Тара', 'packaging']]) {
     const add = document.createElement('button');
     add.type = 'button';
     add.className = 'scene-table-editor-add';
@@ -700,7 +700,7 @@ export function renderTableEditorRows(editorState, {
     onBeforeMutate,
     onVisualChange,
     onStructureChange,
-    editorTarget:target
+    editorTarget: target
   };
 
   const readable = String(editorState.settings?.table_style || 'legacy') === 'readable';
@@ -708,7 +708,7 @@ export function renderTableEditorRows(editorState, {
   const positions = readable ? tableEditorPositions(groups) : [];
   if (readable) {
     scroll.classList.add('is-two-columns');
-    for (const [column, label] of [[1,'Левая колонка'], [2,'Правая колонка']]) {
+    for (const [column, label] of [[1, 'Левая колонка'], [2, 'Правая колонка']]) {
       const columnTitle = document.createElement('strong');
       columnTitle.className = 'scene-table-editor-column-title';
       columnTitle.textContent = label;
@@ -763,8 +763,8 @@ export function renderTableEditorRows(editorState, {
 
   requestAnimationFrame(() => {
     const selected = dialog.querySelector('.scene-table-editor-row.is-selected');
-    selected?.scrollIntoView?.({ block:'nearest' });
-    close.focus({ preventScroll:true });
+    selected?.scrollIntoView?.({ block: 'nearest' });
+    close.focus({ preventScroll: true });
   });
 }
 

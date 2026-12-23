@@ -166,7 +166,7 @@ export class MiraTvStore {
       await client.query('COMMIT');
       return result;
     } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      await client.query('ROLLBACK').catch (() => undefined);
       throw error;
     } finally {
       client.release();

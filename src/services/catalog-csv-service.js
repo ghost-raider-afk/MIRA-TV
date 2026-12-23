@@ -357,13 +357,25 @@ function previewRow(draft, existingById, idCounts) {
   let filtration = values.filtration;
   let active = values.active;
 
-  try { alcoholic = booleanValue(values.alcoholic, 'Алкогольная', false); values.alcoholic = alcoholic; }
+  try {
+    alcoholic = booleanValue(values.alcoholic, 'Алкогольная', false);
+    values.alcoholic = alcoholic;
+  }
   catch (error) { addError(errors, 'alcoholic', error); }
-  try { beverageColor = beverageColorValue(values.beverage_color); values.beverage_color = beverageColor; }
+  try {
+    beverageColor = beverageColorValue(values.beverage_color);
+    values.beverage_color = beverageColor;
+  }
   catch (error) { addError(errors, 'beverage_color', error); }
-  try { filtration = filtrationValue(values.filtration); values.filtration = filtration; }
+  try {
+    filtration = filtrationValue(values.filtration);
+    values.filtration = filtration;
+  }
   catch (error) { addError(errors, 'filtration', error); }
-  try { active = booleanValue(values.active, 'Активна', true); values.active = active; }
+  try {
+    active = booleanValue(values.active, 'Активна', true);
+    values.active = active;
+  }
   catch (error) { addError(errors, 'active', error); }
 
   let product = null;

@@ -18,7 +18,7 @@ export function sortLocationsByOperationalPriority(locations = [], screens = [],
     .map((location, index) => ({
       location,
       index,
-      priority:locationOperationalPriority(location.id, screens, bindings)
+      priority: locationOperationalPriority(location.id, screens, bindings)
     }))
     .sort((left, right) => left.priority - right.priority || left.index - right.index)
     .map(({ location }) => location);

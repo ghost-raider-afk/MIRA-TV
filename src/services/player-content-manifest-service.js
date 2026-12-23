@@ -49,7 +49,7 @@ function collectAssetReferences(draft, scene) {
   const add = (value, role) => {
     const url = localAssetUrl(value);
     if (!url) return;
-    const entry = assets.get(url) || { url, roles:new Set() };
+    const entry = assets.get(url) || { url, roles: new Set() };
     entry.roles.add(role);
     assets.set(url, entry);
   };

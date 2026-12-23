@@ -56,7 +56,7 @@ function runTransaction(db, stores, mode, work) {
   // abort the transaction itself so a stale write cannot commit afterwards.
   return Promise.race([Promise.all([result, completion]), deadline])
     .then(([value]) => value)
-    .catch((error) => {
+    .catch ((error) => {
       try { tx.abort(); } catch {}
       throw error;
     })
@@ -103,7 +103,10 @@ export function openPlayerStore() {
       const invalidate = () => {
         if (databasePromise === opening) databasePromise = null;
       };
-      db.onversionchange = () => { db.close(); invalidate(); };
+      db.onversionchange = () => {
+        db.close();
+        invalidate();
+      };
       db.onclose = invalidate;
       reopenAfter = 0;
       openFailure = null;
@@ -115,7 +118,7 @@ export function openPlayerStore() {
     };
   });
   databasePromise = opening;
-  void opening.catch((error) => {
+  void opening.catch ((error) => {
     if (databasePromise !== opening) return;
     databasePromise = null;
     // Do not repeatedly queue open requests while a browser database is blocked.
@@ -164,10 +167,10 @@ async function promoteRevision(state, activeKey, previousKey, value, isCurrent =
   const rotated = Boolean(shouldRotate(current));
   if (rotated) {
     previous = current;
-    if (current) state.put({ key:previousKey, value:current });
+    if (current) state.put({ key: previousKey, value: current });
     else state.delete(previousKey);
   }
-  state.put({ key:activeKey, value });
+  state.put({ key: activeKey, value });
   return { previous, rotated };
 }
 
@@ -191,7 +194,7 @@ export async function commitPlayerSnapshot(record, manifest, isCurrent = () => t
     // Use the scene's generation decision for both records; manifest revisions
     // have a different format and may coincide across different screens.
     const screenId = value => String(value?.screen_id ?? value?.context?.screen?.id ?? '');
-    const { previous:previousRecord, rotated } = await promoteRevision(
+    const { previous: previousRecord, rotated } = await promoteRevision(
       state, LAST_KNOWN_GOOD_KEY, PREVIOUS_KNOWN_GOOD_KEY, record, isCurrent,
       current => !preservePrevious && current && (
         String(current.revision || '') !== String(record?.revision || '') || screenId(current) !== screenId(record)
@@ -202,14 +205,14 @@ export async function commitPlayerSnapshot(record, manifest, isCurrent = () => t
     );
     requireCurrent(isCurrent);
     state.delete(STAGING_ASSET_MANIFEST_KEY);
-    return { active:manifest, previous, staging:null, previousRecord };
+    return { active: manifest, previous, staging: null, previousRecord };
   });
 }
 
 // Read both recovery generations and manifests in one consistent snapshot.
 export async function loadPlayerRecoverySnapshot() {
   const db = await openPlayerStore();
-  if (!db) return { current:null, previous:null, manifests:{active:null, previous:null} };
+  if (!db) return { current: null, previous: null, manifests: { active: null, previous: null } };
   return runTransaction(db, STATE_STORE, 'readonly', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
     const [current, previous, activeManifest, previousManifest] = await Promise.all([
@@ -219,8 +222,8 @@ export async function loadPlayerRecoverySnapshot() {
       requestResult(state.get(PREVIOUS_ASSET_MANIFEST_KEY))
     ]);
     return {
-      current:current?.value || null, previous:previous?.value || null,
-      manifests:{ active:activeManifest?.value || null, previous:previousManifest?.value || null }
+      current: current?.value || null, previous: previous?.value || null,
+      manifests: { active: activeManifest?.value || null, previous: previousManifest?.value || null }
     };
   });
 }
@@ -238,7 +241,7 @@ export async function clearLastKnownGood() {
 
 export async function loadAssetManifests() {
   const db = await openPlayerStore();
-  if (!db) return { active:null, previous:null, staging:null };
+  if (!db) return { active: null, previous: null, staging: null };
   return runTransaction(db, STATE_STORE, 'readonly', async (tx) => {
     const store = tx.objectStore(STATE_STORE);
     const [active, previous, staging] = await Promise.all([
@@ -260,12 +263,12 @@ export async function stageAssetManifest(manifest, isCurrent = () => true) {
 
 export async function commitAssetManifest(manifest) {
   const db = await openPlayerStore();
-  if (!db) return { active:manifest, previous:null, staging:null };
+  if (!db) return { active: manifest, previous: null, staging: null };
   return runTransaction(db, STATE_STORE, 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
     const { previous } = await promoteRevision(state, ACTIVE_ASSET_MANIFEST_KEY, PREVIOUS_ASSET_MANIFEST_KEY, manifest);
     state.delete(STAGING_ASSET_MANIFEST_KEY);
-    return { active:manifest, previous, staging:null };
+    return { active: manifest, previous, staging: null };
   });
 }
 
@@ -325,14 +328,14 @@ export async function appendPlayerLog(event, limits) {
   await runTransaction(db, [LOG_STORE, STATE_STORE], 'readwrite', async (tx) => {
     const state = tx.objectStore(STATE_STORE);
     const logs = tx.objectStore(LOG_STORE);
-    const current = (await requestResult(state.get(LOG_TOTALS_KEY)))?.value || { entries:0, bytes:0 };
-    const totals = { entries:Number(current.entries || 0) + 1, bytes:Number(current.bytes || 0) + record.size };
+    const current = (await requestResult(state.get(LOG_TOTALS_KEY)))?.value || { entries: 0, bytes: 0 };
+    const totals = { entries: Number(current.entries || 0) + 1, bytes: Number(current.bytes || 0) + record.size };
     logs.add(record);
     for (const level of ['info', 'warn', 'error']) {
       if (!overLimit(totals, limits)) break;
       await trimLogLevel(logs, level, totals, limits);
     }
-    state.put({ key:LOG_TOTALS_KEY, value:totals });
+    state.put({ key: LOG_TOTALS_KEY, value: totals });
   });
 }
 
@@ -363,7 +366,10 @@ export async function acknowledgePlayerLogs(bootId, acceptedThrough) {
       cursorRequest.onerror = () => reject(cursorRequest.error || new Error('Log acknowledgement cursor failed.'));
       cursorRequest.onsuccess = () => {
         const cursor = cursorRequest.result;
-        if (!cursor) { resolve(); return; }
+        if (!cursor) {
+          resolve();
+          return;
+        }
         totals.entries = Math.max(0, Number(totals.entries || 0) - 1);
         totals.bytes = Math.max(0, Number(totals.bytes || 0) - Number(cursor.value?.size || 0));
         cursor.delete();

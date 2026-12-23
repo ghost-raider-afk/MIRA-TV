@@ -67,7 +67,7 @@ export function sortSectionItems(state, sectionId, productNameById) {
   for (let index = sectionIndex + 1; index < end; index += 1) {
     const row = state.rows[index];
     if (row?.kind !== 'item') continue;
-    items.push({ index, row, name:String(productNameById(row.product_id) || '') });
+    items.push({ index, row, name: String(productNameById(row.product_id) || '') });
   }
   if (items.length < 2) return true;
 
@@ -78,14 +78,14 @@ export function sortSectionItems(state, sectionId, productNameById) {
   const slots = readable
     ? [...items].sort((a, b) => Number(a.row.column === 'right') - Number(b.row.column === 'right') || a.index - b.index)
     : items;
-  const collator = new Intl.Collator('ru', { usage:'sort', sensitivity:'base' });
+  const collator = new Intl.Collator('ru', { usage: 'sort', sensitivity: 'base' });
   const sorted = slots.map((entry, order) => ({ ...entry, order }))
     .sort((a, b) => collator.compare(a.name, b.name) || a.order - b.order);
   const leftCount = readable ? items.filter((entry) => entry.row.column !== 'right').length : items.length;
   // The stored order must also be alphabetical: switching to the classic layout
   // cannot reveal an unsorted logical list hidden by the two-column projection.
   const nextItems = sorted.map(({ row }, index) => readable
-    ? { ...row, column:index < leftCount ? 'left' : 'right' }
+    ? { ...row, column: index < leftCount ? 'left' : 'right' }
     : row);
   const changed = items.some(({ row }, index) =>
     row.id !== nextItems[index].id ||

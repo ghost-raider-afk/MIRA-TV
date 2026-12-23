@@ -42,7 +42,7 @@ function persistEvent({ message, severity, category, details }) {
     })
   }).then((response) => {
     if (response.ok) window.dispatchEvent(new CustomEvent('mira-tv:event-recorded'));
-  }).catch(() => undefined);
+  }).catch (() => undefined);
 }
 
 function installLifetime(toast, remove) {

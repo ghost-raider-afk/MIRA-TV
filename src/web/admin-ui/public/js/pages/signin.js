@@ -18,10 +18,10 @@ export function initialiseSignIn() {
 
   void api.get(API.publicConfig)
     .then(applyPresentation)
-    .catch(() => undefined)
+    .catch (() => undefined)
     .finally(revealPresentation);
 
-  void api.get(API.session).then((session) => window.location.replace(homeForSession(session))).catch(() => undefined);
+  void api.get(API.session).then((session) => window.location.replace(homeForSession(session))).catch (() => undefined);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
     setPending(submit, true, 'Выполняется вход…');

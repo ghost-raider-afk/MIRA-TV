@@ -38,7 +38,7 @@ function uploadSiteAsset(kind) {
       setMessage('site-settings-message', `${kind === 'logo' ? 'Логотип' : 'Favicon'} сохранён.`, 'success');
       return loadNotifications();
     })
-    .catch((error) => setMessage('site-settings-message', error.message))
+    .catch ((error) => setMessage('site-settings-message', error.message))
     .finally(() => setPending(button, false, 'Загружаем…'));
 }
 
@@ -72,7 +72,7 @@ function managerRow(manager, locations) {
   nameSave.addEventListener('click', async () => {
     nameSave.disabled = true;
     try {
-      const updated = await api.put(managerEndpoint(manager.username, 'name'), { display_name:nameInput.value });
+      const updated = await api.put(managerEndpoint(manager.username, 'name'), { display_name: nameInput.value });
       personName.textContent = updated.display_name;
       nameInput.value = updated.display_name;
       setMessage('manager-settings-message', `Имя пользователя «${manager.username}» сохранено.`, 'success');
@@ -135,71 +135,71 @@ function managerRow(manager, locations) {
     }
   });
 
-  const actions=document.createElement('div');
-  actions.className='manager-admin-actions';
-  actions.append(identity,status,nameInput,nameSave,password,passwordButton,activeButton,remove);
-  const access=document.createElement('div');
-  access.className='manager-access-settings';
-  const heading=document.createElement('strong');
-  heading.textContent='Права доступа';
-  const catalogLabel=document.createElement('label');
-  const catalogInput=document.createElement('input');
-  catalogInput.type='checkbox';
-  catalogInput.checked=manager.catalog_enabled === true;
-  catalogLabel.append(catalogInput,' Показывать каталог продукции и тары');
-  const locationsTitle=document.createElement('strong');
-  locationsTitle.className='manager-access-locations-title';
-  locationsTitle.textContent='Какие торговые точки показывать менеджеру';
-  const allLabel=document.createElement('label');
-  const allInput=document.createElement('input');
-  allInput.type='checkbox';
-  allInput.checked=manager.all_locations === true;
-  allLabel.append(allInput,' Все торговые точки');
-  const locationSummary=document.createElement('p');
-  locationSummary.className='manager-access-location-summary';
-  locationSummary.setAttribute('role','status');
-  const locationList=document.createElement('div');
-  locationList.className='manager-access-locations';
-  const locationInputs=locations.map((location) => {
-    const label=document.createElement('label');
-    const input=document.createElement('input');
-    input.type='checkbox';
-    input.value=String(location.id);
-    input.checked=manager.location_ids.includes(Number(location.id));
-    label.append(input,' ',location.name);
+  const actions = document.createElement('div');
+  actions.className = 'manager-admin-actions';
+  actions.append(identity, status, nameInput, nameSave, password, passwordButton, activeButton, remove);
+  const access = document.createElement('div');
+  access.className = 'manager-access-settings';
+  const heading = document.createElement('strong');
+  heading.textContent = 'Права доступа';
+  const catalogLabel = document.createElement('label');
+  const catalogInput = document.createElement('input');
+  catalogInput.type = 'checkbox';
+  catalogInput.checked = manager.catalog_enabled === true;
+  catalogLabel.append(catalogInput, ' Показывать каталог продукции и тары');
+  const locationsTitle = document.createElement('strong');
+  locationsTitle.className = 'manager-access-locations-title';
+  locationsTitle.textContent = 'Какие торговые точки показывать менеджеру';
+  const allLabel = document.createElement('label');
+  const allInput = document.createElement('input');
+  allInput.type = 'checkbox';
+  allInput.checked = manager.all_locations === true;
+  allLabel.append(allInput, ' Все торговые точки');
+  const locationSummary = document.createElement('p');
+  locationSummary.className = 'manager-access-location-summary';
+  locationSummary.setAttribute('role', 'status');
+  const locationList = document.createElement('div');
+  locationList.className = 'manager-access-locations';
+  const locationInputs = locations.map((location) => {
+    const label = document.createElement('label');
+    const input = document.createElement('input');
+    input.type = 'checkbox';
+    input.value = String(location.id);
+    input.checked = manager.location_ids.includes(Number(location.id));
+    label.append(input, ' ', location.name);
     locationList.append(label);
     return input;
   });
-  const syncLocations=() => {
-    locationList.hidden=allInput.checked;
-    const count=locationInputs.filter((input) => input.checked).length;
-    locationSummary.textContent=allInput.checked
+  const syncLocations = () => {
+    locationList.hidden = allInput.checked;
+    const count = locationInputs.filter((input) => input.checked).length;
+    locationSummary.textContent = allInput.checked
       ? 'Менеджер видит все торговые точки.'
       : `Выбрано ${count} из ${locations.length} торговых точек.`;
   };
-  allInput.addEventListener('change',syncLocations);
-  locationInputs.forEach((input) => input.addEventListener('change',syncLocations));
+  allInput.addEventListener('change', syncLocations);
+  locationInputs.forEach((input) => input.addEventListener('change', syncLocations));
   syncLocations();
-  const save=document.createElement('button');
-  save.type='button';
-  save.className='button button-primary';
-  save.textContent='Сохранить доступ';
-  save.addEventListener('click',async () => {
-    save.disabled=true;
+  const save = document.createElement('button');
+  save.type = 'button';
+  save.className = 'button button-primary';
+  save.textContent = 'Сохранить доступ';
+  save.addEventListener('click', async () => {
+    save.disabled = true;
     try {
-      await api.put(managerEndpoint(manager.username,'access'),{
-        all_locations:allInput.checked,
-        catalog_enabled:catalogInput.checked,
-        location_ids:locationInputs.filter((input) => input.checked).map((input) => Number(input.value))
+      await api.put(managerEndpoint(manager.username, 'access'), {
+        all_locations: allInput.checked,
+        catalog_enabled: catalogInput.checked,
+        location_ids: locationInputs.filter((input) => input.checked).map((input) => Number(input.value))
       });
-      setMessage('manager-settings-message',`Доступ менеджера «${manager.username}» сохранён.`,'success');
+      setMessage('manager-settings-message', `Доступ менеджера «${manager.username}» сохранён.`, 'success');
       await loadManagers();
     } catch (error) {
-      setMessage('manager-settings-message',error.message);
-    } finally { save.disabled=false; }
+      setMessage('manager-settings-message', error.message);
+    } finally { save.disabled = false; }
   });
-  access.append(heading,catalogLabel,locationsTitle,allLabel,locationSummary,locationList,save);
-  row.append(actions,access);
+  access.append(heading, catalogLabel, locationsTitle, allLabel, locationSummary, locationList, save);
+  row.append(actions, access);
   return row;
 }
 
@@ -207,8 +207,8 @@ async function loadManagers() {
   const root = element('manager-admin-list');
   const empty = element('manager-admin-empty');
   if (!root || !empty) return;
-  const [managers,locations]=await Promise.all([api.get(API.managers),api.get(API.locations)]);
-  root.replaceChildren(...managers.map((manager) => managerRow(manager,locations)));
+  const [managers, locations] = await Promise.all([api.get(API.managers), api.get(API.locations)]);
+  root.replaceChildren(...managers.map((manager) => managerRow(manager, locations)));
   empty.classList.toggle('is-hidden', managers.length !== 0);
 }
 
@@ -239,7 +239,7 @@ function initialiseManagers() {
   // Otherwise an early fill can lose focus when the router makes main inert.
   form.querySelectorAll('input, button').forEach((control) => { control.disabled = false; });
   form.dataset.hydrated = 'true';
-  void loadManagers().catch((error) => setMessage('manager-settings-message', error.message));
+  void loadManagers().catch ((error) => setMessage('manager-settings-message', error.message));
 }
 
 export function initialiseSettings() {

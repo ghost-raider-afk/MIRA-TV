@@ -285,7 +285,7 @@ function retryAfterSeconds(response) {
 }
 
 async function activationRequestError(response) {
-  const body = await response.json().catch(() => null);
+  const body = await response.json().catch (() => null);
   const error = new Error(body?.error || `HTTP ${response.status}`);
   error.status = response.status;
   error.retryAfterSeconds = retryAfterSeconds(response);
@@ -512,11 +512,11 @@ async function ensureBackgroundServices() {
     backgroundServicesPromise = import('./player-background-services.js')
       .then(({ createPlayerBackgroundServices }) => {
         backgroundServices = createPlayerBackgroundServices(playerStage, {
-          isVisible:() => document.visibilityState !== 'hidden' && !player?.classList.contains('is-hidden')
+          isVisible: () => document.visibilityState !== 'hidden' && !player?.classList.contains('is-hidden')
         });
         return backgroundServices;
       })
-      .catch((error) => {
+      .catch ((error) => {
         backgroundServicesPromise = null;
         console.warn('Player background services unavailable', error);
         return null;
@@ -552,7 +552,7 @@ function runPostFrameWork({ context, changedNames, source, isCurrent }) {
 }
 
 function schedulePostFrameWork(context, changedNames, source, isCurrent) {
-  const work = { context, changedNames:[...(changedNames || [])], source, isCurrent };
+  const work = { context, changedNames: [...(changedNames || [])], source, isCurrent };
   if (firstPlayerFramePresented) {
     runPostFrameWork(work);
     return;
@@ -624,20 +624,20 @@ async function playerRevoked() {
   try { sessionStorage.removeItem(PLAYER_RELOAD_VERSION_KEY); } catch {}
   try { sessionStorage.removeItem('mira-tv.player-boot-recovery.v1'); } catch {}
   // A confirmed server response also expires the HttpOnly TV session cookie.
-  await fetchWithTimeout('/api/device/session', { credentials:'include', cache:'no-store' }, 3500)
-    .catch(() => undefined);
-  await purgePlayerStore().catch((error) => console.warn('Player local data cleanup failed', error));
+  await fetchWithTimeout('/api/device/session', { credentials: 'include', cache: 'no-store' }, 3500)
+    .catch (() => undefined);
+  await purgePlayerStore().catch ((error) => console.warn('Player local data cleanup failed', error));
   if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
-    const registrations = await navigator.serviceWorker.getRegistrations().catch(() => []);
+    const registrations = await navigator.serviceWorker.getRegistrations().catch (() => []);
     await Promise.all(registrations.filter((registration) => {
       try { return new URL(registration.scope).pathname.startsWith('/player'); }
       catch { return false; }
-    }).map((registration) => registration.unregister().catch(() => false)));
+    }).map((registration) => registration.unregister().catch (() => false)));
   }
   if ('caches' in globalThis) {
-    const names = await caches.keys().catch(() => []);
+    const names = await caches.keys().catch (() => []);
     await Promise.all(names.filter((name) => name.startsWith('mira-tv-player-'))
-      .map((name) => caches.delete(name).catch(() => false)));
+      .map((name) => caches.delete(name).catch (() => false)));
   }
   offlinePlayerRegistrationPromise = null;
   playerStateSync = newPlayerStateSync();
@@ -699,7 +699,7 @@ async function fetchDeviceSession(timeoutMs = 3500) {
       revoked: response.headers.get('x-mira-device-revoked') === '1'
     };
     if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    return { session: await response.json().catch(() => null) };
+    return { session: await response.json().catch (() => null) };
   });
 }
 
@@ -801,7 +801,7 @@ async function retireLegacyRootPlayerRegistration() {
   const registrations = await navigator.serviceWorker.getRegistrations();
   await Promise.all(registrations
     .filter(isLegacyRootPlayerRegistration)
-    .map((registration) => registration.unregister().catch(() => false)));
+    .map((registration) => registration.unregister().catch (() => false)));
 }
 
 async function registerOfflinePlayer() {
@@ -813,7 +813,7 @@ async function registerOfflinePlayer() {
       const candidate = registration.installing || registration.waiting;
       if (candidate) await waitForServiceWorkerActivation(candidate);
       return registration;
-    })().catch((error) => {
+    })().catch ((error) => {
       offlinePlayerRegistrationPromise = null;
       console.warn('Offline TV player service worker could not start', error);
       return null;
@@ -839,7 +839,7 @@ async function updatePlayerBuild(serverVersion) {
     rememberReloadVersion(serverVersion);
     location.reload();
     return true;
-  })().catch((error) => {
+  })().catch ((error) => {
     console.warn('MIRA-TV Player update could not be activated', error);
     return false;
   }).finally(() => {
@@ -950,14 +950,14 @@ async function initialisePlayer() {
     clearPlayerBuildRetry();
     backgroundServices?.stop();
   });
-  void navigator.storage?.persist?.().catch(() => undefined);
+  void navigator.storage?.persist?.().catch (() => undefined);
   void registerOfflinePlayer();
   const restored = await playerStateSync.restoreLastKnownGood();
-  playerStateSync.note('player.boot', { restored, build:PLAYER_BUILD_VERSION });
+  playerStateSync.note('player.boot', { restored, build: PLAYER_BUILD_VERSION });
   await bootstrapPlayer();
 }
 
-void initialisePlayer().catch((error) => {
+void initialisePlayer().catch ((error) => {
   console.error('MIRA-TV Player boot failed', error);
   showBootstrapUnavailable('Не удалось запустить Player. Повторяем запуск…');
   scheduleBootstrapRetry(3000);

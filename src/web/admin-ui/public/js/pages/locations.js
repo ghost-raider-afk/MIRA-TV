@@ -59,14 +59,17 @@ function editLocation(location) {
 
 async function deleteLocation(location) {
   if (!window.confirm(`Удалить точку «${location.name}»?`)) return;
-  try { await api.delete(`${API.locations}/${location.id}`); await loadLocations(); }
+  try {
+    await api.delete(`${API.locations}/${location.id}`);
+    await loadLocations();
+  }
   catch (error) { setMessage('location-message', error.message); }
 }
 
 export function initialiseLocations() {
   const form = element('location-form');
   if (!(form instanceof HTMLFormElement)) return;
-  void loadLocations().catch((error) => setMessage('location-message', error.message));
+  void loadLocations().catch ((error) => setMessage('location-message', error.message));
   element('refresh-locations')?.addEventListener('click', () => { void loadLocations(); });
   element('cancel-location-edit')?.addEventListener('click', resetLocationForm);
   form.addEventListener('submit', async (event) => {

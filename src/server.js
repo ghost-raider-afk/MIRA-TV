@@ -42,7 +42,7 @@ const miraFontDir = '/usr/share/fonts/truetype/dejavu';
 
 async function initialiseStore(store, config) {
   await store.init();
-  await migrateLegacyBackgroundAssets(config.siteAssetsRoot).catch((error) => {
+  await migrateLegacyBackgroundAssets(config.siteAssetsRoot).catch ((error) => {
     logger.warn('Legacy monitor backgrounds could not be migrated', { error });
   });
   const bootstrapAdmin = config.bootstrapAdmin
@@ -217,8 +217,14 @@ function mountFrontend(app, requirePageSession, requirePageRole) {
     index: false, etag: true, maxAge: 0,
     setHeaders(response, filename) {
       const extension = path.extname(filename).toLowerCase();
-      if (extension === '.html') { response.setHeader('Cache-Control', 'no-store'); return; }
-      if (extension === '.js' || extension === '.css') { response.setHeader('Cache-Control', 'no-cache, must-revalidate'); return; }
+      if (extension === '.html') {
+        response.setHeader('Cache-Control', 'no-store');
+        return;
+      }
+      if (extension === '.js' || extension === '.css') {
+        response.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        return;
+      }
       response.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
     }
   }));

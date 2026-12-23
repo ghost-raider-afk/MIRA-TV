@@ -246,7 +246,7 @@ export function buildRenderModel(editorState, viewport = {}) {
   return Object.freeze({
     viewport: Object.freeze({ width, height, aspectRatio: width / height }),
     settings: Object.freeze(settings),
-    themeId:String(settings?.theme?.preset_id || 'legacy'),
+    themeId: String(settings?.theme?.preset_id || 'legacy'),
     rows: Object.freeze(rows.map((row, index) => Object.freeze({ ...cloneRenderValue(row), renderIndex: index })))
   });
 }
@@ -259,16 +259,16 @@ function renderColumn(row, { allowFull = false } = {}) {
 
 export function buildDisplayLines(model, { products = [], packaging = [], fallbackTitle = 'Меню' } = {}) {
   const lines = [];
-  const toneIndexes = { left:0, right:0 };
+  const toneIndexes = { left: 0, right: 0 };
   let itemSequence = 0;
   let firstSectionSeen = false;
   const readable = String(model?.settings?.table_style || 'legacy') === 'readable';
   const sourceRows = model.rows.length
     ? model.rows
-    : [{ id: 'render-base-section', kind: 'section', name: fallbackTitle, column:'left', enabled: true, renderIndex: -1 }];
+    : [{ id: 'render-base-section', kind: 'section', name: fallbackTitle, column: 'left', enabled: true, renderIndex: -1 }];
 
   if (sourceRows[0]?.kind !== 'section') {
-    lines.push(Object.freeze({ kind: 'section', name: fallbackTitle, showPriceLabels: true, virtual: true, sourceRowId: null, column:'left' }));
+    lines.push(Object.freeze({ kind: 'section', name: fallbackTitle, showPriceLabels: true, virtual: true, sourceRowId: null, column: 'left' }));
     firstSectionSeen = true;
   }
 
@@ -280,7 +280,7 @@ export function buildDisplayLines(model, { products = [], packaging = [], fallba
         showPriceLabels: !firstSectionSeen,
         virtual: row.renderIndex === -1,
         sourceRowId: row.id || null,
-        column:renderColumn(row, { allowFull:true })
+        column: renderColumn(row, { allowFull: true })
       }));
       firstSectionSeen = true;
       // Both columns belong to the same logical section; a new header resets both.
@@ -296,16 +296,16 @@ export function buildDisplayLines(model, { products = [], packaging = [], fallba
       itemSequence += 1;
       lines.push(Object.freeze({
         kind: 'item',
-        sequence:itemSequence,
+        sequence: itemSequence,
         sourceRowId: row.id || null,
-        column:renderColumn(row),
+        column: renderColumn(row),
         tone,
         name: product?.name || row.name || 'Продукция не выбрана',
-        strength:formatStrength(product?.strength || ''),
-        metadata:formatProductMetadata(product),
-        metadataReadable:formatProductReadableMetadata(product),
-        promotion:row.promotion === true,
-        promotionText:row.promotion_text || row.promotionText || '',
+        strength: formatStrength(product?.strength || ''),
+        metadata: formatProductMetadata(product),
+        metadataReadable: formatProductReadableMetadata(product),
+        promotion: row.promotion === true,
+        promotionText: row.promotion_text || row.promotionText || '',
         pricePrimary: product?.price_primary || row.price_primary || row.pricePrimary || '',
         priceSecondary: product?.price_secondary || row.price_secondary || row.priceSecondary || ''
       }));
@@ -330,7 +330,7 @@ export function buildDisplayLines(model, { products = [], packaging = [], fallba
       } else {
         lines.push(Object.freeze({
           kind: 'packaging',
-          column:renderColumn(row),
+          column: renderColumn(row),
           sourceRowIds: Object.freeze([row.id || null]),
           items: Object.freeze([entry])
         }));
@@ -374,10 +374,10 @@ export function buildRenderLayout(model, lines) {
     : {};
   const fallbackFont = model.settings.font_family;
   const themeTypography = Object.freeze({
-    section:fontDefinition(themeTableStyle.section_font_family || fallbackFont),
-    item:fontDefinition(themeTableStyle.item_font_family || fallbackFont),
-    meta:fontDefinition(themeTableStyle.meta_font_family || fallbackFont),
-    price:fontDefinition(themeTableStyle.price_font_family || fallbackFont)
+    section: fontDefinition(themeTableStyle.section_font_family || fallbackFont),
+    item: fontDefinition(themeTableStyle.item_font_family || fallbackFont),
+    meta: fontDefinition(themeTableStyle.meta_font_family || fallbackFont),
+    price: fontDefinition(themeTableStyle.price_font_family || fallbackFont)
   });
   return Object.freeze({
     frame,
@@ -408,7 +408,7 @@ export function buildRenderLayout(model, lines) {
     palette: buildMenuPalette(model.settings),
     typography: fontDefinition(model.settings.font_family),
     themeTypography,
-    themeTableStyle:Object.freeze(themeTableStyle),
+    themeTableStyle: Object.freeze(themeTableStyle),
     priceFontSizePt: requestedPriceFontSizePt(model.settings)
   });
 }

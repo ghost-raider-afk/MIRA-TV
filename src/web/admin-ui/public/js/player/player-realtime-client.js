@@ -48,15 +48,15 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
       clearHealthCheck();
       if (socket !== target) return;
       // Old Chromium may never emit close/error on a half-open TCP connection.
-      disconnect?.({ code:0, reason:'health_check_timeout', wasClean:false });
+      disconnect?.({ code: 0, reason: 'health_check_timeout', wasClean: false });
       try { target.close(); } catch {}
     }, HEALTH_CHECK_TIMEOUT_MS);
     pendingHealth = { target, seq, timer };
     try {
-      target.send(JSON.stringify({ type:'health.check', seq }));
+      target.send(JSON.stringify({ type: 'health.check', seq }));
     } catch {
       clearHealthCheck();
-      disconnect?.({ code:0, reason:'health_check_send_failed', wasClean:false });
+      disconnect?.({ code: 0, reason: 'health_check_send_failed', wasClean: false });
       try { target.close(); } catch {}
     }
     return true;
@@ -90,7 +90,7 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
   function acknowledgeRecoveredPlayer(target) {
     const commandId = currentReprovisionCommand();
     if (!commandId || target.readyState !== WebSocket.OPEN) return;
-    try { target.send(JSON.stringify({ type:'reprovision.ack', command_id:commandId })); } catch {}
+    try { target.send(JSON.stringify({ type: 'reprovision.ack', command_id: commandId })); } catch {}
   }
 
   function connect() {
@@ -113,9 +113,9 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
       clearHealthCheck();
       healthProtocolSupported = false;
       onDisconnected?.({
-        code:Number(event?.code) || 0,
-        reason:String(event?.reason || '').slice(0, 80),
-        was_clean:event?.wasClean === true
+        code: Number(event?.code) || 0,
+        reason: String(event?.reason || '').slice(0, 80),
+        was_clean: event?.wasClean === true
       });
       window.dispatchEvent(new CustomEvent('mira:player-realtime-disconnected'));
       scheduleReconnect();
@@ -174,7 +174,7 @@ export function createPlayerRealtimeClient({ onChanged, onConnected, onDisconnec
     next.addEventListener('error', () => {
       // Some old Chromium builds never follow error with a close event.
       // Reconnect through the same disconnect path, without waiting forever.
-      disconnect({ code:0, reason:'websocket_error', wasClean:false });
+      disconnect({ code: 0, reason: 'websocket_error', wasClean: false });
       try { next.close(); } catch {}
     });
   }

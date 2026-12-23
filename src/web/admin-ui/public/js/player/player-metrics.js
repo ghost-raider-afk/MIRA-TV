@@ -85,7 +85,7 @@ export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' 
     observer = new PerformanceObserver((list) => {
       for (const entry of list.getEntries()) longTaskMs += Math.max(0, Number(entry.duration) || 0);
     });
-    observer.observe({ type:'longtask', buffered:true });
+    observer.observe({ type: 'longtask', buffered: true });
     longTaskSupported = true;
   } catch {
     observer = null;
@@ -134,20 +134,20 @@ export function createPlayerMetricsCollector({ endpoint = '/api/device/metrics' 
       cancelFps = null;
       if (!running || generation !== sampleGeneration || document.visibilityState === 'hidden' || !navigator.onLine) return;
       const body = {
-        sampled_at:new Date().toISOString(),
-        fps_avg:fps,
-        player_load_percent:playerLoad,
-        js_heap_used_bytes:heapUsedBytes(),
-        device_memory_gb:deviceMemoryGb(),
-        hardware_concurrency:hardwareConcurrency(),
-        uptime_seconds:Math.round(performance.now() / 1000)
+        sampled_at: new Date().toISOString(),
+        fps_avg: fps,
+        player_load_percent: playerLoad,
+        js_heap_used_bytes: heapUsedBytes(),
+        device_memory_gb: deviceMemoryGb(),
+        hardware_concurrency: hardwareConcurrency(),
+        uptime_seconds: Math.round(performance.now() / 1000)
       };
       const response = await fetchWithTimeout(endpoint, {
-        method:'POST',
-        credentials:'include',
-        cache:'no-store',
-        headers:{ 'content-type':'application/json' },
-        body:JSON.stringify(body)
+        method: 'POST',
+        credentials: 'include',
+        cache: 'no-store',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify(body)
       }, 5000);
       if (!response.ok && response.status !== 401 && response.status !== 403) {
         throw new Error(`Player metrics HTTP ${response.status}`);

@@ -16,9 +16,9 @@ import {
 const SCENE_DIR = 'scene';
 const SCENE_ASSET_PREFIX = '/site-assets/scene/';
 const MEDIA = Object.freeze({
-  'image/png': { kind:'image', extension:'png' },
-  'image/jpeg': { kind:'image', extension:'jpg' },
-  'image/webp': { kind:'image', extension:'webp' }
+  'image/png': { kind: 'image', extension: 'png' },
+  'image/jpeg': { kind: 'image', extension: 'jpg' },
+  'image/webp': { kind: 'image', extension: 'webp' }
 });
 
 function localPathForUrl(url, config) {
@@ -56,54 +56,54 @@ function resolveMedia(value) {
 function scenePaths(config) {
   const filename = `.asset-upload-${crypto.randomUUID()}.tmp`;
   const directory = path.join(config.siteAssetsRoot, CONTENT_ASSET_DIR);
-  return { directory, temporary:path.join(directory,filename) };
+  return { directory, temporary: path.join(directory, filename) };
 }
 async function inspectFile(file, _media, mime, config) {
-  const bytes=await readFile(file);
-  const image=await validateImage(bytes,{allowedTypes:['png','jpeg','webp'],maxWidth:config.screenMaxWidth,maxHeight:config.screenMaxHeight,maxPixels:config.imageMaxPixels,label:'Изображение элемента'});
-  const detected=image.type==='jpeg'?'image/jpeg':`image/${image.type}`;
-  if(detected!==mime) throw new ValidationError('MIME-тип изображения не соответствует содержимому файла.');
-  return {width:image.width,height:image.height};
+  const bytes = await readFile(file);
+  const image = await validateImage(bytes, { allowedTypes: ['png', 'jpeg', 'webp'], maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight, maxPixels: config.imageMaxPixels, label: 'Изображение элемента' });
+  const detected = image.type === 'jpeg' ? 'image/jpeg' : `image/${image.type}`;
+  if (detected !== mime) throw new ValidationError('MIME-тип изображения не соответствует содержимому файла.');
+  return { width: image.width, height: image.height };
 }
 async function writeChunk(handle, chunk) {
-  let offset=0;
-  while(offset<chunk.length){
-    const {bytesWritten}=await handle.write(chunk,offset,chunk.length-offset);
-    if(bytesWritten<1) throw new Error('Не удалось записать медиафайл элемента.');
-    offset+=bytesWritten;
+  let offset = 0;
+  while (offset < chunk.length) {
+    const { bytesWritten } = await handle.write(chunk, offset, chunk.length - offset);
+    if (bytesWritten < 1) throw new Error('Не удалось записать медиафайл элемента.');
+    offset += bytesWritten;
   }
 }
-export async function createSceneAssetStream({stream,contentLength,contentType,config}) {
-  const {mime,media}=resolveMedia(contentType), declared=declaredLength(contentLength);
-  if(declared!==null) assertSize(declared,config);
-  const paths=scenePaths(config);
-  await mkdir(paths.directory,{recursive:true,mode:0o770});
-  let handle,size=0;
-  const hash=crypto.createHash('sha256');
+export async function createSceneAssetStream({ stream, contentLength, contentType, config }) {
+  const { mime, media } = resolveMedia(contentType), declared = declaredLength(contentLength);
+  if (declared !== null) assertSize(declared, config);
+  const paths = scenePaths(config);
+  await mkdir(paths.directory, { recursive: true, mode: 0o770 });
+  let handle, size = 0;
+  const hash = crypto.createHash('sha256');
   try {
-    handle=await open(paths.temporary,'wx',0o640);
+    handle = await open(paths.temporary, 'wx', 0o640);
     for await (const part of stream) {
-      const chunk=Buffer.isBuffer(part)?part:Buffer.from(part);
-      size+=chunk.length;
-      if(size>config.sceneAssetMaxBytes) throw tooLarge(config);
+      const chunk = Buffer.isBuffer(part) ? part : Buffer.from(part);
+      size += chunk.length;
+      if (size > config.sceneAssetMaxBytes) throw tooLarge(config);
       hash.update(chunk);
-      await writeChunk(handle,chunk);
+      await writeChunk(handle, chunk);
     }
-    await handle.close(); handle=null; assertSize(size,config);
-    const info=await inspectFile(paths.temporary,media,mime,config);
-    const descriptor=await commitContentAssetTemporary(paths.temporary,{hash:hash.digest('hex'),extension:media.extension,config});
+    await handle.close(); handle = null; assertSize(size, config);
+    const info = await inspectFile(paths.temporary, media, mime, config);
+    const descriptor = await commitContentAssetTemporary(paths.temporary, { hash: hash.digest('hex'), extension: media.extension, config });
     return Object.freeze({
-      source_url:descriptor.publicUrl,
-      content_hash:descriptor.hash,
-      kind:media.kind,
-      media_type:mime,
-      width:info.width,
-      height:info.height,
+      source_url: descriptor.publicUrl,
+      content_hash: descriptor.hash,
+      kind: media.kind,
+      media_type: mime,
+      width: info.width,
+      height: info.height,
       size
     });
-  } catch(error) {
-    if(handle) await handle.close().catch(()=>undefined);
-    await unlink(paths.temporary).catch(()=>undefined);
+  } catch (error) {
+    if (handle) await handle.close().catch (() => undefined);
+    await unlink(paths.temporary).catch (() => undefined);
     throw error;
   }
 }
@@ -113,7 +113,7 @@ export async function deleteSceneAsset(url, { store, config, force = false } = {
   if (isContentAssetUrl(url)) return deleteContentAsset(url, { store, config, force });
   const localPath = localPathForUrl(url, config);
   if (!localPath) return false;
-  return removeLegacyAsset(localPath, url, { store, referenceMethod:'isSceneAssetReferenced', force });
+  return removeLegacyAsset(localPath, url, { store, referenceMethod: 'isSceneAssetReferenced', force });
 }
 
 export async function cleanupUnreferencedSceneAssets({

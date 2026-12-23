@@ -34,8 +34,8 @@ export function createAuthRouter({ store, config }) {
       sessionVersion: user.session_version,
       expiresAt: credentials.expiresAt
     });
-    await store.deleteExpiredWebSessions(new Date().toISOString()).catch(() => undefined);
-    await store.recordActivity({ actor_username: user.username, action: 'auth.login', entity_type: 'session', message: 'Выполнен вход в панель управления.' }).catch(() => undefined);
+    await store.deleteExpiredWebSessions(new Date().toISOString()).catch (() => undefined);
+    await store.recordActivity({ actor_username: user.username, action: 'auth.login', entity_type: 'session', message: 'Выполнен вход в панель управления.' }).catch (() => undefined);
     const preferences = await store.getUserPreferences(user.username);
     response.setHeader('Set-Cookie', [sessionCookie(credentials.token, config), themeCookie(preferences.theme, config)]);
     return response.status(204).end();
@@ -45,7 +45,7 @@ export function createAuthRouter({ store, config }) {
     const session = verifySession(parseCookies(request)[SESSION_COOKIE], config);
     if (session) {
       await store.revokeWebSessionByHash(sessionIdHash(session.sid));
-      await store.recordActivity({ actor_username: session.sub, action: 'auth.logout', entity_type: 'session', message: 'Выполнен выход из панели управления.' }).catch(() => undefined);
+      await store.recordActivity({ actor_username: session.sub, action: 'auth.logout', entity_type: 'session', message: 'Выполнен выход из панели управления.' }).catch (() => undefined);
     }
     response.setHeader('Set-Cookie', [sessionCookie('', config, 0), themeCookie('system', config, 0)]);
     response.status(204).end();

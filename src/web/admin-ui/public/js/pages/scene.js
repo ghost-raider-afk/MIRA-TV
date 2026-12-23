@@ -60,7 +60,7 @@ const THEME_FONTS = Object.freeze([
 ]);
 
 function systemOwnerIcon(type) {
-  if (!['theme','background','promotion','table'].includes(type)) return null;
+  if (!['theme', 'background', 'promotion', 'table'].includes(type)) return null;
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('viewBox', '0 0 24 24');
   svg.setAttribute('aria-hidden', 'true');
@@ -68,12 +68,12 @@ function systemOwnerIcon(type) {
 
   if (type === 'theme') {
     const rect = document.createElementNS(svg.namespaceURI, 'rect');
-    rect.setAttribute('x','3.5'); rect.setAttribute('y','4.5'); rect.setAttribute('width','17'); rect.setAttribute('height','15'); rect.setAttribute('rx','2');
+    rect.setAttribute('x', '3.5'); rect.setAttribute('y', '4.5'); rect.setAttribute('width', '17'); rect.setAttribute('height', '15'); rect.setAttribute('rx', '2');
     const path = document.createElementNS(svg.namespaceURI, 'path');
-    path.setAttribute('d','M7 9h10M7 13h6');
+    path.setAttribute('d', 'M7 9h10M7 13h6');
     const circle = document.createElementNS(svg.namespaceURI, 'circle');
-    circle.setAttribute('cx','17.5'); circle.setAttribute('cy','15.5'); circle.setAttribute('r','1.8');
-    svg.append(rect,path,circle);
+    circle.setAttribute('cx', '17.5'); circle.setAttribute('cy', '15.5'); circle.setAttribute('r', '1.8');
+    svg.append(rect, path, circle);
     return svg;
   }
 
@@ -233,7 +233,7 @@ export function initialiseSceneEditor() {
     wasMobileLayout = mobile;
     setMobilePanel('');
   };
-  window.addEventListener('resize', onMobileViewportChange, { passive:true });
+  window.addEventListener('resize', onMobileViewportChange, { passive: true });
 
   function setDirty() {
     const target = element('scene-editor-dirty-state');
@@ -326,7 +326,7 @@ export function initialiseSceneEditor() {
   }
 
   function selectOwner(owner, elementId = null) {
-    if (owner !== 'table' && tableEditorOpen) closeTableEditor({ restoreFocus:false });
+    if (owner !== 'table' && tableEditorOpen) closeTableEditor({ restoreFocus: false });
     selectedOwner = owner;
     if (owner === 'element' && elementId) selectSceneElement(state, elementId);
     else state.selectedElementId = null;
@@ -350,8 +350,8 @@ export function initialiseSceneEditor() {
       history.checkpoint();
       setDirty();
     };
-    control.addEventListener('focus', capture, { once:true });
-    control.addEventListener('pointerdown', capture, { once:true });
+    control.addEventListener('focus', capture, { once: true });
+    control.addEventListener('pointerdown', capture, { once: true });
   }
 
   function syncAfterHistory() {
@@ -399,60 +399,60 @@ export function initialiseSceneEditor() {
       : Number(value);
 
     return {
-      schema_version:1,
-      preset_id:preset.id,
-      preset_version:preset.preset_version || 1,
-      brand:{
-        name:String(sourceBrand.name || visual.brandText || ''),
-        caption:String(sourceBrand.caption || visual.brandCaption || ''),
-        logo_element_id:String(sourceBrand.logo_element_id || ''),
-        logo_url:String(sourceBrand.logo_url || linkedLogo?.media?.source_url || ''),
-        name_font_family:String(sourceBrand.name_font_family || visual.brandNameFontFamily || ''),
-        name_font_size_px:numberOr(sourceBrand.name_font_size_px, Number(visual.brandNameFontSizePx) || 64),
-        name_font_weight:numberOr(sourceBrand.name_font_weight, Number(visual.brandNameFontWeight) || 900),
-        caption_font_family:String(sourceBrand.caption_font_family || visual.brandCaptionFontFamily || ''),
-        caption_font_size_px:numberOr(sourceBrand.caption_font_size_px, Number(visual.brandCaptionFontSizePx) || 20),
-        caption_font_weight:numberOr(sourceBrand.caption_font_weight, Number(visual.brandCaptionFontWeight) || 700)
+      schema_version: 1,
+      preset_id: preset.id,
+      preset_version: preset.preset_version || 1,
+      brand: {
+        name: String(sourceBrand.name || visual.brandText || ''),
+        caption: String(sourceBrand.caption || visual.brandCaption || ''),
+        logo_element_id: String(sourceBrand.logo_element_id || ''),
+        logo_url: String(sourceBrand.logo_url || linkedLogo?.media?.source_url || ''),
+        name_font_family: String(sourceBrand.name_font_family || visual.brandNameFontFamily || ''),
+        name_font_size_px: numberOr(sourceBrand.name_font_size_px, Number(visual.brandNameFontSizePx) || 64),
+        name_font_weight: numberOr(sourceBrand.name_font_weight, Number(visual.brandNameFontWeight) || 900),
+        caption_font_family: String(sourceBrand.caption_font_family || visual.brandCaptionFontFamily || ''),
+        caption_font_size_px: numberOr(sourceBrand.caption_font_size_px, Number(visual.brandCaptionFontSizePx) || 20),
+        caption_font_weight: numberOr(sourceBrand.caption_font_weight, Number(visual.brandCaptionFontWeight) || 700)
       },
-      utility_slot:{
-        mode:String(sourceUtility.mode || (preset.id === 'legacy' ? 'none' : preset.default_utility_mode || 'none')),
-        text:String(sourceUtility.text || ''),
-        weather_element_id:String(sourceUtility.weather_element_id || ''),
-        font_family:String(sourceUtility.font_family || visual.utilityFontFamily || ''),
-        font_size_px:numberOr(sourceUtility.font_size_px, Number(visual.utilityFontSizePx) || 28),
-        font_weight:numberOr(sourceUtility.font_weight, Number(visual.utilityFontWeight) || 800),
-        temperature_font_family:String(sourceUtility.temperature_font_family || weatherPreset.temperature_font_family || ''),
-        temperature_font_size_pt:numberOr(sourceUtility.temperature_font_size_pt, Number(weatherPreset.temperature_font_size_pt) || 48),
-        location_font_size_pt:numberOr(sourceUtility.location_font_size_pt, Number(weatherPreset.location_font_size_pt) || 14),
-        icon_scale_percent:numberOr(sourceUtility.icon_scale_percent, Number(weatherPreset.icon_scale_percent) || 100),
-        weather:{
-          location_name:String(migratedWeather.location_name || ''),
-          latitude:nullableNumber(migratedWeather.latitude),
-          longitude:nullableNumber(migratedWeather.longitude),
-          timezone:String(migratedWeather.timezone || 'auto'),
-          refresh_minutes:numberOr(migratedWeather.refresh_minutes,15),
-          show_condition:migratedWeather.show_condition !== false,
-          show_forecast:migratedWeather.show_forecast !== false,
-          forecast_items:numberOr(migratedWeather.forecast_items,Number(weatherPreset.forecast_items) || 3)
+      utility_slot: {
+        mode: String(sourceUtility.mode || (preset.id === 'legacy' ? 'none' : preset.default_utility_mode || 'none')),
+        text: String(sourceUtility.text || ''),
+        weather_element_id: String(sourceUtility.weather_element_id || ''),
+        font_family: String(sourceUtility.font_family || visual.utilityFontFamily || ''),
+        font_size_px: numberOr(sourceUtility.font_size_px, Number(visual.utilityFontSizePx) || 28),
+        font_weight: numberOr(sourceUtility.font_weight, Number(visual.utilityFontWeight) || 800),
+        temperature_font_family: String(sourceUtility.temperature_font_family || weatherPreset.temperature_font_family || ''),
+        temperature_font_size_pt: numberOr(sourceUtility.temperature_font_size_pt, Number(weatherPreset.temperature_font_size_pt) || 48),
+        location_font_size_pt: numberOr(sourceUtility.location_font_size_pt, Number(weatherPreset.location_font_size_pt) || 14),
+        icon_scale_percent: numberOr(sourceUtility.icon_scale_percent, Number(weatherPreset.icon_scale_percent) || 100),
+        weather: {
+          location_name: String(migratedWeather.location_name || ''),
+          latitude: nullableNumber(migratedWeather.latitude),
+          longitude: nullableNumber(migratedWeather.longitude),
+          timezone: String(migratedWeather.timezone || 'auto'),
+          refresh_minutes: numberOr(migratedWeather.refresh_minutes, 15),
+          show_condition: migratedWeather.show_condition !== false,
+          show_forecast: migratedWeather.show_forecast !== false,
+          forecast_items: numberOr(migratedWeather.forecast_items, Number(weatherPreset.forecast_items) || 3)
         }
       },
-      decor:{
-        source_url:String(sourceDecor.source_url || '')
+      decor: {
+        source_url: String(sourceDecor.source_url || '')
       },
-      legal:{
-        text:String(sourceLegal.text || visual.footerText || ''),
-        age_text:String(sourceLegal.age_text || visual.ageText || '18+'),
-        font_family:String(sourceLegal.font_family || visual.legalFontFamily || 'mira-condensed'),
-        font_size_px:numberOr(sourceLegal.font_size_px,Number(visual.legalFontSizePx) || 30),
-        font_weight:numberOr(sourceLegal.font_weight,Number(visual.legalFontWeight) || 600),
-        letter_spacing_px:numberOr(sourceLegal.letter_spacing_px,Number(visual.legalLetterSpacingPx) || 0)
+      legal: {
+        text: String(sourceLegal.text || visual.footerText || ''),
+        age_text: String(sourceLegal.age_text || visual.ageText || '18+'),
+        font_family: String(sourceLegal.font_family || visual.legalFontFamily || 'mira-condensed'),
+        font_size_px: numberOr(sourceLegal.font_size_px, Number(visual.legalFontSizePx) || 30),
+        font_weight: numberOr(sourceLegal.font_weight, Number(visual.legalFontWeight) || 600),
+        letter_spacing_px: numberOr(sourceLegal.letter_spacing_px, Number(visual.legalLetterSpacingPx) || 0)
       },
-      overrides:Array.isArray(source.overrides) ? [...source.overrides] : []
+      overrides: Array.isArray(source.overrides) ? [...source.overrides] : []
     };
   }
 
-  function setThemeState(next, { rerenderInspector=false } = {}) {
-    state.settings = { ...state.settings, theme:structuredClone(next) };
+  function setThemeState(next, { rerenderInspector = false } = {}) {
+    state.settings = { ...state.settings, theme: structuredClone(next) };
     state.dirty = true;
     setDirty();
     setSelectionStatus();
@@ -469,7 +469,7 @@ export function initialiseSceneEditor() {
     state.settings = { ...state.settings, theme };
   }
 
-  function patchMenuSettings(patch, { trackThemeOverride=true } = {}) {
+  function patchMenuSettings(patch, { trackThemeOverride = true } = {}) {
     state.settings = { ...state.settings, ...patch };
     if (trackThemeOverride) markThemeOverrides(Object.keys(patch));
     state.dirty = true;
@@ -542,22 +542,25 @@ export function initialiseSceneEditor() {
       row.append(checkbox, caption);
       list.append(row);
       inputs.push(checkbox);
-      const key=String(target.location_id || target.location_name || '');
-      if(!locationInputs.has(key)) locationInputs.set(key,{ label:target.location_name || 'Торговая точка', inputs:[] });
+      const key = String(target.location_id || target.location_name || '');
+      if (!locationInputs.has(key)) locationInputs.set(key, { label: target.location_name || 'Торговая точка', inputs: [] });
       locationInputs.get(key).inputs.push(checkbox);
     }
 
-    if((kind==='theme' || kind==='saved-theme') && locationInputs.size){
-      const points=document.createElement('div');
-      points.className='scene-theme-point-selectors';
-      for(const group of locationInputs.values()){
-        const button=document.createElement('button');
-        button.type='button';
-        button.className='scene-theme-point-button';
-        button.textContent=`Вся точка: ${group.label}`;
-        button.addEventListener('click',()=>{
-          const next=!group.inputs.every((input)=>input.checked);
-          group.inputs.forEach((input)=>{ input.checked=next; input.dispatchEvent(new Event('change',{bubbles:true})); });
+    if ((kind === 'theme' || kind === 'saved-theme') && locationInputs.size) {
+      const points = document.createElement('div');
+      points.className = 'scene-theme-point-selectors';
+      for (const group of locationInputs.values()) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'scene-theme-point-button';
+        button.textContent = `Вся точка: ${group.label}`;
+        button.addEventListener('click', () => {
+          const next = !group.inputs.every((input) => input.checked);
+          group.inputs.forEach((input) => {
+            input.checked = next;
+            input.dispatchEvent(new Event('change', { bubbles: true }));
+          });
         });
         points.append(button);
       }
@@ -577,12 +580,12 @@ export function initialiseSceneEditor() {
       if (!targetIds.length || !currentScreenId) return;
       const payload = { kind, target_screen_ids: targetIds };
       if (kind === 'theme') {
-        const theme=themeState();
-        payload.theme=structuredClone(theme);
-        payload.override_settings=Object.fromEntries(
-          theme.overrides.filter((key)=>MENU_THEME_OVERRIDE_KEYS.includes(key)).map((key)=>[key,state.settings[key]])
+        const theme = themeState();
+        payload.theme = structuredClone(theme);
+        payload.override_settings = Object.fromEntries(
+          theme.overrides.filter((key) => MENU_THEME_OVERRIDE_KEYS.includes(key)).map((key) => [key, state.settings[key]])
         );
-        payload.bound_elements={ logo:null,weather:null };
+        payload.bound_elements = { logo: null, weather: null };
       } else if (kind === 'background') {
         payload.background = {
           background_color: state.settings.background_color || '#101828',
@@ -603,12 +606,12 @@ export function initialiseSceneEditor() {
       setPending(apply, true, 'Применяем…');
       try {
         let result;
-        if(kind==='saved-theme'){
-          const templateId=Number(typeof templateIdProvider==='function' ? templateIdProvider() : templateIdProvider);
-          if(!Number.isSafeInteger(templateId) || templateId<1) throw new Error('Сначала выберите сохранённую тему.');
-          result=await api.post(`${API.screens}/menu-themes/custom/${templateId}/apply`,{target_screen_ids:targetIds});
-        }else{
-          result=await api.put(`${API.screens}/${currentScreenId}/scene/apply`, payload);
+        if (kind === 'saved-theme') {
+          const templateId = Number(typeof templateIdProvider === 'function' ? templateIdProvider() : templateIdProvider);
+          if (!Number.isSafeInteger(templateId) || templateId < 1) throw new Error('Сначала выберите сохранённую тему.');
+          result = await api.post(`${API.screens}/menu-themes/custom/${templateId}/apply`, { target_screen_ids: targetIds });
+        } else {
+          result = await api.put(`${API.screens}/${currentScreenId}/scene/apply`, payload);
         }
         const count = Array.isArray(result.applied_screen_ids) ? result.applied_screen_ids.length : targetIds.length;
         setMessage('scene-editor-message', `Настройки применены к ${count} ${count === 1 ? 'монитору' : 'мониторам'}.`, 'success');
@@ -685,7 +688,7 @@ export function initialiseSceneEditor() {
     tableEditLayer.replaceChildren();
     document.body.classList.remove('scene-table-editor-open');
     scheduleDocumentRender();
-    if (restoreFocus) requestAnimationFrame(() => tableLayer.focus({ preventScroll:true }));
+    if (restoreFocus) requestAnimationFrame(() => tableLayer.focus({ preventScroll: true }));
   }
 
   function renderTableEditLayer({ rebuildInspector = false } = {}) {
@@ -710,7 +713,7 @@ export function initialiseSceneEditor() {
         state.dirty = true;
         setDirty();
         scheduleDocumentRender();
-        renderTableEditLayer({ rebuildInspector:true });
+        renderTableEditLayer({ rebuildInspector: true });
       },
       onClose: () => closeTableEditor()
     });
@@ -742,13 +745,13 @@ export function initialiseSceneEditor() {
     const main = document.createElement('details');
     main.className = 'scene-editor-inspector-group';
     main.open = true;
-    main.append(Object.assign(document.createElement('summary'), { textContent:'Тема меню' }));
+    main.append(Object.assign(document.createElement('summary'), { textContent: 'Тема меню' }));
     const panel = document.createElement('div');
     panel.className = 'scene-editor-inspector-panel';
 
     const presetSelect = document.createElement('select');
-    presetSelect.setAttribute('aria-label','Тема меню');
-    for (const item of MENU_THEME_PRESETS) presetSelect.add(new Option(item.label,item.id));
+    presetSelect.setAttribute('aria-label', 'Тема меню');
+    for (const item of MENU_THEME_PRESETS) presetSelect.add(new Option(item.label, item.id));
     presetSelect.value = theme.preset_id;
     presetSelect.addEventListener('change', () => {
       history.checkpoint();
@@ -759,57 +762,57 @@ export function initialiseSceneEditor() {
       const switchingToConstructor = nextPreset.id === 'legacy';
       const next = {
         ...current,
-        preset_id:nextPreset.id,
-        preset_version:nextPreset.preset_version || 1,
-        brand:{
+        preset_id: nextPreset.id,
+        preset_version: nextPreset.preset_version || 1,
+        brand: {
           ...current.brand,
-          name:current.brand.name || visual.brandText || '',
-          caption:visual.brandCaption ?? current.brand.caption,
-          logo_element_id:'',
-          name_font_family:visual.brandNameFontFamily || current.brand.name_font_family,
-          name_font_size_px:Number(visual.brandNameFontSizePx) || current.brand.name_font_size_px,
-          name_font_weight:Number(visual.brandNameFontWeight) || current.brand.name_font_weight,
-          caption_font_family:visual.brandCaptionFontFamily || current.brand.caption_font_family,
-          caption_font_size_px:Number(visual.brandCaptionFontSizePx) || current.brand.caption_font_size_px,
-          caption_font_weight:Number(visual.brandCaptionFontWeight) || current.brand.caption_font_weight
+          name: current.brand.name || visual.brandText || '',
+          caption: visual.brandCaption ?? current.brand.caption,
+          logo_element_id: '',
+          name_font_family: visual.brandNameFontFamily || current.brand.name_font_family,
+          name_font_size_px: Number(visual.brandNameFontSizePx) || current.brand.name_font_size_px,
+          name_font_weight: Number(visual.brandNameFontWeight) || current.brand.name_font_weight,
+          caption_font_family: visual.brandCaptionFontFamily || current.brand.caption_font_family,
+          caption_font_size_px: Number(visual.brandCaptionFontSizePx) || current.brand.caption_font_size_px,
+          caption_font_weight: Number(visual.brandCaptionFontWeight) || current.brand.caption_font_weight
         },
-        utility_slot:{
+        utility_slot: {
           ...current.utility_slot,
-          mode:switchingToConstructor ? 'none' : nextPreset.default_utility_mode || 'weather',
-          weather_element_id:'',
-          font_family:visual.utilityFontFamily || current.utility_slot.font_family,
-          font_size_px:Number(visual.utilityFontSizePx) || current.utility_slot.font_size_px,
-          font_weight:Number(visual.utilityFontWeight) || current.utility_slot.font_weight,
-          temperature_font_family:weatherPreset.temperature_font_family || current.utility_slot.temperature_font_family,
-          temperature_font_size_pt:Number(weatherPreset.temperature_font_size_pt) || current.utility_slot.temperature_font_size_pt,
-          location_font_size_pt:Number(weatherPreset.location_font_size_pt) || current.utility_slot.location_font_size_pt,
-          icon_scale_percent:Number(weatherPreset.icon_scale_percent) || current.utility_slot.icon_scale_percent,
-          weather:{
+          mode: switchingToConstructor ? 'none' : nextPreset.default_utility_mode || 'weather',
+          weather_element_id: '',
+          font_family: visual.utilityFontFamily || current.utility_slot.font_family,
+          font_size_px: Number(visual.utilityFontSizePx) || current.utility_slot.font_size_px,
+          font_weight: Number(visual.utilityFontWeight) || current.utility_slot.font_weight,
+          temperature_font_family: weatherPreset.temperature_font_family || current.utility_slot.temperature_font_family,
+          temperature_font_size_pt: Number(weatherPreset.temperature_font_size_pt) || current.utility_slot.temperature_font_size_pt,
+          location_font_size_pt: Number(weatherPreset.location_font_size_pt) || current.utility_slot.location_font_size_pt,
+          icon_scale_percent: Number(weatherPreset.icon_scale_percent) || current.utility_slot.icon_scale_percent,
+          weather: {
             ...current.utility_slot.weather,
-            show_condition:weatherPreset.show_condition !== false,
-            show_forecast:weatherPreset.show_forecast !== false,
-            forecast_items:Number(weatherPreset.forecast_items) || current.utility_slot.weather.forecast_items || 3
+            show_condition: weatherPreset.show_condition !== false,
+            show_forecast: weatherPreset.show_forecast !== false,
+            forecast_items: Number(weatherPreset.forecast_items) || current.utility_slot.weather.forecast_items || 3
           }
         },
-        decor:{ source_url:'' },
-        legal:{
-          text:visual.footerText || current.legal.text,
-          age_text:visual.ageText || '18+',
-          font_family:visual.legalFontFamily || current.legal.font_family,
-          font_size_px:Number(visual.legalFontSizePx) || current.legal.font_size_px,
-          font_weight:Number(visual.legalFontWeight) || current.legal.font_weight,
-          letter_spacing_px:Number(visual.legalLetterSpacingPx) || 0
+        decor: { source_url: '' },
+        legal: {
+          text: visual.footerText || current.legal.text,
+          age_text: visual.ageText || '18+',
+          font_family: visual.legalFontFamily || current.legal.font_family,
+          font_size_px: Number(visual.legalFontSizePx) || current.legal.font_size_px,
+          font_weight: Number(visual.legalFontWeight) || current.legal.font_weight,
+          letter_spacing_px: Number(visual.legalLetterSpacingPx) || 0
         },
-        overrides:[]
+        overrides: []
       };
-      setThemeState(next,{ rerenderInspector:true });
+      setThemeState(next, { rerenderInspector: true });
       renderLayers();
     });
 
     const description = document.createElement('small');
     description.className = 'scene-theme-description';
     description.textContent = preset.description || '';
-    panel.append(makeField('Тема',presetSelect),description);
+    panel.append(makeField('Тема', presetSelect), description);
 
     const backgroundControls = () => {
       const section = document.createElement('div');
@@ -818,37 +821,37 @@ export function initialiseSceneEditor() {
       title.className = 'scene-theme-subsection-title';
       title.textContent = 'Фон';
 
-      const color = compactInput('color',state.settings.background_color || '#101828');
-      color.setAttribute('aria-label','Цвет фона темы');
+      const color = compactInput('color', state.settings.background_color || '#101828');
+      color.setAttribute('aria-label', 'Цвет фона темы');
       checkpointControl(color);
-      color.addEventListener('input',()=>{
-        patchMenuSettings({ background_color:color.value });
+      color.addEventListener('input', () => {
+        patchMenuSettings({ background_color: color.value });
       });
 
-      const file = compactInput('file',null);
-      file.accept='image/png,image/jpeg,image/webp';
-      file.setAttribute('aria-label','Фоновое изображение темы');
+      const file = compactInput('file', null);
+      file.accept = 'image/png,image/jpeg,image/webp';
+      file.setAttribute('aria-label', 'Фоновое изображение темы');
       const upload = document.createElement('button');
-      upload.type='button';
-      upload.className='button button-secondary';
-      upload.dataset.sceneBackgroundUpload='true';
-      upload.textContent='Загрузить фон';
-      upload.addEventListener('click',()=>{
-        const selected=file.files?.[0];
-        if(selected) void applyBackgroundUpload(selected);
+      upload.type = 'button';
+      upload.className = 'button button-secondary';
+      upload.dataset.sceneBackgroundUpload = 'true';
+      upload.textContent = 'Загрузить фон';
+      upload.addEventListener('click', () => {
+        const selected = file.files?.[0];
+        if (selected) void applyBackgroundUpload(selected);
       });
 
       const remove = document.createElement('button');
-      remove.type='button';
-      remove.className='button button-secondary';
-      remove.textContent='Убрать фон';
-      remove.disabled=!state.settings.background_image_url;
-      remove.addEventListener('click',()=>void removeBackground());
+      remove.type = 'button';
+      remove.className = 'button button-secondary';
+      remove.textContent = 'Убрать фон';
+      remove.disabled = !state.settings.background_image_url;
+      remove.addEventListener('click', () => void removeBackground());
 
-      const grid=document.createElement('div');
-      grid.className='compact-form-grid';
-      grid.append(makeField('Цвет',color),makeField('Изображение',file),upload,remove);
-      section.append(title,grid);
+      const grid = document.createElement('div');
+      grid.className = 'compact-form-grid';
+      grid.append(makeField('Цвет', color), makeField('Изображение', file), upload, remove);
+      section.append(title, grid);
       return section;
     };
 
@@ -863,31 +866,31 @@ export function initialiseSceneEditor() {
       const actions = document.createElement('div');
       actions.className = 'scene-theme-constructor-actions';
 
-      const existingWeather = (state.scene?.elements || []).some((item)=>item?.type==='weather');
-      for(const [type,label] of [['text','Текстовое поле'],['logo','Логотип'],['image','Картинка'],['weather','Погода']]){
-        const button=document.createElement('button');
-        button.type='button';
-        button.className='button button-secondary';
-        button.textContent=`+ ${label}`;
-        if(type==='weather' && existingWeather) {
-          button.disabled=true;
-          button.title='На сцене уже есть элемент «Погода»';
+      const existingWeather = (state.scene?.elements || []).some((item) => item?.type === 'weather');
+      for (const [type, label] of [['text', 'Текстовое поле'], ['logo', 'Логотип'], ['image', 'Картинка'], ['weather', 'Погода']]) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button button-secondary';
+        button.textContent = `+ ${label}`;
+        if (type === 'weather' && existingWeather) {
+          button.disabled = true;
+          button.title = 'На сцене уже есть элемент «Погода»';
         }
-        button.addEventListener('click',()=>{
+        button.addEventListener('click', () => {
           history.checkpoint();
-          const created=appendSceneElement(state,type);
-          if(!created) return;
-          selectedOwner='element';
-          state.selectedElementId=created.id;
+          const created = appendSceneElement(state, type);
+          if (!created) return;
+          selectedOwner = 'element';
+          state.selectedElementId = created.id;
           setDirty();
           scheduleSceneRender();
           renderSelectionOwners();
-          if(window.matchMedia('(max-width: 1100px)').matches) setMobilePanel('properties');
+          if (window.matchMedia('(max-width: 1100px)').matches) setMobilePanel('properties');
         });
         actions.append(button);
       }
-      constructor.append(title,note,actions);
-      panel.append(constructor,backgroundControls());
+      constructor.append(title, note, actions);
+      panel.append(constructor, backgroundControls());
 
       const savedThemes = document.createElement('div');
       savedThemes.className = 'scene-theme-subsection scene-theme-saved';
@@ -897,120 +900,120 @@ export function initialiseSceneEditor() {
       const savedNote = document.createElement('small');
       savedNote.textContent = 'Сохраните текущую сборку Конструктора под своим названием и повторно применяйте её к другим ТВ и торговым точкам.';
 
-      const savedName = compactInput('text','');
+      const savedName = compactInput('text', '');
       savedName.maxLength = 80;
       savedName.placeholder = 'Например: Бир Фиш — основная';
-      savedName.setAttribute('aria-label','Название пользовательской темы');
+      savedName.setAttribute('aria-label', 'Название пользовательской темы');
 
       const savedSelect = document.createElement('select');
-      savedSelect.setAttribute('aria-label','Сохранённые темы');
-      savedSelect.add(new Option('Выберите сохранённую тему',''));
-      userThemeTemplates.forEach((item)=>savedSelect.add(new Option(item.name,String(item.id))));
-      savedSelect.addEventListener('change',()=>{
-        const selected=userThemeTemplates.find((item)=>Number(item.id)===Number(savedSelect.value));
-        if(selected) savedName.value=selected.name;
+      savedSelect.setAttribute('aria-label', 'Сохранённые темы');
+      savedSelect.add(new Option('Выберите сохранённую тему', ''));
+      userThemeTemplates.forEach((item) => savedSelect.add(new Option(item.name, String(item.id))));
+      savedSelect.addEventListener('change', () => {
+        const selected = userThemeTemplates.find((item) => Number(item.id) === Number(savedSelect.value));
+        if (selected) savedName.value = selected.name;
       });
 
       const refreshSavedThemes = async (selectedId = null) => {
         userThemeTemplates = await api.get(`${API.screens}/menu-themes/custom`);
-        if(!active()) return;
+        if (!active()) return;
         renderInspector();
-        if(selectedId){
-          const nextSelect=propertiesRoot.querySelector('[aria-label="Сохранённые темы"]');
-          if(nextSelect instanceof HTMLSelectElement) nextSelect.value=String(selectedId);
+        if (selectedId) {
+          const nextSelect = propertiesRoot.querySelector('[aria-label="Сохранённые темы"]');
+          if (nextSelect instanceof HTMLSelectElement) nextSelect.value = String(selectedId);
         }
       };
 
       const saveTheme = document.createElement('button');
-      saveTheme.type='button';
-      saveTheme.className='button button-secondary';
-      saveTheme.textContent='Сохранить как тему';
-      saveTheme.addEventListener('click',async()=>{
-        setPending(saveTheme,true,'Сохраняем…');
-        try{
-          const created=await api.post(`${API.screens}/menu-themes/custom`,{
-            name:savedName.value,
-            settings:structuredClone(state.settings),
-            scene:structuredClone(state.scene)
+      saveTheme.type = 'button';
+      saveTheme.className = 'button button-secondary';
+      saveTheme.textContent = 'Сохранить как тему';
+      saveTheme.addEventListener('click', async() => {
+        setPending(saveTheme, true, 'Сохраняем…');
+        try {
+          const created = await api.post(`${API.screens}/menu-themes/custom`, {
+            name: savedName.value,
+            settings: structuredClone(state.settings),
+            scene: structuredClone(state.scene)
           });
-          setMessage('scene-editor-message',`Тема «${created.name}» сохранена.`,'success');
+          setMessage('scene-editor-message', `Тема «${created.name}» сохранена.`, 'success');
           await refreshSavedThemes(created.id);
-        }catch(error){ if(active()) setMessage('scene-editor-message',error.message); }
-        finally{ if(active() && saveTheme.isConnected) setPending(saveTheme,false,'Сохраняем…'); }
+        } catch (error) { if (active()) setMessage('scene-editor-message', error.message); }
+        finally { if (active() && saveTheme.isConnected) setPending(saveTheme, false, 'Сохраняем…'); }
       });
 
       const updateTheme = document.createElement('button');
-      updateTheme.type='button';
-      updateTheme.className='button button-secondary';
-      updateTheme.textContent='Обновить выбранную';
-      updateTheme.disabled=!userThemeTemplates.length;
-      updateTheme.addEventListener('click',async()=>{
-        const templateId=Number(savedSelect.value);
-        if(!Number.isSafeInteger(templateId) || templateId<1) return setMessage('scene-editor-message','Сначала выберите сохранённую тему.');
-        setPending(updateTheme,true,'Обновляем…');
-        try{
-          const updated=await api.put(`${API.screens}/menu-themes/custom/${templateId}`,{
-            name:savedName.value,
-            settings:structuredClone(state.settings),
-            scene:structuredClone(state.scene)
+      updateTheme.type = 'button';
+      updateTheme.className = 'button button-secondary';
+      updateTheme.textContent = 'Обновить выбранную';
+      updateTheme.disabled = !userThemeTemplates.length;
+      updateTheme.addEventListener('click', async() => {
+        const templateId = Number(savedSelect.value);
+        if (!Number.isSafeInteger(templateId) || templateId < 1) return setMessage('scene-editor-message', 'Сначала выберите сохранённую тему.');
+        setPending(updateTheme, true, 'Обновляем…');
+        try {
+          const updated = await api.put(`${API.screens}/menu-themes/custom/${templateId}`, {
+            name: savedName.value,
+            settings: structuredClone(state.settings),
+            scene: structuredClone(state.scene)
           });
-          setMessage('scene-editor-message',`Тема «${updated.name}» обновлена.`,'success');
+          setMessage('scene-editor-message', `Тема «${updated.name}» обновлена.`, 'success');
           await refreshSavedThemes(updated.id);
-        }catch(error){ if(active()) setMessage('scene-editor-message',error.message); }
-        finally{ if(active() && updateTheme.isConnected) setPending(updateTheme,false,'Обновляем…'); }
+        } catch (error) { if (active()) setMessage('scene-editor-message', error.message); }
+        finally { if (active() && updateTheme.isConnected) setPending(updateTheme, false, 'Обновляем…'); }
       });
 
       const applyTheme = document.createElement('button');
-      applyTheme.type='button';
-      applyTheme.className='button button-secondary';
-      applyTheme.textContent='Применить к текущему ТВ';
-      applyTheme.disabled=!userThemeTemplates.length;
-      applyTheme.addEventListener('click',async()=>{
-        const templateId=Number(savedSelect.value);
-        if(!Number.isSafeInteger(templateId) || templateId<1) return setMessage('scene-editor-message','Сначала выберите сохранённую тему.');
-        setPending(applyTheme,true,'Применяем…');
-        try{
-          await api.post(`${API.screens}/menu-themes/custom/${templateId}/apply`,{target_screen_ids:[currentScreenId]});
+      applyTheme.type = 'button';
+      applyTheme.className = 'button button-secondary';
+      applyTheme.textContent = 'Применить к текущему ТВ';
+      applyTheme.disabled = !userThemeTemplates.length;
+      applyTheme.addEventListener('click', async() => {
+        const templateId = Number(savedSelect.value);
+        if (!Number.isSafeInteger(templateId) || templateId < 1) return setMessage('scene-editor-message', 'Сначала выберите сохранённую тему.');
+        setPending(applyTheme, true, 'Применяем…');
+        try {
+          await api.post(`${API.screens}/menu-themes/custom/${templateId}/apply`, { target_screen_ids: [currentScreenId] });
           await loadScreen(currentScreenId);
-          if(!active()) return;
-          selectedOwner='theme';
+          if (!active()) return;
+          selectedOwner = 'theme';
           renderSelectionOwners();
-          setMessage('scene-editor-message','Сохранённая тема применена к текущему ТВ.','success');
-        }catch(error){ if(active()) setMessage('scene-editor-message',error.message); }
-        finally{ if(active() && applyTheme.isConnected) setPending(applyTheme,false,'Применяем…'); }
+          setMessage('scene-editor-message', 'Сохранённая тема применена к текущему ТВ.', 'success');
+        } catch (error) { if (active()) setMessage('scene-editor-message', error.message); }
+        finally { if (active() && applyTheme.isConnected) setPending(applyTheme, false, 'Применяем…'); }
       });
 
       const deleteTheme = document.createElement('button');
-      deleteTheme.type='button';
-      deleteTheme.className='button button-secondary';
-      deleteTheme.textContent='Удалить выбранную';
-      deleteTheme.disabled=!userThemeTemplates.length;
-      deleteTheme.addEventListener('click',async()=>{
-        const templateId=Number(savedSelect.value);
-        const selected=userThemeTemplates.find((item)=>Number(item.id)===templateId);
-        if(!selected) return setMessage('scene-editor-message','Сначала выберите сохранённую тему.');
-        if(!window.confirm(`Удалить тему «${selected.name}»?`)) return;
-        try{
+      deleteTheme.type = 'button';
+      deleteTheme.className = 'button button-secondary';
+      deleteTheme.textContent = 'Удалить выбранную';
+      deleteTheme.disabled = !userThemeTemplates.length;
+      deleteTheme.addEventListener('click', async() => {
+        const templateId = Number(savedSelect.value);
+        const selected = userThemeTemplates.find((item) => Number(item.id) === templateId);
+        if (!selected) return setMessage('scene-editor-message', 'Сначала выберите сохранённую тему.');
+        if (!window.confirm(`Удалить тему «${selected.name}»?`)) return;
+        try {
           await api.delete(`${API.screens}/menu-themes/custom/${templateId}`);
-          setMessage('scene-editor-message',`Тема «${selected.name}» удалена.`,'success');
+          setMessage('scene-editor-message', `Тема «${selected.name}» удалена.`, 'success');
           await refreshSavedThemes();
-        }catch(error){ if(active()) setMessage('scene-editor-message',error.message); }
+        } catch (error) { if (active()) setMessage('scene-editor-message', error.message); }
       });
 
-      const savedGrid=document.createElement('div');
-      savedGrid.className='compact-form-grid';
+      const savedGrid = document.createElement('div');
+      savedGrid.className = 'compact-form-grid';
       savedGrid.append(
-        makeField('Название',savedName),
-        makeField('Сохранённая тема',savedSelect),
-        saveTheme,updateTheme,applyTheme,deleteTheme
+        makeField('Название', savedName),
+        makeField('Сохранённая тема', savedSelect),
+        saveTheme, updateTheme, applyTheme, deleteTheme
       );
-      savedThemes.append(savedTitle,savedNote,savedGrid);
+      savedThemes.append(savedTitle, savedNote, savedGrid);
       panel.append(savedThemes);
-      stack.append(multiScreenApplyGroup('saved-theme',null,()=>propertiesRoot.querySelector('[aria-label="Сохранённые темы"]')?.value || ''));
+      stack.append(multiScreenApplyGroup('saved-theme', null, () => propertiesRoot.querySelector('[aria-label="Сохранённые темы"]')?.value || ''));
 
       const compatibility = document.createElement('small');
-      compatibility.className='scene-theme-description';
-      compatibility.textContent='Существующие свободные сцены автоматически считаются «Конструктором темы» и сохраняют прежние координаты и настройки.';
+      compatibility.className = 'scene-theme-description';
+      compatibility.textContent = 'Существующие свободные сцены автоматически считаются «Конструктором темы» и сохраняют прежние координаты и настройки.';
       panel.append(compatibility);
 
       main.append(panel);
@@ -1019,315 +1022,443 @@ export function initialiseSceneEditor() {
       return;
     }
 
-    const themeFontSelect=(value,labelText)=>{
-      const select=document.createElement('select');
-      select.setAttribute('aria-label',labelText);
-      for(const [key,name] of THEME_FONTS) select.add(new Option(name,key));
-      select.value=value || 'system-sans';
+    const themeFontSelect = (value, labelText) => {
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', labelText);
+      for (const [key, name] of THEME_FONTS) select.add(new Option(name, key));
+      select.value = value || 'system-sans';
       return select;
     };
-    const weightSelect=(value,labelText)=>{
-      const select=document.createElement('select');
-      select.setAttribute('aria-label',labelText);
-      for(const weight of [300,400,500,600,700,800,900]) select.add(new Option(String(weight),String(weight)));
-      select.value=String(value || 700);
+    const weightSelect = (value, labelText) => {
+      const select = document.createElement('select');
+      select.setAttribute('aria-label', labelText);
+      for (const weight of [300, 400, 500, 600, 700, 800, 900]) select.add(new Option(String(weight), String(weight)));
+      select.value = String(value || 700);
       return select;
     };
-    const subsection=(titleText)=>{
-      const section=document.createElement('div');
-      section.className='scene-theme-subsection';
-      const title=document.createElement('strong');
-      title.className='scene-theme-subsection-title';
-      title.textContent=titleText;
+    const subsection = (titleText) => {
+      const section = document.createElement('div');
+      section.className = 'scene-theme-subsection';
+      const title = document.createElement('strong');
+      title.className = 'scene-theme-subsection-title';
+      title.textContent = titleText;
       section.append(title);
       return section;
     };
 
-    const brandSection=subsection('Бренд');
-    const brandName=compactInput('text',theme.brand.name);
-    brandName.maxLength=120;
-    brandName.setAttribute('aria-label','Название бренда');
+    const brandSection = subsection('Бренд');
+    const brandName = compactInput('text', theme.brand.name);
+    brandName.maxLength = 120;
+    brandName.setAttribute('aria-label', 'Название бренда');
     checkpointControl(brandName);
-    brandName.addEventListener('input',()=>{ const next=themeState(); next.brand.name=brandName.value; setThemeState(next); });
-    const brandFont=themeFontSelect(theme.brand.name_font_family,'Шрифт названия бренда');
-    brandFont.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.brand.name_font_family=brandFont.value; setThemeState(next); });
-    const brandSize=compactInput('number',theme.brand.name_font_size_px,{min:24,max:128,step:1});
-    brandSize.setAttribute('aria-label','Размер названия бренда');
-    checkpointControl(brandSize);
-    brandSize.addEventListener('input',()=>{ const next=themeState(); next.brand.name_font_size_px=clamp(Number(brandSize.value)||64,24,128); setThemeState(next); });
-    const brandWeight=weightSelect(theme.brand.name_font_weight,'Жирность названия бренда');
-    brandWeight.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.brand.name_font_weight=Number(brandWeight.value); setThemeState(next); });
-
-    const caption=compactInput('text',theme.brand.caption);
-    caption.maxLength=160;
-    caption.setAttribute('aria-label','Подпись бренда');
-    checkpointControl(caption);
-    caption.addEventListener('input',()=>{ const next=themeState(); next.brand.caption=caption.value; setThemeState(next); });
-    const captionFont=themeFontSelect(theme.brand.caption_font_family,'Шрифт подписи бренда');
-    captionFont.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.brand.caption_font_family=captionFont.value; setThemeState(next); });
-    const captionSize=compactInput('number',theme.brand.caption_font_size_px,{min:10,max:64,step:1});
-    captionSize.setAttribute('aria-label','Размер подписи бренда');
-    checkpointControl(captionSize);
-    captionSize.addEventListener('input',()=>{ const next=themeState(); next.brand.caption_font_size_px=clamp(Number(captionSize.value)||20,10,64); setThemeState(next); });
-    const captionWeight=weightSelect(theme.brand.caption_font_weight,'Жирность подписи бренда');
-    captionWeight.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.brand.caption_font_weight=Number(captionWeight.value); setThemeState(next); });
-
-    const logoFile=compactInput('file',null);
-    logoFile.accept='image/png,image/jpeg,image/webp';
-    logoFile.setAttribute('aria-label','Логотип пресета');
-    const logoUpload=document.createElement('button');
-    logoUpload.type='button';
-    logoUpload.className='button button-secondary';
-    logoUpload.textContent=theme.brand.logo_url ? 'Заменить логотип' : 'Загрузить логотип';
-    logoUpload.addEventListener('click',async()=>{
-      const file=logoFile.files?.[0];
-      if(!file) return;
-      setPending(logoUpload,true,'Загружаем…');
-      try{
-        const asset=await uploadSceneAsset(file);
-        if (!asset) return;
-        const next=themeState();
-        next.brand.logo_url=asset.source_url || '';
-        next.brand.logo_element_id='';
-        setThemeState(next,{rerenderInspector:true});
-      }catch(error){ if(active()) setMessage('scene-editor-message',error.message); }
-      finally{ if(active()) setPending(logoUpload,false,'Загружаем…'); }
+    brandName.addEventListener('input', () => {
+      const next = themeState();
+      next.brand.name = brandName.value;
+      setThemeState(next);
     });
-    const logoRemove=document.createElement('button');
-    logoRemove.type='button';
-    logoRemove.className='button button-secondary';
-    logoRemove.textContent='Убрать логотип';
-    logoRemove.disabled=!theme.brand.logo_url;
-    logoRemove.addEventListener('click',()=>{ history.checkpoint(); const next=themeState(); next.brand.logo_url=''; next.brand.logo_element_id=''; setThemeState(next,{rerenderInspector:true}); });
+    const brandFont = themeFontSelect(theme.brand.name_font_family, 'Шрифт названия бренда');
+    brandFont.addEventListener('change', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.brand.name_font_family = brandFont.value;
+      setThemeState(next);
+    });
+    const brandSize = compactInput('number', theme.brand.name_font_size_px, { min: 24, max: 128, step: 1 });
+    brandSize.setAttribute('aria-label', 'Размер названия бренда');
+    checkpointControl(brandSize);
+    brandSize.addEventListener('input', () => {
+      const next = themeState();
+      next.brand.name_font_size_px = clamp(Number(brandSize.value) || 64, 24, 128);
+      setThemeState(next);
+    });
+    const brandWeight = weightSelect(theme.brand.name_font_weight, 'Жирность названия бренда');
+    brandWeight.addEventListener('change', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.brand.name_font_weight = Number(brandWeight.value);
+      setThemeState(next);
+    });
 
-    const brandGrid=document.createElement('div');
-    brandGrid.className='compact-form-grid';
+    const caption = compactInput('text', theme.brand.caption);
+    caption.maxLength = 160;
+    caption.setAttribute('aria-label', 'Подпись бренда');
+    checkpointControl(caption);
+    caption.addEventListener('input', () => {
+      const next = themeState();
+      next.brand.caption = caption.value;
+      setThemeState(next);
+    });
+    const captionFont = themeFontSelect(theme.brand.caption_font_family, 'Шрифт подписи бренда');
+    captionFont.addEventListener('change', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.brand.caption_font_family = captionFont.value;
+      setThemeState(next);
+    });
+    const captionSize = compactInput('number', theme.brand.caption_font_size_px, { min: 10, max: 64, step: 1 });
+    captionSize.setAttribute('aria-label', 'Размер подписи бренда');
+    checkpointControl(captionSize);
+    captionSize.addEventListener('input', () => {
+      const next = themeState();
+      next.brand.caption_font_size_px = clamp(Number(captionSize.value) || 20, 10, 64);
+      setThemeState(next);
+    });
+    const captionWeight = weightSelect(theme.brand.caption_font_weight, 'Жирность подписи бренда');
+    captionWeight.addEventListener('change', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.brand.caption_font_weight = Number(captionWeight.value);
+      setThemeState(next);
+    });
+
+    const logoFile = compactInput('file', null);
+    logoFile.accept = 'image/png,image/jpeg,image/webp';
+    logoFile.setAttribute('aria-label', 'Логотип пресета');
+    const logoUpload = document.createElement('button');
+    logoUpload.type = 'button';
+    logoUpload.className = 'button button-secondary';
+    logoUpload.textContent = theme.brand.logo_url ? 'Заменить логотип' : 'Загрузить логотип';
+    logoUpload.addEventListener('click', async() => {
+      const file = logoFile.files?.[0];
+      if (!file) return;
+      setPending(logoUpload, true, 'Загружаем…');
+      try {
+        const asset = await uploadSceneAsset(file);
+        if (!asset) return;
+        const next = themeState();
+        next.brand.logo_url = asset.source_url || '';
+        next.brand.logo_element_id = '';
+        setThemeState(next, { rerenderInspector: true });
+      } catch (error) { if (active()) setMessage('scene-editor-message', error.message); }
+      finally { if (active()) setPending(logoUpload, false, 'Загружаем…'); }
+    });
+    const logoRemove = document.createElement('button');
+    logoRemove.type = 'button';
+    logoRemove.className = 'button button-secondary';
+    logoRemove.textContent = 'Убрать логотип';
+    logoRemove.disabled = !theme.brand.logo_url;
+    logoRemove.addEventListener('click', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.brand.logo_url = '';
+      next.brand.logo_element_id = '';
+      setThemeState(next, { rerenderInspector: true });
+    });
+
+    const brandGrid = document.createElement('div');
+    brandGrid.className = 'compact-form-grid';
     brandGrid.append(
-      makeField('Название',brandName),makeField('Шрифт названия',brandFont),
-      makeField('Размер названия, px',brandSize),makeField('Насыщенность названия',brandWeight),
-      makeField('Подпись / слоган',caption),makeField('Шрифт подписи',captionFont),
-      makeField('Размер подписи, px',captionSize),makeField('Насыщенность подписи',captionWeight),
-      makeField('Логотип',logoFile),logoUpload,logoRemove
+      makeField('Название', brandName), makeField('Шрифт названия', brandFont),
+      makeField('Размер названия, px', brandSize), makeField('Насыщенность названия', brandWeight),
+      makeField('Подпись / слоган', caption), makeField('Шрифт подписи', captionFont),
+      makeField('Размер подписи, px', captionSize), makeField('Насыщенность подписи', captionWeight),
+      makeField('Логотип', logoFile), logoUpload, logoRemove
     );
     brandSection.append(brandGrid);
 
-    const decorSection=subsection('Тематическое изображение');
-    const decorNote=document.createElement('small');
-    decorNote.textContent='По умолчанию используется изображение утверждённого пресета. При необходимости его можно заменить.';
-    const decorFile=compactInput('file',null);
-    decorFile.accept='image/png,image/jpeg,image/webp';
-    decorFile.setAttribute('aria-label','Изображение пресета');
-    const decorUpload=document.createElement('button');
-    decorUpload.type='button';
-    decorUpload.className='button button-secondary';
-    decorUpload.textContent=theme.decor.source_url ? 'Заменить изображение' : 'Загрузить своё изображение';
-    decorUpload.addEventListener('click',async()=>{
-      const file=decorFile.files?.[0];
-      if(!file) return;
-      setPending(decorUpload,true,'Загружаем…');
-      try{
-        const asset=await uploadSceneAsset(file);
+    const decorSection = subsection('Тематическое изображение');
+    const decorNote = document.createElement('small');
+    decorNote.textContent = 'По умолчанию используется изображение утверждённого пресета. При необходимости его можно заменить.';
+    const decorFile = compactInput('file', null);
+    decorFile.accept = 'image/png,image/jpeg,image/webp';
+    decorFile.setAttribute('aria-label', 'Изображение пресета');
+    const decorUpload = document.createElement('button');
+    decorUpload.type = 'button';
+    decorUpload.className = 'button button-secondary';
+    decorUpload.textContent = theme.decor.source_url ? 'Заменить изображение' : 'Загрузить своё изображение';
+    decorUpload.addEventListener('click', async() => {
+      const file = decorFile.files?.[0];
+      if (!file) return;
+      setPending(decorUpload, true, 'Загружаем…');
+      try {
+        const asset = await uploadSceneAsset(file);
         if (!asset) return;
-        const next=themeState(); next.decor.source_url=asset.source_url || ''; setThemeState(next,{rerenderInspector:true});
-      }catch(error){ if(active()) setMessage('scene-editor-message',error.message); }
-      finally{ if(active()) setPending(decorUpload,false,'Загружаем…'); }
+        const next = themeState(); next.decor.source_url = asset.source_url || ''; setThemeState(next, { rerenderInspector: true });
+      } catch (error) { if (active()) setMessage('scene-editor-message', error.message); }
+      finally { if (active()) setPending(decorUpload, false, 'Загружаем…'); }
     });
-    const decorReset=document.createElement('button');
-    decorReset.type='button';
-    decorReset.className='button button-secondary';
-    decorReset.textContent='Вернуть изображение пресета';
-    decorReset.disabled=!theme.decor.source_url;
-    decorReset.addEventListener('click',()=>{ history.checkpoint(); const next=themeState(); next.decor.source_url=''; setThemeState(next,{rerenderInspector:true}); });
-    decorSection.append(decorNote,makeField('Файл',decorFile),decorUpload,decorReset);
+    const decorReset = document.createElement('button');
+    decorReset.type = 'button';
+    decorReset.className = 'button button-secondary';
+    decorReset.textContent = 'Вернуть изображение пресета';
+    decorReset.disabled = !theme.decor.source_url;
+    decorReset.addEventListener('click', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.decor.source_url = '';
+      setThemeState(next, { rerenderInspector: true });
+    });
+    decorSection.append(decorNote, makeField('Файл', decorFile), decorUpload, decorReset);
 
-    const utilitySection=subsection('Информационный блок');
-    const utility=document.createElement('select');
-    for(const [value,labelText] of [['weather','Погода'],['clock','Часы'],['text','Текстовый блок'],['none','Не использовать']]){
-      utility.add(new Option(labelText,value));
+    const utilitySection = subsection('Информационный блок');
+    const utility = document.createElement('select');
+    for (const [value, labelText] of [['weather', 'Погода'], ['clock', 'Часы'], ['text', 'Текстовый блок'], ['none', 'Не использовать']]) {
+      utility.add(new Option(labelText, value));
     }
-    utility.value=theme.utility_slot.mode;
-    utility.setAttribute('aria-label','Содержимое полезного слота');
-    utility.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.utility_slot.mode=utility.value; next.utility_slot.weather_element_id=''; setThemeState(next,{rerenderInspector:true}); });
-    utilitySection.append(makeField('Содержимое',utility));
+    utility.value = theme.utility_slot.mode;
+    utility.setAttribute('aria-label', 'Содержимое полезного слота');
+    utility.addEventListener('change', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.utility_slot.mode = utility.value;
+      next.utility_slot.weather_element_id = '';
+      setThemeState(next, { rerenderInspector: true });
+    });
+    utilitySection.append(makeField('Содержимое', utility));
 
-    if(theme.utility_slot.mode==='weather'){
-      const weather=theme.utility_slot.weather;
-      const location=compactInput('text',weather.location_name);
-      location.autocomplete='off';
-      location.setAttribute('aria-label','Город встроенной погоды');
-      const results=document.createElement('div');
-      results.className='weather-location-results scene-weather-location-results';
-      results.hidden=true;
-      let searchTimer=null;
-      let searchGeneration=0;
+    if (theme.utility_slot.mode === 'weather') {
+      const weather = theme.utility_slot.weather;
+      const location = compactInput('text', weather.location_name);
+      location.autocomplete = 'off';
+      location.setAttribute('aria-label', 'Город встроенной погоды');
+      const results = document.createElement('div');
+      results.className = 'weather-location-results scene-weather-location-results';
+      results.hidden = true;
+      let searchTimer = null;
+      let searchGeneration = 0;
 
-      const closeResults=()=>{ results.hidden=true; results.replaceChildren(); };
-      const applyLocation=(item)=>{
-        if(!item || !Number.isFinite(Number(item.latitude)) || !Number.isFinite(Number(item.longitude))) return;
-        history.checkpoint();
-        const next=themeState();
-        next.utility_slot.weather={
-          ...next.utility_slot.weather,
-          location_name:String(item.name || ''),
-          latitude:Number(item.latitude),
-          longitude:Number(item.longitude),
-          timezone:String(item.timezone || 'auto')
-        };
-        setThemeState(next,{rerenderInspector:true});
+      const closeResults = () => {
+        results.hidden = true;
+        results.replaceChildren();
       };
-      const searchLocations=(query)=>{
-        if(searchTimer) clearTimeout(searchTimer);
-        const current=String(query || '').trim();
-        const generation=++searchGeneration;
-        if(current.length<2){ closeResults(); return; }
-        searchTimer=setTimeout(async()=>{
-          try{
-            const items=await api.get('/api/weather/locations?q='+encodeURIComponent(current));
-            if(generation!==searchGeneration || !location.isConnected || location.value.trim()!==current) return;
+      const applyLocation = (item) => {
+        if (!item || !Number.isFinite(Number(item.latitude)) || !Number.isFinite(Number(item.longitude))) return;
+        history.checkpoint();
+        const next = themeState();
+        next.utility_slot.weather = {
+          ...next.utility_slot.weather,
+          location_name: String(item.name || ''),
+          latitude: Number(item.latitude),
+          longitude: Number(item.longitude),
+          timezone: String(item.timezone || 'auto')
+        };
+        setThemeState(next, { rerenderInspector: true });
+      };
+      const searchLocations = (query) => {
+        if (searchTimer) clearTimeout(searchTimer);
+        const current = String(query || '').trim();
+        const generation = ++searchGeneration;
+        if (current.length < 2) {
+          closeResults();
+          return;
+        }
+        searchTimer = setTimeout(async() => {
+          try {
+            const items = await api.get('/api/weather/locations?q=' + encodeURIComponent(current));
+            if (generation !== searchGeneration || !location.isConnected || location.value.trim() !== current) return;
             results.replaceChildren();
-            for(const item of (Array.isArray(items)?items.slice(0,8):[])){
-              const button=document.createElement('button');
-              button.type='button';
-              button.className='weather-location-option';
-              const name=document.createElement('span'); name.textContent=item.name || '';
-              const detail=document.createElement('small'); detail.textContent=[item.admin1,item.country].filter(Boolean).join(', ');
-              button.append(name,detail);
-              button.addEventListener('pointerdown',(event)=>event.preventDefault());
-              button.addEventListener('click',()=>applyLocation(item));
+            for (const item of (Array.isArray(items) ? items.slice(0, 8) : [])) {
+              const button = document.createElement('button');
+              button.type = 'button';
+              button.className = 'weather-location-option';
+              const name = document.createElement('span'); name.textContent = item.name || '';
+              const detail = document.createElement('small'); detail.textContent = [item.admin1, item.country].filter(Boolean).join(', ');
+              button.append(name, detail);
+              button.addEventListener('pointerdown', (event) => event.preventDefault());
+              button.addEventListener('click', () => applyLocation(item));
               results.append(button);
             }
-            results.hidden=!results.childElementCount;
-          }catch{ if(generation===searchGeneration) closeResults(); }
-        },220);
+            results.hidden = !results.childElementCount;
+          } catch{ if (generation === searchGeneration) closeResults(); }
+        }, 220);
       };
       checkpointControl(location);
-      location.addEventListener('input',()=>{
-        const next=themeState();
-        next.utility_slot.weather={...next.utility_slot.weather,location_name:location.value,latitude:null,longitude:null,timezone:'auto'};
+      location.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.weather = { ...next.utility_slot.weather, location_name: location.value, latitude: null, longitude: null, timezone: 'auto' };
         setThemeState(next);
         searchLocations(location.value);
       });
-      location.addEventListener('blur',()=>setTimeout(closeResults,120));
-      const locationWrap=document.createElement('div');
-      locationWrap.className='scene-weather-location-search';
-      locationWrap.append(makeField('Город',location),results);
+      location.addEventListener('blur', () => setTimeout(closeResults, 120));
+      const locationWrap = document.createElement('div');
+      locationWrap.className = 'scene-weather-location-search';
+      locationWrap.append(makeField('Город', location), results);
 
-      const weatherStatus=document.createElement('small');
-      weatherStatus.className='scene-theme-weather-status';
-      const weatherLatitude=Number(weather.latitude);
-      const weatherLongitude=Number(weather.longitude);
-      const hasWeatherCoordinates=weather.latitude !== null && weather.latitude !== undefined && weather.latitude !== ''
+      const weatherStatus = document.createElement('small');
+      weatherStatus.className = 'scene-theme-weather-status';
+      const weatherLatitude = Number(weather.latitude);
+      const weatherLongitude = Number(weather.longitude);
+      const hasWeatherCoordinates = weather.latitude !== null && weather.latitude !== undefined && weather.latitude !== ''
         && weather.longitude !== null && weather.longitude !== undefined && weather.longitude !== ''
         && Number.isFinite(weatherLatitude) && Number.isFinite(weatherLongitude);
-      weatherStatus.textContent=hasWeatherCoordinates
+      weatherStatus.textContent = hasWeatherCoordinates
         ? `${weatherLatitude.toFixed(4)}, ${weatherLongitude.toFixed(4)} · ${weather.timezone || 'auto'}`
         : 'Выберите город из подсказок — координаты и часовой пояс сохранятся в пресете.';
 
-      const weatherFont=themeFontSelect(theme.utility_slot.temperature_font_family,'Шрифт температуры темы');
-      weatherFont.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.utility_slot.temperature_font_family=weatherFont.value; setThemeState(next); });
-      const temperatureSize=compactInput('number',theme.utility_slot.temperature_font_size_pt,{min:24,max:96,step:1});
-      temperatureSize.setAttribute('aria-label','Кегль температуры темы');
+      const weatherFont = themeFontSelect(theme.utility_slot.temperature_font_family, 'Шрифт температуры темы');
+      weatherFont.addEventListener('change', () => {
+        history.checkpoint();
+        const next = themeState();
+        next.utility_slot.temperature_font_family = weatherFont.value;
+        setThemeState(next);
+      });
+      const temperatureSize = compactInput('number', theme.utility_slot.temperature_font_size_pt, { min: 24, max: 96, step: 1 });
+      temperatureSize.setAttribute('aria-label', 'Кегль температуры темы');
       checkpointControl(temperatureSize);
-      temperatureSize.addEventListener('input',()=>{ const next=themeState(); next.utility_slot.temperature_font_size_pt=clamp(Number(temperatureSize.value)||48,24,96); setThemeState(next); });
-      const locationSize=compactInput('number',theme.utility_slot.location_font_size_pt,{min:8,max:32,step:1});
-      locationSize.setAttribute('aria-label','Кегль города темы');
+      temperatureSize.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.temperature_font_size_pt = clamp(Number(temperatureSize.value) || 48, 24, 96);
+        setThemeState(next);
+      });
+      const locationSize = compactInput('number', theme.utility_slot.location_font_size_pt, { min: 8, max: 32, step: 1 });
+      locationSize.setAttribute('aria-label', 'Кегль города темы');
       checkpointControl(locationSize);
-      locationSize.addEventListener('input',()=>{ const next=themeState(); next.utility_slot.location_font_size_pt=clamp(Number(locationSize.value)||14,8,32); setThemeState(next); });
-      const iconScale=compactInput('number',theme.utility_slot.icon_scale_percent,{min:80,max:200,step:1});
-      iconScale.setAttribute('aria-label','Масштаб иконки погоды темы');
+      locationSize.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.location_font_size_pt = clamp(Number(locationSize.value) || 14, 8, 32);
+        setThemeState(next);
+      });
+      const iconScale = compactInput('number', theme.utility_slot.icon_scale_percent, { min: 80, max: 200, step: 1 });
+      iconScale.setAttribute('aria-label', 'Масштаб иконки погоды темы');
       checkpointControl(iconScale);
-      iconScale.addEventListener('input',()=>{ const next=themeState(); next.utility_slot.icon_scale_percent=clamp(Number(iconScale.value)||100,80,200); setThemeState(next); });
-      const refresh=compactInput('number',weather.refresh_minutes,{min:5,max:120,step:1});
-      refresh.setAttribute('aria-label','Обновление погоды темы');
+      iconScale.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.icon_scale_percent = clamp(Number(iconScale.value) || 100, 80, 200);
+        setThemeState(next);
+      });
+      const refresh = compactInput('number', weather.refresh_minutes, { min: 5, max: 120, step: 1 });
+      refresh.setAttribute('aria-label', 'Обновление погоды темы');
       checkpointControl(refresh);
-      refresh.addEventListener('input',()=>{ const next=themeState(); next.utility_slot.weather.refresh_minutes=clamp(Number(refresh.value)||15,5,120); setThemeState(next); });
-      const forecastItems=compactInput('number',weather.forecast_items,{min:1,max:6,step:1});
-      forecastItems.setAttribute('aria-label','Количество прогнозов темы');
+      refresh.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.weather.refresh_minutes = clamp(Number(refresh.value) || 15, 5, 120);
+        setThemeState(next);
+      });
+      const forecastItems = compactInput('number', weather.forecast_items, { min: 1, max: 6, step: 1 });
+      forecastItems.setAttribute('aria-label', 'Количество прогнозов темы');
       checkpointControl(forecastItems);
-      forecastItems.addEventListener('input',()=>{ const next=themeState(); next.utility_slot.weather.forecast_items=clamp(Number(forecastItems.value)||3,1,6); setThemeState(next); });
+      forecastItems.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.weather.forecast_items = clamp(Number(forecastItems.value) || 3, 1, 6);
+        setThemeState(next);
+      });
 
-      const weatherGrid=document.createElement('div');
-      weatherGrid.className='compact-form-grid';
+      const weatherGrid = document.createElement('div');
+      weatherGrid.className = 'compact-form-grid';
       weatherGrid.append(
         locationWrap,
-        makeField('Шрифт температуры',weatherFont),
-        makeField('Температура, pt',temperatureSize),
-        makeField('Город, pt',locationSize),
-        makeField('Иконка, %',iconScale),
-        makeField('Обновление, мин',refresh),
-        makeField('Прогнозов',forecastItems)
+        makeField('Шрифт температуры', weatherFont),
+        makeField('Температура, pt', temperatureSize),
+        makeField('Город, pt', locationSize),
+        makeField('Иконка, %', iconScale),
+        makeField('Обновление, мин', refresh),
+        makeField('Прогнозов', forecastItems)
       );
-      utilitySection.append(weatherStatus,weatherGrid);
-    }else if(theme.utility_slot.mode==='text'){
-      const utilityText=compactInput('text',theme.utility_slot.text);
-      utilityText.maxLength=240;
-      utilityText.setAttribute('aria-label','Текст полезного слота');
+      utilitySection.append(weatherStatus, weatherGrid);
+    } else if (theme.utility_slot.mode === 'text') {
+      const utilityText = compactInput('text', theme.utility_slot.text);
+      utilityText.maxLength = 240;
+      utilityText.setAttribute('aria-label', 'Текст полезного слота');
       checkpointControl(utilityText);
-      utilityText.addEventListener('input',()=>{ const next=themeState(); next.utility_slot.text=utilityText.value; setThemeState(next); });
-      const utilityFont=themeFontSelect(theme.utility_slot.font_family,'Шрифт текстового слота');
-      utilityFont.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.utility_slot.font_family=utilityFont.value; setThemeState(next); });
-      const utilitySize=compactInput('number',theme.utility_slot.font_size_px,{min:12,max:72,step:1});
-      utilitySize.setAttribute('aria-label','Размер текста полезного слота');
+      utilityText.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.text = utilityText.value;
+        setThemeState(next);
+      });
+      const utilityFont = themeFontSelect(theme.utility_slot.font_family, 'Шрифт текстового слота');
+      utilityFont.addEventListener('change', () => {
+        history.checkpoint();
+        const next = themeState();
+        next.utility_slot.font_family = utilityFont.value;
+        setThemeState(next);
+      });
+      const utilitySize = compactInput('number', theme.utility_slot.font_size_px, { min: 12, max: 72, step: 1 });
+      utilitySize.setAttribute('aria-label', 'Размер текста полезного слота');
       checkpointControl(utilitySize);
-      utilitySize.addEventListener('input',()=>{ const next=themeState(); next.utility_slot.font_size_px=clamp(Number(utilitySize.value)||28,12,72); setThemeState(next); });
-      utilitySection.append(makeField('Текст',utilityText),makeField('Шрифт',utilityFont),makeField('Размер, px',utilitySize));
-    }else if(theme.utility_slot.mode==='clock'){
-      const clockNote=document.createElement('small');
-      clockNote.textContent='Часы используют отдельный дизайн выбранного пресета и часовой пояс телевизора.';
+      utilitySize.addEventListener('input', () => {
+        const next = themeState();
+        next.utility_slot.font_size_px = clamp(Number(utilitySize.value) || 28, 12, 72);
+        setThemeState(next);
+      });
+      utilitySection.append(makeField('Текст', utilityText), makeField('Шрифт', utilityFont), makeField('Размер, px', utilitySize));
+    } else if (theme.utility_slot.mode === 'clock') {
+      const clockNote = document.createElement('small');
+      clockNote.textContent = 'Часы используют отдельный дизайн выбранного пресета и часовой пояс телевизора.';
       utilitySection.append(clockNote);
     }
 
-    const legalSection=subsection('Предупреждение 18+');
-    const legalText=document.createElement('textarea');
-    legalText.rows=2;
-    legalText.maxLength=220;
-    legalText.value=theme.legal.text;
-    legalText.setAttribute('aria-label','Текст предупреждения');
+    const legalSection = subsection('Предупреждение 18+');
+    const legalText = document.createElement('textarea');
+    legalText.rows = 2;
+    legalText.maxLength = 220;
+    legalText.value = theme.legal.text;
+    legalText.setAttribute('aria-label', 'Текст предупреждения');
     checkpointControl(legalText);
-    legalText.addEventListener('input',()=>{ const next=themeState(); next.legal.text=legalText.value; setThemeState(next); });
-    const ageText=compactInput('text',theme.legal.age_text);
-    ageText.maxLength=12;
-    ageText.setAttribute('aria-label','Текст возрастного знака');
+    legalText.addEventListener('input', () => {
+      const next = themeState();
+      next.legal.text = legalText.value;
+      setThemeState(next);
+    });
+    const ageText = compactInput('text', theme.legal.age_text);
+    ageText.maxLength = 12;
+    ageText.setAttribute('aria-label', 'Текст возрастного знака');
     checkpointControl(ageText);
-    ageText.addEventListener('input',()=>{ const next=themeState(); next.legal.age_text=ageText.value; setThemeState(next); });
-    const legalFont=themeFontSelect(theme.legal.font_family,'Шрифт предупреждения');
-    legalFont.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.legal.font_family=legalFont.value; setThemeState(next); });
-    const legalSize=compactInput('number',theme.legal.font_size_px,{min:16,max:52,step:1});
-    legalSize.setAttribute('aria-label','Размер предупреждения');
+    ageText.addEventListener('input', () => {
+      const next = themeState();
+      next.legal.age_text = ageText.value;
+      setThemeState(next);
+    });
+    const legalFont = themeFontSelect(theme.legal.font_family, 'Шрифт предупреждения');
+    legalFont.addEventListener('change', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.legal.font_family = legalFont.value;
+      setThemeState(next);
+    });
+    const legalSize = compactInput('number', theme.legal.font_size_px, { min: 16, max: 52, step: 1 });
+    legalSize.setAttribute('aria-label', 'Размер предупреждения');
     checkpointControl(legalSize);
-    legalSize.addEventListener('input',()=>{ const next=themeState(); next.legal.font_size_px=clamp(Number(legalSize.value)||30,16,52); setThemeState(next); });
-    const legalWeight=weightSelect(theme.legal.font_weight,'Насыщенность предупреждения');
-    legalWeight.addEventListener('change',()=>{ history.checkpoint(); const next=themeState(); next.legal.font_weight=Number(legalWeight.value); setThemeState(next); });
-    const legalSpacing=compactInput('number',theme.legal.letter_spacing_px,{min:0,max:14,step:1});
-    legalSpacing.setAttribute('aria-label','Межбуквенный интервал предупреждения');
+    legalSize.addEventListener('input', () => {
+      const next = themeState();
+      next.legal.font_size_px = clamp(Number(legalSize.value) || 30, 16, 52);
+      setThemeState(next);
+    });
+    const legalWeight = weightSelect(theme.legal.font_weight, 'Насыщенность предупреждения');
+    legalWeight.addEventListener('change', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.legal.font_weight = Number(legalWeight.value);
+      setThemeState(next);
+    });
+    const legalSpacing = compactInput('number', theme.legal.letter_spacing_px, { min: 0, max: 14, step: 1 });
+    legalSpacing.setAttribute('aria-label', 'Межбуквенный интервал предупреждения');
     checkpointControl(legalSpacing);
-    legalSpacing.addEventListener('input',()=>{ const next=themeState(); next.legal.letter_spacing_px=clamp(Number(legalSpacing.value)||0,0,14); setThemeState(next); });
-    const legalGrid=document.createElement('div');
-    legalGrid.className='compact-form-grid';
+    legalSpacing.addEventListener('input', () => {
+      const next = themeState();
+      next.legal.letter_spacing_px = clamp(Number(legalSpacing.value) || 0, 0, 14);
+      setThemeState(next);
+    });
+    const legalGrid = document.createElement('div');
+    legalGrid.className = 'compact-form-grid';
     legalGrid.append(
-      makeField('Текст',legalText),makeField('Возрастной знак',ageText),
-      makeField('Шрифт',legalFont),makeField('Размер, px',legalSize),
-      makeField('Насыщенность',legalWeight),makeField('Трекинг, px',legalSpacing)
+      makeField('Текст', legalText), makeField('Возрастной знак', ageText),
+      makeField('Шрифт', legalFont), makeField('Размер, px', legalSize),
+      makeField('Насыщенность', legalWeight), makeField('Трекинг, px', legalSpacing)
     );
     legalSection.append(legalGrid);
 
-    const overrideState=document.createElement('div');
-    overrideState.className='scene-theme-overrides';
-    const overrideCopy=document.createElement('small');
-    overrideCopy.textContent=theme.overrides.length
+    const overrideState = document.createElement('div');
+    overrideState.className = 'scene-theme-overrides';
+    const overrideCopy = document.createElement('small');
+    overrideCopy.textContent = theme.overrides.length
       ? `Ручных переопределений: ${theme.overrides.length}. Они сохраняются поверх пресета.`
       : 'Используются настройки пресета без ручных переопределений.';
-    const reset=document.createElement('button');
-    reset.type='button';
-    reset.className='button button-secondary';
-    reset.textContent='Сбросить ручные настройки темы';
-    reset.disabled=!theme.overrides.length;
-    reset.addEventListener('click',()=>{ history.checkpoint(); const next=themeState(); next.overrides=[]; setThemeState(next,{rerenderInspector:true}); });
-    overrideState.append(overrideCopy,reset);
+    const reset = document.createElement('button');
+    reset.type = 'button';
+    reset.className = 'button button-secondary';
+    reset.textContent = 'Сбросить ручные настройки темы';
+    reset.disabled = !theme.overrides.length;
+    reset.addEventListener('click', () => {
+      history.checkpoint();
+      const next = themeState();
+      next.overrides = [];
+      setThemeState(next, { rerenderInspector: true });
+    });
+    overrideState.append(overrideCopy, reset);
 
-    panel.append(brandSection,utilitySection,decorSection,legalSection,backgroundControls(),overrideState);
+    panel.append(brandSection, utilitySection, decorSection, legalSection, backgroundControls(), overrideState);
     main.append(panel);
-    stack.append(main,multiScreenApplyGroup('theme'));
+    stack.append(main, multiScreenApplyGroup('theme'));
     propertiesRoot.append(stack);
   }
 
@@ -1406,7 +1537,7 @@ export function initialiseSceneEditor() {
       // Density has an internal 0–400 range, but every visible control is 0–100.
       const factor = key === 'winter_piles_percent' ? 4 : 1;
       const defaultValue = 50 / factor;
-      const control = compactInput('range', undefined, { min:0, max:100, step:factor === 4 ? .25 : 5 });
+      const control = compactInput('range', undefined, { min: 0, max: 100, step: factor === 4 ? .25 : 5 });
       control.value = String((state.scene?.[key] ?? 50) / factor);
       control.setAttribute('aria-label', label);
       const value = document.createElement('output');
@@ -1414,7 +1545,7 @@ export function initialiseSceneEditor() {
       const field = makeField(label, control);
       field.append(value);
       control.disabled = winter.value === 'off';
-      amountControls.push({control,value,key,defaultValue});
+      amountControls.push({ control, value, key, defaultValue });
       checkpointControl(control);
       control.addEventListener('input', () => {
         value.textContent = control.value + '%';
@@ -1434,13 +1565,13 @@ export function initialiseSceneEditor() {
       const off = winter.value === 'off';
       if (off) {
         delete state.scene.winter_effect;
-        for (const {control,value,key,defaultValue} of amountControls) {
+        for (const { control, value, key, defaultValue } of amountControls) {
           delete state.scene[key];
           control.value = String(defaultValue);
           value.textContent = control.value + '%';
         }
       } else state.scene.winter_effect = winter.value;
-      amountControls.forEach(({control}) => { control.disabled = off; });
+      amountControls.forEach(({ control }) => { control.disabled = off; });
       setWinterDirty();
     });
     effects.append(effectsSummary, effectsPanel);
@@ -1458,64 +1589,64 @@ export function initialiseSceneEditor() {
     const style = document.createElement('details');
     style.className = 'scene-editor-inspector-group';
     style.open = true;
-    style.append(Object.assign(document.createElement('summary'), { textContent:'Плашка акции' }));
+    style.append(Object.assign(document.createElement('summary'), { textContent: 'Плашка акции' }));
     const stylePanel = document.createElement('div');
     stylePanel.className = 'scene-editor-inspector-panel';
 
     const shape = document.createElement('select');
-    for (const [value,label] of [
-      ['base','База'],['capsule','Скруглённая капсула'],['cut','Срезанные углы'],
-      ['chevron','Шеврон'],['tag','Ярлык / Tag']
-    ]) shape.add(new Option(label,value));
+    for (const [value, label] of [
+      ['base', 'База'], ['capsule', 'Скруглённая капсула'], ['cut', 'Срезанные углы'],
+      ['chevron', 'Шеврон'], ['tag', 'Ярлык / Tag']
+    ]) shape.add(new Option(label, value));
     shape.value = state.settings.promotion_badge_shape || 'base';
-    shape.setAttribute('aria-label','Форма плашки акции');
+    shape.setAttribute('aria-label', 'Форма плашки акции');
     checkpointControl(shape);
-    shape.addEventListener('change', () => patchMenuSettings({ promotion_badge_shape:shape.value }));
+    shape.addEventListener('change', () => patchMenuSettings({ promotion_badge_shape: shape.value }));
 
     const font = document.createElement('select');
-    for (const [value,label] of TABLE_FONTS) font.add(new Option(label,value));
+    for (const [value, label] of TABLE_FONTS) font.add(new Option(label, value));
     font.value = state.settings.promotion_font_family || 'arial-narrow';
-    font.setAttribute('aria-label','Шрифт акции');
+    font.setAttribute('aria-label', 'Шрифт акции');
     checkpointControl(font);
-    font.addEventListener('change', () => patchMenuSettings({ promotion_font_family:font.value }));
+    font.addEventListener('change', () => patchMenuSettings({ promotion_font_family: font.value }));
 
-    const fontSize = compactInput('number', state.settings.promotion_font_size_percent || 100, { min:60,max:180,step:1 });
-    fontSize.setAttribute('aria-label','Размер шрифта акции');
+    const fontSize = compactInput('number', state.settings.promotion_font_size_percent || 100, { min: 60, max: 180, step: 1 });
+    fontSize.setAttribute('aria-label', 'Размер шрифта акции');
     checkpointControl(fontSize);
     fontSize.addEventListener('input', () => {
       const value = Number(fontSize.value);
-      if (Number.isFinite(value)) patchMenuSettings({ promotion_font_size_percent:clamp(Math.round(value),60,180) });
+      if (Number.isFinite(value)) patchMenuSettings({ promotion_font_size_percent: clamp(Math.round(value), 60, 180) });
     });
 
     const weight = document.createElement('select');
-    for (const value of [400,500,600,700,800,900]) weight.add(new Option(String(value),String(value)));
+    for (const value of [400, 500, 600, 700, 800, 900]) weight.add(new Option(String(value), String(value)));
     weight.value = String(state.settings.promotion_font_weight || 900);
-    weight.setAttribute('aria-label','Жирность шрифта акции');
+    weight.setAttribute('aria-label', 'Жирность шрифта акции');
     checkpointControl(weight);
-    weight.addEventListener('change', () => patchMenuSettings({ promotion_font_weight:Number(weight.value) }));
+    weight.addEventListener('change', () => patchMenuSettings({ promotion_font_weight: Number(weight.value) }));
 
-    const height = compactInput('number', state.settings.promotion_font_height_percent || 112, { min:70,max:180,step:1 });
-    height.setAttribute('aria-label','Высота шрифта акции');
+    const height = compactInput('number', state.settings.promotion_font_height_percent || 112, { min: 70, max: 180, step: 1 });
+    height.setAttribute('aria-label', 'Высота шрифта акции');
     checkpointControl(height);
     height.addEventListener('input', () => {
       const value = Number(height.value);
-      if (Number.isFinite(value)) patchMenuSettings({ promotion_font_height_percent:clamp(Math.round(value),70,180) });
+      if (Number.isFinite(value)) patchMenuSettings({ promotion_font_height_percent: clamp(Math.round(value), 70, 180) });
     });
 
-    const tracking = compactInput('number', state.settings.promotion_letter_spacing_px || 0, { min:-2,max:8,step:1 });
-    tracking.setAttribute('aria-label','Межбуквенный интервал акции');
+    const tracking = compactInput('number', state.settings.promotion_letter_spacing_px || 0, { min: -2, max: 8, step: 1 });
+    tracking.setAttribute('aria-label', 'Межбуквенный интервал акции');
     checkpointControl(tracking);
     tracking.addEventListener('input', () => {
       const value = Number(tracking.value);
-      if (Number.isFinite(value)) patchMenuSettings({ promotion_letter_spacing_px:clamp(Math.round(value),-2,8) });
+      if (Number.isFinite(value)) patchMenuSettings({ promotion_letter_spacing_px: clamp(Math.round(value), -2, 8) });
     });
 
     const grid = document.createElement('div');
     grid.className = 'compact-form-grid';
     grid.append(
-      makeField('Форма',shape), makeField('Шрифт',font),
-      makeField('Размер, %',fontSize), makeField('Жирность',weight),
-      makeField('Высота, %',height), makeField('Трекинг, px',tracking)
+      makeField('Форма', shape), makeField('Шрифт', font),
+      makeField('Размер, %', fontSize), makeField('Жирность', weight),
+      makeField('Высота, %', height), makeField('Трекинг, px', tracking)
     );
     stylePanel.append(grid);
     style.append(stylePanel);
@@ -1531,23 +1662,23 @@ export function initialiseSceneEditor() {
     const geometry = document.createElement('details');
     geometry.className = 'scene-editor-inspector-group';
     geometry.open = true;
-    geometry.append(Object.assign(document.createElement('summary'), { textContent:'Трансформация' }));
+    geometry.append(Object.assign(document.createElement('summary'), { textContent: 'Трансформация' }));
     const geometryPanel = document.createElement('div');
     geometryPanel.className = 'scene-editor-inspector-panel';
     const grid = document.createElement('div');
     grid.className = 'geometry-grid';
     for (const [caption, key, min, max] of [
-      ['X','table_x',0,1919], ['Y','table_y',0,1079],
-      ['W','table_width_px',1,1920], ['H','table_height_px',1,1080]
+      ['X', 'table_x', 0, 1919], ['Y', 'table_y', 0, 1079],
+      ['W', 'table_width_px', 1, 1920], ['H', 'table_height_px', 1, 1080]
     ]) {
-      const control = compactInput('number', state.settings[key], { min, max, step:1 });
+      const control = compactInput('number', state.settings[key], { min, max, step: 1 });
       control.setAttribute('aria-label', caption === 'W' ? 'Ширина таблицы' : caption === 'H' ? 'Высота таблицы' : caption);
       checkpointControl(control);
       control.addEventListener('input', () => {
         const value = Number(control.value);
         if (!Number.isFinite(value)) return;
         const next = Math.round(value);
-        const patch = { [key]:next };
+        const patch = { [key]: next };
         if (key === 'table_x') patch.table_x = clamp(next, 0, SCENE_WIDTH - Number(state.settings.table_width_px || 1));
         if (key === 'table_y') patch.table_y = clamp(next, 0, SCENE_HEIGHT - Number(state.settings.table_height_px || 1));
         if (key === 'table_width_px') patch.table_width_px = clamp(next, 1, SCENE_WIDTH - Number(state.settings.table_x || 0));
@@ -1562,56 +1693,56 @@ export function initialiseSceneEditor() {
     const typography = document.createElement('details');
     typography.className = 'scene-editor-inspector-group';
     typography.open = true;
-    typography.append(Object.assign(document.createElement('summary'), { textContent:'Типографика' }));
+    typography.append(Object.assign(document.createElement('summary'), { textContent: 'Типографика' }));
     const typePanel = document.createElement('div');
     typePanel.className = 'scene-editor-inspector-panel';
     const font = document.createElement('select');
-    for (const [value,label] of TABLE_FONTS) font.add(new Option(label,value));
+    for (const [value, label] of TABLE_FONTS) font.add(new Option(label, value));
     font.value = state.settings.font_family || 'arial-narrow';
-    font.setAttribute('aria-label','Шрифт таблицы');
+    font.setAttribute('aria-label', 'Шрифт таблицы');
     checkpointControl(font);
-    font.addEventListener('change', () => patchMenuSettings({ font_family:font.value }));
-    const scale = compactInput('number', state.settings.font_scale_percent || 100, { min:55,max:130,step:1 });
-    scale.setAttribute('aria-label','Масштаб шрифта таблицы');
+    font.addEventListener('change', () => patchMenuSettings({ font_family: font.value }));
+    const scale = compactInput('number', state.settings.font_scale_percent || 100, { min: 55, max: 130, step: 1 });
+    scale.setAttribute('aria-label', 'Масштаб шрифта таблицы');
     checkpointControl(scale);
     scale.addEventListener('input', () => {
       const value = Number(scale.value);
-      if (Number.isFinite(value)) patchMenuSettings({ font_scale_percent:clamp(Math.round(value),55,130) });
+      if (Number.isFinite(value)) patchMenuSettings({ font_scale_percent: clamp(Math.round(value), 55, 130) });
     });
-    const priceSize = compactInput('number', state.settings.price_font_size_pt || MENU_PRICE_FONT_SIZE.defaultPt, { min:MENU_PRICE_FONT_SIZE.minPt,max:MENU_PRICE_FONT_SIZE.maxPt,step:1 });
-    priceSize.setAttribute('aria-label','Кегль цен');
+    const priceSize = compactInput('number', state.settings.price_font_size_pt || MENU_PRICE_FONT_SIZE.defaultPt, { min: MENU_PRICE_FONT_SIZE.minPt, max: MENU_PRICE_FONT_SIZE.maxPt, step: 1 });
+    priceSize.setAttribute('aria-label', 'Кегль цен');
     checkpointControl(priceSize);
     priceSize.addEventListener('input', () => {
       const value = Number(priceSize.value);
-      if (Number.isFinite(value)) patchMenuSettings({ price_font_size_pt:clamp(Math.round(value),MENU_PRICE_FONT_SIZE.minPt,MENU_PRICE_FONT_SIZE.maxPt) });
+      if (Number.isFinite(value)) patchMenuSettings({ price_font_size_pt: clamp(Math.round(value), MENU_PRICE_FONT_SIZE.minPt, MENU_PRICE_FONT_SIZE.maxPt) });
     });
-    typePanel.append(makeField('Шрифт',font), makeField('Масштаб, %',scale), makeField('Кегль цен, pt',priceSize));
+    typePanel.append(makeField('Шрифт', font), makeField('Масштаб, %', scale), makeField('Кегль цен, pt', priceSize));
     if (state.settings?.theme?.preset_id === 'legacy' || !state.settings?.theme?.preset_id) {
-      const secondaryPrice=document.createElement('input');
-      secondaryPrice.type='checkbox';
-      secondaryPrice.checked=state.settings.show_secondary_price === true;
-      secondaryPrice.setAttribute('aria-label','Показывать цену за 1,5 л');
-      secondaryPrice.addEventListener('change',()=>{
+      const secondaryPrice = document.createElement('input');
+      secondaryPrice.type = 'checkbox';
+      secondaryPrice.checked = state.settings.show_secondary_price === true;
+      secondaryPrice.setAttribute('aria-label', 'Показывать цену за 1,5 л');
+      secondaryPrice.addEventListener('change', () => {
         history.checkpoint();
-        patchMenuSettings({show_secondary_price:secondaryPrice.checked},{trackThemeOverride:false});
+        patchMenuSettings({ show_secondary_price: secondaryPrice.checked }, { trackThemeOverride: false });
       });
-      typePanel.append(makeField('Показывать цену за 1,5 л',secondaryPrice));
+      typePanel.append(makeField('Показывать цену за 1,5 л', secondaryPrice));
     }
     typography.append(typePanel);
 
     const palette = document.createElement('details');
     palette.className = 'scene-editor-inspector-group';
-    palette.append(Object.assign(document.createElement('summary'), { textContent:'Оформление' }));
+    palette.append(Object.assign(document.createElement('summary'), { textContent: 'Оформление' }));
     const palettePanel = document.createElement('div');
     palettePanel.className = 'scene-editor-inspector-panel';
     const paletteGrid = document.createElement('div');
     paletteGrid.className = 'compact-form-grid';
-    for (const [caption,key,fallback] of [['Акцент','accent_color','#F4C915'],['Текст','text_color','#F8FAFC']]) {
+    for (const [caption, key, fallback] of [['Акцент', 'accent_color', '#F4C915'], ['Текст', 'text_color', '#F8FAFC']]) {
       const control = compactInput('color', state.settings[key] || fallback);
-      control.setAttribute('aria-label',caption);
+      control.setAttribute('aria-label', caption);
       checkpointControl(control);
-      control.addEventListener('input', () => patchMenuSettings({ [key]:control.value.toUpperCase() }));
-      paletteGrid.append(makeField(caption,control));
+      control.addEventListener('input', () => patchMenuSettings({ [key]: control.value.toUpperCase() }));
+      paletteGrid.append(makeField(caption, control));
     }
     palettePanel.append(paletteGrid);
     palette.append(palettePanel);
@@ -1619,7 +1750,7 @@ export function initialiseSceneEditor() {
     const content = document.createElement('details');
     content.className = 'scene-editor-inspector-group';
     content.open = true;
-    content.append(Object.assign(document.createElement('summary'), { textContent:'Содержимое' }));
+    content.append(Object.assign(document.createElement('summary'), { textContent: 'Содержимое' }));
     const contentPanel = document.createElement('div');
     contentPanel.className = 'scene-editor-inspector-panel';
     const openEditor = document.createElement('button');
@@ -1690,10 +1821,10 @@ export function initialiseSceneEditor() {
             if (direction.includes('s')) bottom = clamp(startBottom + deltaY, top + 40, SCENE_HEIGHT);
             state.settings = {
               ...state.settings,
-              table_x:Math.round(left),
-              table_y:Math.round(top),
-              table_width_px:Math.round(right - left),
-              table_height_px:Math.round(bottom - top)
+              table_x: Math.round(left),
+              table_y: Math.round(top),
+              table_width_px: Math.round(right - left),
+              table_height_px: Math.round(bottom - top)
             };
             state.dirty = true;
             setDirty();
@@ -1740,8 +1871,8 @@ export function initialiseSceneEditor() {
         const deltaY = (moveEvent.clientY - startY) * (SCENE_HEIGHT / Math.max(1, rect.height));
         state.settings = {
           ...state.settings,
-          table_x:Math.round(clamp(startTableX + deltaX, 0, SCENE_WIDTH - width)),
-          table_y:Math.round(clamp(startTableY + deltaY, 0, SCENE_HEIGHT - height))
+          table_x: Math.round(clamp(startTableX + deltaX, 0, SCENE_WIDTH - width)),
+          table_y: Math.round(clamp(startTableY + deltaY, 0, SCENE_HEIGHT - height))
         };
         state.dirty = true;
         setDirty();
@@ -2029,14 +2160,14 @@ export function initialiseSceneEditor() {
   function hydrate(bundle) {
     currentBundle = bundle;
     replaceEditorState(state, {
-      screen:bundle.screen,
-      rows:Array.isArray(bundle.draft?.rows) ? bundle.draft.rows : [],
-      settings:bundle.draft?.settings || {},
-      scene:bundle.draft?.scene || { version:1, elements:[] },
-      selectedElementId:null,
-      dirty:false,
-      revision:0,
-      draftRevision:Number(bundle.draft?.revision || 0)
+      screen: bundle.screen,
+      rows: Array.isArray(bundle.draft?.rows) ? bundle.draft.rows : [],
+      settings: bundle.draft?.settings || {},
+      scene: bundle.draft?.scene || { version: 1, elements: [] },
+      selectedElementId: null,
+      dirty: false,
+      revision: 0,
+      draftRevision: Number(bundle.draft?.revision || 0)
     });
     selectedOwner = 'none';
     tableEditorOpen = false;
@@ -2087,7 +2218,7 @@ export function initialiseSceneEditor() {
   }
 
   async function loadScreens() {
-    const [screenList,templateList] = await Promise.all([
+    const [screenList, templateList] = await Promise.all([
       api.get(API.screens),
       api.get(`${API.screens}/menu-themes/custom`)
     ]);
@@ -2122,7 +2253,7 @@ export function initialiseSceneEditor() {
       screenSelect.value = String(currentScreenId);
       return;
     }
-    void loadScreen(next).catch((error) => {
+    void loadScreen(next).catch ((error) => {
       if (!active()) return;
       screenSelect.value = String(currentScreenId || '');
       setMessage('scene-editor-message', error.message);
@@ -2204,7 +2335,7 @@ export function initialiseSceneEditor() {
     button.addEventListener('click', () => {
       setAddMenuOpen(false);
       setMobilePanel('');
-      mobileToolbar?.querySelector('[data-scene-mobile-panel="properties"]')?.focus({ preventScroll:true });
+      mobileToolbar?.querySelector('[data-scene-mobile-panel="properties"]')?.focus({ preventScroll: true });
     });
   });
 
@@ -2250,7 +2381,7 @@ export function initialiseSceneEditor() {
     try {
       const saved = await api.put(`${API.screens}/${operation.id}/draft`, submitted);
       if (!operation.isCurrent()) return;
-      currentBundle = { ...currentBundle, screen:saved.screen, draft:saved.draft };
+      currentBundle = { ...currentBundle, screen: saved.screen, draft: saved.draft };
       state.screen = structuredClone(saved.screen);
       const editedDuringSave = ['rows', 'settings', 'scene'].some((key) =>
         JSON.stringify(state[key]) !== JSON.stringify(submitted[key]));
@@ -2294,7 +2425,7 @@ export function initialiseSceneEditor() {
   });
   resizeObserver.observe(canvasPane);
 
-  void loadScreens().catch((error) => {
+  void loadScreens().catch ((error) => {
     if (!active()) return;
     form.setAttribute('aria-busy', 'false');
     setMessage('scene-editor-message', error.message);

@@ -27,7 +27,10 @@ export function createEditorHistory(editorState, { limit = 40 } = {}) {
     checkpoint,
     undo: () => restore(undoStack, redoStack),
     redo: () => restore(redoStack, undoStack),
-    clear: () => { undoStack.length = 0; redoStack.length = 0; },
+    clear: () => {
+      undoStack.length = 0;
+      redoStack.length = 0;
+    },
     canUndo: () => undoStack.length > 0,
     canRedo: () => redoStack.length > 0
   });

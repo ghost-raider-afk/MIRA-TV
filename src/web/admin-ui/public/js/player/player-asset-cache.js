@@ -33,8 +33,8 @@ function activeAssetManifest(context, revision = '') {
       })
       .filter(Boolean);
     return {
-      version:Number(supplied.version) || 1,
-      revision:String(supplied.revision || revision || context?.revision || ''),
+      version: Number(supplied.version) || 1,
+      revision: String(supplied.revision || revision || context?.revision || ''),
       assets
     };
   }
@@ -47,9 +47,9 @@ function activeAssetManifest(context, revision = '') {
     ...sceneAssets
   ].map(localAsset).filter(Boolean);
   return {
-    version:1,
-    revision:String(revision || context?.revision || ''),
-    assets:[...new Set(assets)].map((url) => ({ url, required:true }))
+    version: 1,
+    revision: String(revision || context?.revision || ''),
+    assets: [...new Set(assets)].map((url) => ({ url, required: true }))
   };
 }
 
@@ -123,7 +123,7 @@ async function supportsLocalFirstProtocol(target) {
   if (localFirstWorkers.has(target)) return true;
   if (unsupportedLocalFirstWorkers.has(target)) return false;
   try {
-    const result = await postWorkerRequest(target, { type:'mira:player-cache-capabilities' }, 350);
+    const result = await postWorkerRequest(target, { type: 'mira:player-cache-capabilities' }, 350);
     const supported = result?.local_first === true && Number(result?.protocol || 0) >= 1;
     (supported ? localFirstWorkers : unsupportedLocalFirstWorkers).add(target);
     return supported;
@@ -140,7 +140,7 @@ export async function serviceWorkerRequest(message, timeoutMs = 10 * 60_000, isC
   if (!isCurrent()) return null;
   const result = await postWorkerRequest(target, message, timeoutMs);
   if (message.type === 'mira:player-stage-assets' && result?.ok === true && typeof result.stage_id === 'string') {
-    stageTickets.set(message.manifest, { id:result.stage_id, worker:target });
+    stageTickets.set(message.manifest, { id: result.stage_id, worker: target });
   }
   return result;
 }
@@ -150,9 +150,9 @@ export async function stageCandidateAssets(context, metadata, onStorageError, is
   const manifest = activeAssetManifest(context, metadata?.revision);
   // Failure to record STAGING metadata must not prevent validation of
   // actual resources. ACTIVE/PREVIOUS are untouched until the atomic commit.
-  await stageAssetManifest(manifest, isCurrent).catch(onStorageError);
+  await stageAssetManifest(manifest, isCurrent).catch (onStorageError);
   requireCurrent(isCurrent);
-  const workerResult = await serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }, 125_000, isCurrent);
+  const workerResult = await serviceWorkerRequest({ type: 'mira:player-stage-assets', manifest }, 125_000, isCurrent);
   requireCurrent(isCurrent);
   if (workerResult) {
     if (workerResult.ok !== true) {
@@ -180,7 +180,7 @@ export async function commitCandidateAssets(record, manifest, isCurrent = () => 
   const { previousRecord, ...manifests } = await commitPlayerSnapshot(record, manifest, isCurrent, options);
   const ticket = stageTickets.get(manifest);
   // A legacy or replaced worker cannot prove which stage owns the cleanup.
-  if (!isCurrent() || !ticket) return { manifests, cleanupError:null };
+  if (!isCurrent() || !ticket) return { manifests, cleanupError: null };
   // A legacy LKG may have no separately stored manifest. Derive its
   // protected assets from the previous scene before allowing any cleanup.
   const previous = previousRecord?.context
@@ -193,9 +193,9 @@ export async function commitCandidateAssets(record, manifest, isCurrent = () => 
   let cleanupError = null;
   try {
     const result = await serviceWorkerRequest({
-      type:'mira:player-commit-assets',
-      stage_id:ticket.id,
-      active:manifests.active,
+      type: 'mira:player-commit-assets',
+      stage_id: ticket.id,
+      active: manifests.active,
       previous
     }, 30_000, isCurrent, ticket.worker);
     if (result && result.ok !== true) throw new Error('Player asset cache commit was not confirmed.');
@@ -211,6 +211,6 @@ export function publishActiveAssets(context, isCurrent = () => true) {
   const manifest = activeAssetManifest(context);
   // Restore is not a commit. Even older workers support additive staging;
   // never send the legacy single-generation destructive message.
-  void serviceWorkerRequest({ type:'mira:player-stage-assets', manifest }, undefined, isCurrent).catch(() => undefined);
+  void serviceWorkerRequest({ type: 'mira:player-stage-assets', manifest }, undefined, isCurrent).catch (() => undefined);
 }
 

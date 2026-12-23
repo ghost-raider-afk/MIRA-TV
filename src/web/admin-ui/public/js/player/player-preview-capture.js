@@ -3,11 +3,11 @@ import { fetchWithTimeout } from './fetch-timeout.js';
 const OUTPUT_WIDTH = 720;
 const OUTPUT_QUALITY = 0.76;
 const PREVIEW_ATTEMPTS = Object.freeze([
-  Object.freeze({ width:OUTPUT_WIDTH, quality:OUTPUT_QUALITY }),
-  Object.freeze({ width:OUTPUT_WIDTH, quality:0.68 }),
-  Object.freeze({ width:640, quality:0.68 }),
-  Object.freeze({ width:560, quality:0.64 }),
-  Object.freeze({ width:480, quality:0.60 })
+  Object.freeze({ width: OUTPUT_WIDTH, quality: OUTPUT_QUALITY }),
+  Object.freeze({ width: OUTPUT_WIDTH, quality: 0.68 }),
+  Object.freeze({ width: 640, quality: 0.68 }),
+  Object.freeze({ width: 560, quality: 0.64 }),
+  Object.freeze({ width: 480, quality: 0.60 })
 ]);
 const CAPTURE_TIMEOUT_MS = 25_000;
 const ASSET_TIMEOUT_MS = 5000;
@@ -110,10 +110,10 @@ async function assetDataUrl(source, capture) {
   const key = resolved.href;
   const { assetCache } = capture;
   if (!assetCache.has(key)) {
-    const request = fetchWithTimeout(key, { credentials:'same-origin', cache:'force-cache' }, timeoutMs,
+    const request = fetchWithTimeout(key, { credentials: 'same-origin', cache: 'force-cache' }, timeoutMs,
       (response) => response.ok ? response.blob() : null)
       .then((blob) => blob ? blobAsDataUrl(blob, capture) : '')
-      .catch(() => '');
+      .catch (() => '');
     assetCache.set(key, request);
   }
   return assetCache.get(key);
@@ -127,7 +127,7 @@ function canvasBlob(canvas, type, quality, capture) {
 async function inlineBackgroundImages(value, capture) {
   const source = String(value || '');
   const matches = [...source.matchAll(BACKGROUND_URL_PATTERN)];
-  if (!matches.length) return { value:source, complete:true };
+  if (!matches.length) return { value: source, complete: true };
   let result = source;
   let complete = true;
   for (const match of matches) {
@@ -138,7 +138,7 @@ async function inlineBackgroundImages(value, capture) {
     }
     result = result.replace(match[0], `url("${data}")`);
   }
-  return { value:result, complete };
+  return { value: result, complete };
 }
 
 async function waitForStageImages(stage, timeoutMs) {
@@ -147,7 +147,7 @@ async function waitForStageImages(stage, timeoutMs) {
   const listeners = [];
   const settle = Promise.all(pending.map((image) => {
     if (image.complete) return Promise.resolve();
-    if (typeof image.decode === 'function') return image.decode().catch(() => undefined);
+    if (typeof image.decode === 'function') return image.decode().catch (() => undefined);
     return new Promise((resolve) => {
       const done = () => {
         image.removeEventListener('load', done);
@@ -155,8 +155,8 @@ async function waitForStageImages(stage, timeoutMs) {
         resolve();
       };
       listeners.push(done);
-      image.addEventListener('load', done, { once:true });
-      image.addEventListener('error', done, { once:true });
+      image.addEventListener('load', done, { once: true });
+      image.addEventListener('error', done, { once: true });
     });
   }));
   try { await withDeadline(() => settle, timeoutMs); }
@@ -214,7 +214,7 @@ async function encodedPreview(image, sceneWidth, sceneHeight, maxBytes, capture)
     canvas.width = attempt.width;
     canvas.height = outputHeight;
     try {
-      const context = canvas.getContext('2d', { alpha:false });
+      const context = canvas.getContext('2d', { alpha: false });
       if (!context) return null;
       context.fillStyle = '#090d14';
       context.fillRect(0, 0, canvas.width, canvas.height);
@@ -256,7 +256,7 @@ async function capturePlayerPreview(stage, maxBytes, isCurrent) {
   const serialized = new XMLSerializer().serializeToString(clone);
   const css = styleSheetText();
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" viewBox="0 0 ${width} ${height}"><foreignObject width="100%" height="100%"><div xmlns="http://www.w3.org/1999/xhtml" style="width:${width}px;height:${height}px;overflow:hidden;background:#090d14"><style>${css}</style>${serialized}</div></foreignObject></svg>`;
-  const imageSource = await blobAsDataUrl(new Blob([svg], { type:'image/svg+xml;charset=utf-8' }), capture);
+  const imageSource = await blobAsDataUrl(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }), capture);
   const image = new Image();
   image.decoding = 'async';
   try {
@@ -284,11 +284,11 @@ export async function publishPlayerPreview(stage, { maxBytes, isCurrent = () => 
   const frame = await capturePlayerPreview(stage, maxBytes, isCurrent);
   if (!isCurrent() || !(frame instanceof Blob) || frame.size < 1) return false;
   const response = await fetchWithTimeout('/api/device/preview', {
-    method:'POST',
-    credentials:'include',
-    cache:'no-store',
-    headers:{ 'content-type':frame.type || 'image/webp' },
-    body:frame
+    method: 'POST',
+    credentials: 'include',
+    cache: 'no-store',
+    headers: { 'content-type': frame.type || 'image/webp' },
+    body: frame
   }, PREVIEW_UPLOAD_TIMEOUT_MS);
   if (response.status === 401 || response.status === 403) return false;
   if (!response.ok) throw new Error(`TV preview publish failed: HTTP ${response.status}`);

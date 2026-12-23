@@ -12,14 +12,14 @@ export class ApiError extends Error {
 
 async function parseResponse(response) {
   const contentType = response.headers.get('content-type') || '';
-  if (contentType.includes('application/json')) return response.json().catch(() => null);
+  if (contentType.includes('application/json')) return response.json().catch (() => null);
   if (response.status === 204) return null;
-  return response.text().catch(() => '');
+  return response.text().catch (() => '');
 }
 
 function requestContext(url, method, status = 0) {
   const target = new URL(url, window.location.origin);
-  return { method, path:target.pathname, status };
+  return { method, path: target.pathname, status };
 }
 
 export async function request(url, init = {}) {
@@ -39,7 +39,7 @@ export async function request(url, init = {}) {
         : init.body
     });
   } catch (cause) {
-    const error = new ApiError('Сервер недоступен. Проверьте подключение и повторите попытку.', { body: { cause }, request:context });
+    const error = new ApiError('Сервер недоступен. Проверьте подключение и повторите попытку.', { body: { cause }, request: context });
     reportFrontendError(cause || error, { type: 'api-network', source: String(url) });
     throw error;
   }
@@ -52,7 +52,7 @@ export async function request(url, init = {}) {
     const message = body && typeof body === 'object' && typeof body.error === 'string'
       ? body.error
       : 'Не удалось выполнить запрос.';
-    const error = new ApiError(message, { status: response.status, body, request:{...context,status:response.status} });
+    const error = new ApiError(message, { status: response.status, body, request: { ...context, status: response.status } });
     if (response.status >= 500) reportFrontendError(error, { type: 'api-response', source: String(url) });
     throw error;
   }

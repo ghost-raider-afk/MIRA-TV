@@ -83,7 +83,7 @@ export function createWeatherRepository(pool) {
       return rows.map((row) => ({
         screen_id: Number(row.screen_id),
         settings: jsonValue(row.settings_json, {}),
-        scene: jsonValue(row.scene_json, { version:1, elements:[] })
+        scene: jsonValue(row.scene_json, { version: 1, elements: [] })
       }));
     },
 

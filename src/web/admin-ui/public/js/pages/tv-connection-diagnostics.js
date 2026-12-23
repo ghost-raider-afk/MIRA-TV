@@ -3,15 +3,15 @@ import { api } from '../core/api.js';
 import { formatDate } from '../core/presentation.js';
 
 const LABELS = Object.freeze({
-  'connection.online':'WebSocket подключён',
-  'connection.offline':'WebSocket отключён',
-  'connection.http_fallback_ok':'HTTP работает без WebSocket',
-  'websocket.connected':'Player подключился к WebSocket',
-  'websocket.disconnected':'Player потерял WebSocket',
-  'sync.failed':'Ошибка синхронизации',
-  'state.restored':'Локальная сцена восстановлена',
-  'state.rollback.previous':'Восстановлена предыдущая сцена',
-  'asset.preload.degraded':'Ресурс сцены недоступен'
+  'connection.online': 'WebSocket подключён',
+  'connection.offline': 'WebSocket отключён',
+  'connection.http_fallback_ok': 'HTTP работает без WebSocket',
+  'websocket.connected': 'Player подключился к WebSocket',
+  'websocket.disconnected': 'Player потерял WebSocket',
+  'sync.failed': 'Ошибка синхронизации',
+  'state.restored': 'Локальная сцена восстановлена',
+  'state.rollback.previous': 'Восстановлена предыдущая сцена',
+  'asset.preload.degraded': 'Ресурс сцены недоступен'
 });
 
 let dialog = null;
@@ -55,7 +55,7 @@ function renderEvents() {
   for (const event of events) {
     if (level !== 'all' && event.level !== level) continue;
     count += 1;
-    const row = node('article', '', 'tv-connection-event is-' + (['warn','error'].includes(event.level) ? event.level : 'info'));
+    const row = node('article', '', 'tv-connection-event is-' + (['warn', 'error'].includes(event.level) ? event.level : 'info'));
     const head = node('div', '', 'tv-connection-event-head');
     head.append(node('strong', LABELS[event.event_type] || event.event_type || 'Событие'),
       node('small', source(event)));
@@ -104,7 +104,7 @@ async function load({ append = false, ping = false } = {}) {
   dialog.querySelector('[data-connection-more]').disabled = true;
   dialog.querySelector('[data-connection-status]').textContent = 'Загружаем журнал…';
   try {
-    const params = new URLSearchParams({ hours:dialog.querySelector('[data-connection-hours]').value });
+    const params = new URLSearchParams({ hours: dialog.querySelector('[data-connection-hours]').value });
     if (append && cursor) params.set('cursor', cursor);
     if (ping) params.set('measure_ping', '1');
     const data = await api.get(API.deviceBindings + '/' + screenId + '/diagnostics?' + params);
@@ -141,7 +141,7 @@ function exportCsv() {
     return '"' + safe.replaceAll('"', '""') + '"';
   };
   const csv = '\ufeff' + rows.map(r => r.map(quote).join(';')).join('\r\n');
-  const href = URL.createObjectURL(new Blob([csv], { type:'text/csv;charset=utf-8' }));
+  const href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
   const anchor = document.createElement('a');
   anchor.href = href;
   anchor.download = 'mira-tv-connection-' + activeScreen.id + '.csv';
@@ -184,11 +184,11 @@ function ensureDialog() {
     busy = false;
     requestVersion += 1;
   });
-  dialog.querySelector('[data-connection-refresh]').addEventListener('click', () => void load({ ping:true }));
-  dialog.querySelector('[data-connection-more]').addEventListener('click', () => void load({ append:true }));
+  dialog.querySelector('[data-connection-refresh]').addEventListener('click', () => void load({ ping: true }));
+  dialog.querySelector('[data-connection-more]').addEventListener('click', () => void load({ append: true }));
   dialog.querySelector('[data-connection-export]').addEventListener('click', exportCsv);
   dialog.querySelector('[data-connection-hours]').addEventListener('change', () => {
-    cursor = null; events = []; void load({ ping:true });
+    cursor = null; events = []; void load({ ping: true });
   });
   dialog.querySelector('[data-connection-level]').addEventListener('change', renderEvents);
   document.body.append(dialog);
@@ -204,7 +204,7 @@ export function openTvConnectionDiagnostics(screen) {
   view.querySelector('[data-connection-title]').textContent =
     'TV ' + (screen.location_number || screen.id) + ' · ' + (screen.location_name || screen.name || 'Диагностика');
   if (!view.open) view.showModal();
-  void load({ ping:true });
+  void load({ ping: true });
 }
 
 export function disposeTvConnectionDiagnostics() {

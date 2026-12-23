@@ -27,9 +27,9 @@ function proposalChanges(proposal) {
     .filter((key) => JSON.stringify(base[key] ?? null) !== JSON.stringify(proposed[key] ?? null))
     .map((key) => ({
       key,
-      label:catalogPropertyLabel(key),
-      before:base[key],
-      after:proposed[key]
+      label: catalogPropertyLabel(key),
+      before: base[key],
+      after: proposed[key]
     }));
 }
 
@@ -46,7 +46,7 @@ function makeDiffRow(change, compact = false) {
     hint.textContent = caption;
     const text = document.createElement('span');
     text.className = className;
-    text.textContent = catalogValueLabel(change.key,value);
+    text.textContent = catalogValueLabel(change.key, value);
     cell.append(hint, text);
     return cell;
   }
@@ -96,28 +96,28 @@ async function loadApprovals() {
 }
 
 function syncReplyRequirement() {
-  const button=element('catalog-approval-approve');
+  const button = element('catalog-approval-approve');
   if (!button) return;
   button.disabled = approvalTarget?.entity_type === 'message'
     && approvalTarget?.status === 'pending'
     && !String(element('catalog-approval-comment')?.value || '').trim();
 }
 
-function appendManagerErrorDiagnostics(proposal,host) {
+function appendManagerErrorDiagnostics(proposal, host) {
   if (proposal.entity_type !== 'message' || proposal.title !== 'Сообщение об ошибке менеджера') return;
-  void api.get(API.adminManagerProposals+'/'+proposal.id+'/history').then((events) => {
+  void api.get(API.adminManagerProposals + '/' + proposal.id + '/history').then((events) => {
     if (!host.isConnected || host.dataset.requestId !== String(proposal.id)) return;
-    const report=Array.isArray(events) ? events.find((item)=>item.action==='error_report') : null;
+    const report = Array.isArray(events) ? events.find((item) => item.action === 'error_report') : null;
     if (!report?.details) return;
-    const details=document.createElement('details');
-    details.className='crm-workflow-history';
-    const summary=document.createElement('summary');
-    summary.textContent='Техническая информация';
-    const pre=document.createElement('pre');
-    pre.textContent=JSON.stringify(report.details,null,2);
-    details.append(summary,pre);
+    const details = document.createElement('details');
+    details.className = 'crm-workflow-history';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Техническая информация';
+    const pre = document.createElement('pre');
+    pre.textContent = JSON.stringify(report.details, null, 2);
+    details.append(summary, pre);
     host.append(details);
-  }).catch(()=>{ /* The main report remains visible in the description. */ });
+  }).catch (() => { /* The main report remains visible in the description. */ });
 }
 
 function openApproval(proposal) {
@@ -125,13 +125,13 @@ function openApproval(proposal) {
   const dialog = catalogDialog('catalog-approval-dialog');
   const diff = element('catalog-approval-diff');
   if (!dialog || !diff) return;
-  document.querySelectorAll('[data-crm-dynamic-action]').forEach((node)=>node.remove());
-  const isMessage=proposal.entity_type === 'message';
+  document.querySelectorAll('[data-crm-dynamic-action]').forEach((node) => node.remove());
+  const isMessage = proposal.entity_type === 'message';
   element('catalog-approval-title').textContent = requestTopic(proposal);
-  const meta=element('catalog-approval-meta');
+  const meta = element('catalog-approval-meta');
   meta.replaceChildren(document.createTextNode([
-    `Карточка №${proposal.id}`,`Менеджер ${proposal.manager_username}`,proposal.location_name
-  ].filter(Boolean).join(' · ')+' · '),requestStatusBadge(proposal));
+    `Карточка №${proposal.id}`, `Менеджер ${proposal.manager_username}`, proposal.location_name
+  ].filter(Boolean).join(' · ') + ' · '), requestStatusBadge(proposal));
   const historical = proposal.status !== 'pending';
   element('catalog-approval-approve').textContent = isMessage ? 'Завершить' : 'Принять изменение';
   const commentField = element('catalog-approval-comment-field');
@@ -161,26 +161,26 @@ function openApproval(proposal) {
   if (proposal.entity_type === 'request') {
     const onDone = async () => {
       closeApproval();
-      await Promise.all([loadApprovals(),loadNotifications()]);
+      await Promise.all([loadApprovals(), loadNotifications()]);
     };
-    openWorkflowApproval(proposal,{onDone});
+    openWorkflowApproval(proposal, { onDone });
     if (!dialog.open) dialog.showModal();
     return;
   }
   const changes = proposalChanges(proposal);
   if (proposal.entity_type === 'product') {
-    const title=document.createElement('strong');
-    title.className='crm-product-title';
-    title.textContent=catalogProductTitle({...proposal.base_payload,...proposal.proposed_payload});
+    const title = document.createElement('strong');
+    title.className = 'crm-product-title';
+    title.textContent = catalogProductTitle({ ...proposal.base_payload, ...proposal.proposed_payload });
     diff.append(title);
   }
   if (proposal.description) {
-    const message=document.createElement('p');
-    message.className='catalog-approval-no-changes';
-    message.textContent=proposal.description;
+    const message = document.createElement('p');
+    message.className = 'catalog-approval-no-changes';
+    message.textContent = proposal.description;
     diff.append(message);
   }
-  appendManagerErrorDiagnostics(proposal,diff);
+  appendManagerErrorDiagnostics(proposal, diff);
   if (!changes.length && !proposal.description) {
     const empty = document.createElement('p');
     empty.className = 'catalog-approval-no-changes';
@@ -190,27 +190,27 @@ function openApproval(proposal) {
     for (const change of changes) diff.append(makeDiffRow(change));
   }
   if (isMessage && !historical) {
-    const reworkButton=document.createElement('button');
-    reworkButton.type='button';
-    reworkButton.className='button button-secondary';
-    reworkButton.textContent='На доработку';
-    reworkButton.dataset.crmDynamicAction='true';
-    reworkButton.addEventListener('click',()=>{void decideApproval('rework');});
+    const reworkButton = document.createElement('button');
+    reworkButton.type = 'button';
+    reworkButton.className = 'button button-secondary';
+    reworkButton.textContent = 'На доработку';
+    reworkButton.dataset.crmDynamicAction = 'true';
+    reworkButton.addEventListener('click', () => { void decideApproval('rework'); });
     document.querySelector('.catalog-approval-actions')?.append(reworkButton);
   }
-  const removeButton=document.createElement('button');
-  removeButton.type='button';
-  removeButton.className='button button-secondary';
-  removeButton.textContent='Удалить заявку';
-  removeButton.dataset.crmDynamicAction='true';
-  removeButton.addEventListener('click',async()=>{
-    if (!window.confirm('Удалить заявку №'+proposal.id+'?')) return;
+  const removeButton = document.createElement('button');
+  removeButton.type = 'button';
+  removeButton.className = 'button button-secondary';
+  removeButton.textContent = 'Удалить заявку';
+  removeButton.dataset.crmDynamicAction = 'true';
+  removeButton.addEventListener('click', async() => {
+    if (!window.confirm('Удалить заявку №' + proposal.id + '?')) return;
     try {
-      await api.delete(API.adminManagerProposals+'/'+proposal.id);
+      await api.delete(API.adminManagerProposals + '/' + proposal.id);
       closeApproval();
       await loadApprovals();
-    } catch(error) {
-      setMessage('catalog-approval-message',error.message);
+    } catch (error) {
+      setMessage('catalog-approval-message', error.message);
     }
   });
   document.querySelector('.catalog-approval-actions')?.append(removeButton);

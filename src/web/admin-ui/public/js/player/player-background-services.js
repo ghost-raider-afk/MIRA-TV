@@ -34,7 +34,7 @@ export function createPlayerBackgroundServices(stage, { isVisible = () => true }
     const epoch = previewEpoch;
     const isCurrent = () => !stopped && epoch === previewEpoch && isVisible() && navigator.onLine;
     try {
-      await publishPlayerPreview(stage, { maxBytes:previewMaxBytes, isCurrent });
+      await publishPlayerPreview(stage, { maxBytes: previewMaxBytes, isCurrent });
     } catch (error) {
       console.debug('TV Player preview publish skipped', error);
     } finally {
@@ -44,7 +44,7 @@ export function createPlayerBackgroundServices(stage, { isVisible = () => true }
   }
 
   function configure(context, { source } = {}) {
-    metrics.configure({ intervalMs:Number(context?.metrics_interval_ms) });
+    metrics.configure({ intervalMs: Number(context?.metrics_interval_ms) });
     const maxBytes = Number(context?.preview_max_bytes);
     if (Number.isFinite(maxBytes) && maxBytes > 0) previewMaxBytes = maxBytes;
     stopped = false;

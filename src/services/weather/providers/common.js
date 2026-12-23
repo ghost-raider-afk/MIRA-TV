@@ -34,7 +34,7 @@ export async function fetchJson(url, { timeoutMs, headers = {} }) {
   try {
     const response = await fetch(url, {
       signal: controller.signal,
-      headers: { accept:'application/json', ...headers }
+      headers: { accept: 'application/json', ...headers }
     });
     if (!response.ok) {
       const error = new Error(`Weather provider HTTP ${response.status}`);
@@ -52,8 +52,8 @@ export function cityLocalTime(value, timezone) {
   if (!Number.isFinite(date.getTime())) return '';
   const parts = new Intl.DateTimeFormat('en-CA', {
     timeZone: timezone,
-    year:'numeric', month:'2-digit', day:'2-digit',
-    hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+    year: 'numeric', month: '2-digit', day: '2-digit',
+    hour: '2-digit', minute: '2-digit', hourCycle: 'h23'
   }).formatToParts(date);
   const part = (type) => parts.find((item) => item.type === type)?.value || '';
   return `${part('year')}-${part('month')}-${part('day')}T${part('hour')}:${part('minute')}`;
@@ -62,25 +62,25 @@ export function cityLocalTime(value, timezone) {
 export function wmoCondition(code) {
   const value = Number(code);
   if (value === 0) return 'Ясно';
-  if ([1,2].includes(value)) return 'Переменная облачность';
+  if ([1, 2].includes(value)) return 'Переменная облачность';
   if (value === 3) return 'Облачно';
-  if ([45,48].includes(value)) return 'Туман';
-  if ([51,53,55,56,57].includes(value)) return 'Морось';
-  if ([61,63,65,66,67,80,81,82].includes(value)) return 'Дождь';
-  if ([71,73,75,77,85,86].includes(value)) return 'Снег';
-  if ([95,96,99].includes(value)) return 'Гроза';
+  if ([45, 48].includes(value)) return 'Туман';
+  if ([51, 53, 55, 56, 57].includes(value)) return 'Морось';
+  if ([61, 63, 65, 66, 67, 80, 81, 82].includes(value)) return 'Дождь';
+  if ([71, 73, 75, 77, 85, 86].includes(value)) return 'Снег';
+  if ([95, 96, 99].includes(value)) return 'Гроза';
   return 'Погода';
 }
 
 export function wmoIcon(code, isDay = true) {
   const value = Number(code);
   if (value === 0) return isDay ? 'sun' : 'moon';
-  if ([1,2].includes(value)) return isDay ? 'partly-cloudy' : 'cloudy-night';
+  if ([1, 2].includes(value)) return isDay ? 'partly-cloudy' : 'cloudy-night';
   if (value === 3) return 'cloud';
-  if ([45,48].includes(value)) return 'fog';
-  if ([51,53,55,56,57,61,63,65,66,67,80,81,82].includes(value)) return 'rain';
-  if ([71,73,75,77,85,86].includes(value)) return 'snow';
-  if ([95,96,99].includes(value)) return 'storm';
+  if ([45, 48].includes(value)) return 'fog';
+  if ([51, 53, 55, 56, 57, 61, 63, 65, 66, 67, 80, 81, 82].includes(value)) return 'rain';
+  if ([71, 73, 75, 77, 85, 86].includes(value)) return 'snow';
+  if ([95, 96, 99].includes(value)) return 'storm';
   return 'cloud';
 }
 

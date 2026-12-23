@@ -7,7 +7,10 @@ export function confirmAction({ title = 'Подтвердите действие
     backdrop.querySelector('[data-dialog-message]').textContent = message;
     backdrop.querySelector('[data-dialog-cancel]').textContent = cancelLabel;
     backdrop.querySelector('[data-dialog-confirm]').textContent = confirmLabel;
-    const finish = (value) => { backdrop.remove(); resolve(value); };
+    const finish = (value) => {
+      backdrop.remove();
+      resolve(value);
+    };
     backdrop.querySelector('[data-dialog-cancel]').addEventListener('click', () => finish(false));
     backdrop.querySelector('[data-dialog-confirm]').addEventListener('click', () => finish(true));
     backdrop.addEventListener('click', (event) => { if (event.target === backdrop) finish(false); });

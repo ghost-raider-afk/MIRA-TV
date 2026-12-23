@@ -190,9 +190,9 @@ export function createPlayerTelemetryRepository(pool) {
         ? Buffer.from(JSON.stringify([new Date(last.server_received_at).toISOString(), last.boot_id, Number(last.seq)])).toString('base64url')
         : null;
       return {
-        events:rows.map(rowMetadata),
-        outages:Number(summary.rows[0]?.outages) || 0,
-        next_cursor:nextCursor
+        events: rows.map(rowMetadata),
+        outages: Number(summary.rows[0]?.outages) || 0,
+        next_cursor: nextCursor
       };
     },
 

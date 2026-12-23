@@ -18,7 +18,7 @@ export function resolveThemeWeatherSource(theme, scene) {
     );
     if (legacy?.weather) resolved = { ...source, ...legacy.weather };
   }
-  return { ...resolved, enabled:resolved.enabled !== false };
+  return { ...resolved, enabled: resolved.enabled !== false };
 }
 
 export function themeOwnsWeather(settings) {

@@ -24,7 +24,7 @@ export function showLoginGreeting(session, preferences) {
   close.type = 'button';
   close.setAttribute('aria-label', 'Закрыть приветствие');
   close.textContent = '×';
-  close.addEventListener('click', () => container.remove(), { once:true });
+  close.addEventListener('click', () => container.remove(), { once: true });
   container.append(title, close);
   document.body.append(container);
   window.setTimeout(() => container.remove(), 7000);

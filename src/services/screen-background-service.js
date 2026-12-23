@@ -37,5 +37,5 @@ export async function deleteScreenBackground(url, { store, config, force = false
   if (isContentAssetUrl(url)) return deleteContentAsset(url, { store, config, force });
   const localPath = localPathForUrl(url, config);
   if (!localPath) return false;
-  return removeLegacyAsset(localPath, url, { store, referenceMethod:'isScreenBackgroundReferenced', force });
+  return removeLegacyAsset(localPath, url, { store, referenceMethod: 'isScreenBackgroundReferenced', force });
 }
