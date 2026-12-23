@@ -20,21 +20,6 @@ test('Player renews valid device sessions through regular delta traffic, without
   assert.match(source, /app\.use\(\['\/api\/device\/session', '\/api\/device\/metrics', '\/api\/device\/player-delta'\], rotateDeviceSession\);/);
 });
 
-test('Expired authorization cannot silently delete LKG or require browser storage reset for re-pair', async () => {
-  const [sync, player] = await Promise.all([
-    read('src/web/admin-ui/public/js/player/player-state-sync.js'),
-    read('src/web/admin-ui/public/js/player/player.js')
-  ]);
-  assert.match(sync, /onUnauthorized\?\.\(\{ preserveContext:true \}\);/);
-  assert.match(player, /function playerReauthorizationRequired\(\) \{/);
-  assert.match(player, /onUnauthorized: \(\{ preserveContext \} = \{\}\) => preserveContext \? playerReauthorizationRequired\(\) : playerUnauthorized\(\)/);
-  assert.match(player, /playerMessage\.classList\.add\('is-reauthorization-required'\)/);
-  assert.match(player, /playerMessage\.addEventListener\('click', openPlayerReauthorization\)/);
-  assert.match(player, /playerReauthorizationRequired\(\);\s*playerStateSync\.start\(\);/);
-  assert.match(player, /function openPlayerReauthorization\(event\) \{[\s\S]*?showPairingIntro\(\);/);
-  assert.match(player, /if \(state === 'online'\) \{[\s\S]*?classList\.remove\('is-reauthorization-required'\)/);
-});
-
 test('old Chromium reconnects after a stalled handshake without requiring browser restart', async () => {
   const [socket, player] = await Promise.all([
     read('src/web/admin-ui/public/js/player/player-realtime-client.js'),

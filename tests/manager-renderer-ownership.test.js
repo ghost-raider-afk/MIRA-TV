@@ -23,7 +23,7 @@ test('Manager preview uses the canonical PlayerSceneRenderer without physical TV
   assert.doesNotMatch(routes, /screenPreview|\/screens\/:id\/preview|requestScreenPreview/);
 
   // Physical screenshots remain an administrator/player diagnostic path, not Manager Preview.
-  assert.match(realtime, /type:'preview\.request'/);
+  assert.match(realtime, /type:\s*'preview\.request'/);
   assert.match(client, /mira:player-preview-request/);
   assert.match(player, /mira:player-preview-request/);
   assert.match(background, /publishPlayerPreview/);
@@ -42,7 +42,7 @@ test('Manager proposals and administrator approvals stay behind their existing r
   assert.match(server, /app\.use\('\/api\/manager', requireApiRole\('manager'\), createManagerViewRouter\(dependencies\)\)/);
   assert.match(server, /app\.use\('\/api\/admin\/managers', requireAdministrator, createManagerAdminRouter\(dependencies\)\)/);
   assert.match(managerRoutes, /router\.post\('\/proposals'/);
-  assert.match(managerRoutes, /managerUsername:request\.session\.sub/);
+  assert.match(managerRoutes, /managerUsername:\s*request\.session\.sub/);
   assert.match(adminRoutes, /\/proposals\/:id\/approve/);
   assert.match(adminRoutes, /\/proposals\/:id\/reject/);
 });

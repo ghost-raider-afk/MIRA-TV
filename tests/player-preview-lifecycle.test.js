@@ -256,8 +256,8 @@ test('background stop clears queued requests before a restart', async t => {
   assert.equal(h.calls.length, 0);
 });
 
-test('background coalesces rapid requests and does not periodically capture', async t => {
-  const h = harness(t);
+test('background coalesces requests before and during capture without periodic work', async t => {
+  const h = harness(t, { hang: 'decode' });
   const service = createPlayerBackgroundServices(h.stage);
   t.after(() => service.stop());
   service.requestPreview();
@@ -265,8 +265,16 @@ test('background coalesces rapid requests and does not periodically capture', as
   service.requestPreview();
   assert.equal([...h.timers.values()].filter(t => t.delay === 1500).length, 1);
   h.fire(1500);
-  await until(() => h.calls.length === 1 && h.timers.size === 0, 'capture finishes');
-  assert.equal(h.calls[0].url, '/api/device/preview');
+  await until(() => h.images.length === 1, 'first capture decoding');
+  service.requestPreview();
+  service.requestPreview();
+  assert.equal([...h.timers.values()].filter(timer => timer.delay === 1500).length, 0);
+  h.release();
+  await until(() => h.calls.length === 1 && [...h.timers.values()].filter(timer => timer.delay === 1500).length === 1,
+    'first capture finishes and exactly one follow-up is scheduled');
+  h.fire(1500);
+  await until(() => h.calls.length === 2 && h.timers.size === 0, 'follow-up capture finishes');
+  assert.ok(h.calls.every(call => call.url === '/api/device/preview'));
 });
 
 test('stop during a capture prevents an old snapshot and allows a new request', async t => {

@@ -43,8 +43,7 @@ async function expectInsideViewport(locator, viewport) {
 
 for (const viewport of [
   { width: 1440, height: 900, name: 'desktop' },
-  { width: 1024, height: 768, name: 'laptop' },
-  { width: 390, height: 844, name: 'mobile' }
+  { width: 1024, height: 768, name: 'laptop' }
 ]) {
   test(`critical admin pages do not create page-level horizontal overflow on ${viewport.name}`, async ({ page }) => {
     await page.setViewportSize(viewport);

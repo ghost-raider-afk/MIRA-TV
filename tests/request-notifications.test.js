@@ -79,10 +79,10 @@ test('approved sound is generated in browser from fixed note synthesis only', ()
   const src = readFileSync(new URL('../src/web/admin-ui/public/js/core/notifications.js', import.meta.url), 'utf8');
   assert.match(src, /659\.255/);
   assert.match(src, /830\.609/);
-  assert.match(src, /createBuffer\(1,samples,rate\)/);
+  assert.match(src, /createBuffer\(1,\s*samples,\s*rate\)/);
   assert.doesNotMatch(src, /\.mp3|\.wav|audio-cdn|microsoft\.com/);
   assert.match(src, /items\.forEach\(requestToast\)/);
-  assert.match(src, /\.slice\(0,3\)/);
+  assert.match(src, /\.slice\(0,\s*3\)/);
 });
 
 test('notification backpressure disconnects only the stalled web stream', async () => {

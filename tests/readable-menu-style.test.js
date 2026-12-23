@@ -27,7 +27,7 @@ test('legacy menus stay legacy while readable settings use the new defaults', ()
 
 test('new screens explicitly start with readable table style', async () => {
   const source = await readFile(new URL('../src/db/screens.js', import.meta.url), 'utf8');
-  assert.match(source, /defaultSettings = JSON\.stringify\(\{ table_style:'readable', font_family:'dejavu-condensed', price_font_size_pt:32 \}\)/);
+  assert.match(source, /defaultSettings = JSON\.stringify\(\{ table_style:\s*'readable',\s*font_family:\s*'dejavu-condensed',\s*price_font_size_pt:\s*32 \}\)/);
 });
 
 test('readable layout follows persisted manual columns without automatic balancing', () => {

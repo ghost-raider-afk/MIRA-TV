@@ -29,7 +29,7 @@ async function noOverflow(page, route, width) {
   expect(geometry.body, route + ' body overflows at ' + width).toBeLessThanOrEqual(geometry.viewport + 1);
 }
 
-for (const width of [320, 360, 430, 768]) {
+for (const width of [320, 360, 390, 430, 768]) {
   test('administrator routes fit the viewport at ' + width + 'px', async ({ page }) => {
     test.setTimeout(100_000);
     await page.setViewportSize({ width, height: 844 });
@@ -62,6 +62,12 @@ for (const width of [320, 360, 430, 768]) {
         if (route === '/connect-tv') {
           await expect(page.locator('.connect-tv-progress em').last()).toBeInViewport();
         }
+      }
+      if (width === 360) {
+        await expect(page.locator('.ui-rail-button')).toHaveCount(5);
+        await page.locator('.ui-rail-button[aria-label="Каталог"]').click();
+        await expect(page).toHaveURL(/\/catalog$/);
+        await noOverflow(page, '/catalog via mobile rail', width);
       }
       // Legacy monitor editor intentionally redirects to TV management.
       await page.goto(`/screen-editor?id=${screen.id}`);

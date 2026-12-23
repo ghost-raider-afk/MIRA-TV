@@ -41,7 +41,7 @@ test('Scene remains the only canonical editor while TV management reuses network
   assert.match(rows, /line\.sourceRowId/);
   assert.match(rows, /line\.sourceRowIds/);
   assert.match(rows, /sortSectionItems/);
-  assert.match(rows, /datasetName:'previewProductSelect'/);
+  assert.match(rows, /datasetName:\s*'previewProductSelect'/);
   assert.match(rows, /role', 'combobox'/);
   assert.match(rows, /editor-preview-choice-search/);
   assert.match(rows, /styleSelect = document\.createElement\('select'\)/);
@@ -52,7 +52,7 @@ test('Scene remains the only canonical editor while TV management reuses network
   assert.doesNotMatch(editorCss, /editor-menu-editor-table|editor-menu-table-scroll|editor-menu-rows/);
   assert.match(sceneCss, /scene-editor-table-edit-layer/);
   assert.match(sceneCss, /scene-table-editor-dialog/);
-  assert.match(sceneCss, /position:fixed!important/);
+  assert.match(sceneCss, /position:\s*fixed!important/);
   assert.match(rows, /onClose/);
   assert.match(rows, /appendRow\(editorState, kind\)/);
   assert.match(sceneCss, /scene-table-editor-row/);

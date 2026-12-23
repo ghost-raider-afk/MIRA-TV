@@ -12,7 +12,7 @@ test('fullscreen diagnostics flow from Player telemetry to TV management', async
     read('src/web/admin-ui/public/js/pages/screens.js')
   ]);
 
-  assert.match(fullscreen, /type:'fullscreen\.state'/);
+  assert.match(fullscreen, /type:\s*'fullscreen\.state'/);
   assert.match(fullscreen, /\/api\/device\/player-logs/);
   assert.match(repository, /listLatestPlayerFullscreenByDeviceIds/);
   assert.match(repository, /event_type = 'fullscreen\.state'/);

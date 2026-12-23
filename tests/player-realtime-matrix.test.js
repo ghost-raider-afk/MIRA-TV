@@ -10,7 +10,7 @@ function replace(name, value) {
     : delete globalThis[name];
 }
 
-function harness() {
+function harness({ online = true } = {}) {
   const sockets = [];
   const timers = new Map();
   let timerId = 0;
@@ -29,7 +29,8 @@ function harness() {
       this.readyState = 1;
       this.dispatchEvent(new Event('open'));
     }
-    close() {
+    close(code, reason) {
+      this.closeDetails = { code, reason };
       this.closed = true;
       this.readyState = 3;
     }
@@ -43,7 +44,7 @@ function harness() {
   const fakeWindow = new EventTarget();
   const restores = [
     replace('window', fakeWindow),
-    replace('navigator', { onLine: true }),
+    replace('navigator', { onLine: online }),
     replace('location', { protocol: 'https:', host: 'mira.example', origin: 'https://mira.example', href: 'https://mira.example/player' }),
     replace('WebSocket', FakeSocket),
     replace('CustomEvent', globalThis.CustomEvent || class CustomEvent extends Event {
@@ -116,8 +117,8 @@ test('pass 1: CONNECTING timeout starts reconnect even if old browser emits no c
   }
 });
 
-test('pass 2: successful connection ignores false offline hints, retries closes and stale events', () => {
-  const h = harness();
+test('WebSocket ignores false offline hints, retries closes and stale events', () => {
+  const h = harness({ online: false });
   let connected = 0, disconnected = 0, rechecks = 0;
   const client = createPlayerRealtimeClient({
     onConnected: () => { connected++; },
@@ -126,12 +127,17 @@ test('pass 2: successful connection ignores false offline hints, retries closes 
   });
   try {
     client.start();
+    assert.equal(h.sockets.length, 1, 'offline hint must not block connection');
+    assert.equal(h.sockets[0].url, 'wss://mira.example/ws/device');
     h.sockets[0].open();
+    assert.equal(connected, 1);
     h.fakeWindow.dispatchEvent(new Event('offline'));
     assert.equal(client.connected, true);
     assert.equal(h.sockets[0].closed, false);
     h.fakeWindow.dispatchEvent(new Event('online'));
     assert.equal(rechecks, 1, 'online must force delta while socket looks healthy');
+    assert.equal(h.sockets.length, 1);
+    assert.equal(disconnected, 0);
     h.sockets[0].end();
     assert.equal(disconnected, 1);
     const retry = [...h.timers.values()][0]?.ms;
@@ -142,6 +148,8 @@ test('pass 2: successful connection ignores false offline hints, retries closes 
     assert.equal(disconnected, 1, 'old socket event ignored after reconnect');
     assert.equal(client.connected, true);
     assert.equal(h.timers.size, 0);
+    client.stop();
+    assert.deepEqual(h.sockets[1].closeDetails, { code: 1000, reason: 'player stopped' });
   } finally {
     client.stop();
     h.cleanup();

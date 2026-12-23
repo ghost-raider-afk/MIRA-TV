@@ -23,7 +23,7 @@ test('Apply on TV bumps render revision and requests soft reprovision instead of
   assert.match(source, /crypto\.randomUUID\(\)/);
   assert.match(source, /realtime\?\.requestReprovision\?\.\(screenId, revision\.revision, commandId\)/);
   assert.match(source, /router\.get\('\/bindings\/:screenId\/apply\/:commandId'/);
-  assert.doesNotMatch(source, /notifyScreen\(screenId, revision\.revision, \{ forceRender:true \}\)/);
+  assert.doesNotMatch(source, /notifyScreen\(screenId, revision\.revision, \{ forceRender:\s*true \}\)/);
 });
 
 test('soft reprovision preserves binding while clearing only Player shell state', async () => {

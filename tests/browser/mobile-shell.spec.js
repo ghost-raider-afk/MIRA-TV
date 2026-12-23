@@ -75,25 +75,8 @@ test.describe('mobile application shell', () => {
     await expect(page).toHaveURL(/\/scene$/);
   });
 
-  test('keeps core pages inside the viewport and touch controls usable', async ({ page }, testInfo) => {
+  test('mobile settings controls preserve readable font and touch targets', async ({ page }) => {
     await login(page);
-    const routes = [
-      '/screens',
-      '/catalog',
-      '/settings',
-      '/events',
-      '/connect-tv'
-    ];
-
-    for (const route of routes) {
-      await page.goto(route);
-      await expect(page.locator('.app-header')).toBeVisible();
-      await expect(page.locator('.ui-rail')).toBeVisible();
-      await expectNoPageOverflow(page);
-      const image = await page.screenshot({ fullPage: true });
-      await testInfo.attach(`mobile-${route.replace(/^\//, '') || 'overview'}`, { body: image, contentType: 'image/png' });
-    }
-
     await page.goto('/settings');
     const input = page.locator('#site-app-name');
     await expect(input).toBeVisible();
@@ -155,14 +138,4 @@ test('mobile navigation outline icons remain visible in light and dark themes', 
       expect(ratio, icon.label + ' icon contrast in ' + theme + ' theme').toBeGreaterThanOrEqual(3);
     }
   }
-});
-
-test('mobile shell remains usable at 360px width', async ({ page }) => {
-  await page.setViewportSize({ width: 360, height: 800 });
-  await login(page);
-  await expect(page.locator('.ui-rail-button')).toHaveCount(5);
-  await expectNoPageOverflow(page);
-  await page.locator('.ui-rail-button[aria-label="Каталог"]').click();
-  await expect(page).toHaveURL(/\/catalog$/);
-  await expectNoPageOverflow(page);
 });

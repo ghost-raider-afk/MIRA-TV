@@ -19,17 +19,3 @@ test('static TV runtime has no video decoder, motion loop or server FFmpeg path'
   assert.doesNotMatch(docker, /ffmpeg|chromium/i);
   assert.doesNotMatch(assets, /ffprobe|video\/mp4|video\/webm/);
 });
-
-test('TV preview is request-driven rather than a permanent capture loop', async () => {
-  const [player, background, realtime] = await Promise.all([
-    read('src/web/admin-ui/public/js/player/player.js'),
-    read('src/web/admin-ui/public/js/player/player-background-services.js'),
-    read('src/realtime/player-realtime.js')
-  ]);
-  assert.match(player, /mira:player-preview-request/);
-  assert.match(background, /requestPreview/);
-  assert.match(background, /const PREVIEW_SETTLE_MS = 1500;/);
-  assert.match(background, /previewTimer = setTimeout/);
-  assert.doesNotMatch(background, /setInterval|previewCaptureIntervalMs/);
-  assert.match(realtime, /preview\.request/);
-});

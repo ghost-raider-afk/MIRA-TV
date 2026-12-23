@@ -54,6 +54,8 @@ test('noncritical TV diagnostics are deferred until after the first rendered fra
   assert.doesNotMatch(player, /^import .*player-metrics/m);
   assert.match(player, /finishPlayerBoot\(\)/);
   assert.match(player, /void ensureBackgroundServices\(\)\.then/);
+  assert.match(player, /mira:player-preview-request/);
+  assert.match(background, /requestPreview/);
   assert.match(background, /publishPlayerPreview/);
   assert.match(background, /createPlayerMetricsCollector/);
   assert.match(background, /const PREVIEW_SETTLE_MS = 1500;/);

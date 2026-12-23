@@ -51,7 +51,7 @@ test('server attaches a WebSocket error listener and Player keeps the REST fallb
     readFile(new URL('../src/web/admin-ui/public/js/player/player-state-sync.js', import.meta.url), 'utf8')
   ]);
   assert.match(server, /ws\.on\('error', \(error\) =>/);
-  assert.match(server, /transport_health_protocol:1/);
+  assert.match(server, /transport_health_protocol:\s*1/);
   assert.match(client, /const HEALTH_CHECK_TIMEOUT_MS = 5_000/);
   assert.match(client, /message\?\.type === 'health\.ack'/);
   assert.match(sync, /reason === 'fallback' \|\| reason === 'network-online' \|\| reason === 'resume'/);
