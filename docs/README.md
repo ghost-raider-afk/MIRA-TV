@@ -16,7 +16,7 @@
 - [PERFORMANCE.md](PERFORMANCE.md) — принципы работы слабых Android TV.
 - [ARCHITECTURE.md](ARCHITECTURE.md) — компоненты системы и гарантии совместимости.
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — правила изменений, тестирования и релизов.
-- [ci-tree-gate.md](ci-tree-gate.md) — проверка идентичности протестированного Git tree и post-merge smoke.
+- [CI tree gate](development/ci-tree-gate.md) — проверка идентичности протестированного Git tree и post-merge smoke.
 - [BRANDING.md](BRANDING.md) — название и оформление проекта.
 
 ## Развитие и история

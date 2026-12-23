@@ -2,7 +2,20 @@ import { test, expect } from '@playwright/test';
 import fs from 'node:fs';
 
 test.use({serviceWorkers:'block'});
-const appVersion = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url),'utf8')).version;
+const appVersion = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8')).version;
+
+// These scenarios drive the synchronizer explicitly, without a real socket
+// racing the controlled HTTP responses.
+async function isolateRealtime(page) {
+  await page.evaluate(() => {
+    class OfflineSocket extends EventTarget {
+      static OPEN = 1;
+      readyState = 0;
+      close() { this.readyState = 3; }
+    }
+    Object.defineProperty(window, 'WebSocket', { configurable: true, value: OfflineSocket });
+  });
+}
 
 test('LKG and resource manifest promote together; aborted commit preserves both generations',async ({page}) => {
   await page.goto('/signin');
@@ -123,6 +136,7 @@ test('a permanently stalled IndexedDB open cannot prevent authorized Player disp
 
 test('durable storage recovery retries the same scene on unchanged delta without a second render',async ({page}) => {
   await page.goto('/signin');
+  await isolateRealtime(page);
   const context = {
     schema_version:7,revision:'persist-retry',hashes:{},
     screen:{id:17,name:'TV',resolution:'1920x1080'},
@@ -149,6 +163,7 @@ test('durable storage recovery retries the same scene on unchanged delta without
       if(value?.key==='asset-manifest-active') throw new DOMException('storage full','QuotaExceededError');
       return original.call(this,value,...args);
     };
+    sync.start();
     let first;
     try{first=await sync.syncNow('boot');}
     finally{IDBObjectStore.prototype.put=original;}
@@ -269,12 +284,16 @@ test('restore only warms assets and a legacy previous scene remains protected at
   const result=await page.evaluate(async()=>{
     const store=await import('/js/player/player-store.js');
     const {createPlayerStateSync}=await import('/js/player/player-state-sync.js');
-    const {commitCandidateAssets}=await import('/js/player/player-asset-cache.js');
+    const {stageCandidateAssets,commitCandidateAssets}=await import('/js/player/player-asset-cache.js');
     const messages=[];
     const controller={postMessage(message,ports){
       messages.push(message);
-      ports?.[0]?.postMessage(message.type==='mira:player-cache-capabilities'
-        ?{local_first:true,protocol:1}:{ok:true});
+      const response = message.type === 'mira:player-cache-capabilities'
+        ? { local_first: true, protocol: 1 }
+        : message.type === 'mira:player-stage-assets'
+          ? { ok: true, stage_id: String(messages.length) }
+          : { ok: true };
+      ports?.[0]?.postMessage(response);
     }};
     Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{controller}});
     const url='/site-assets/scene/legacy.png';
@@ -284,7 +303,8 @@ test('restore only warms assets and a legacy previous scene remains protected at
     const sync=createPlayerStateSync({applyContext:async()=>{}});
     const restored=await sync.restoreLastKnownGood();
     const next={revision:'new',schema_version:7,context:{revision:'new'}};
-    await commitCandidateAssets(next,{version:1,revision:'new',assets:[]});
+    const staged = await stageCandidateAssets(next.context, { revision: next.revision }, () => {});
+    await commitCandidateAssets(next, staged);
     const commands=messages.filter(message=>message.type!=='mira:player-cache-capabilities');
     return {restored,commands:commands.map(m=>m.type),
       previous:commands.find(m=>m.type==='mira:player-commit-assets')?.previous?.assets};
@@ -299,6 +319,7 @@ test('restore only warms assets and a legacy previous scene remains protected at
 
 test('repeated unchanged deltas do not stage assets, write a scene or render again',async({page})=>{
   await page.goto('/signin');
+  await isolateRealtime(page);
   let deltas=0;
   const snapshot={schema_version:7,revision:'stable-scene',hashes:{},
     screen:{id:17,name:'TV',resolution:'1920x1080'},
@@ -318,8 +339,12 @@ test('repeated unchanged deltas do not stage assets, write a scene or render aga
     const commands=[];
     const controller={postMessage(message,ports){
       commands.push(message.type);
-      ports?.[0]?.postMessage(message.type==='mira:player-cache-capabilities'
-        ?{local_first:true,protocol:1}:{ok:true});
+      const response = message.type === 'mira:player-cache-capabilities'
+        ? { local_first: true, protocol: 1 }
+        : message.type === 'mira:player-stage-assets'
+          ? { ok: true, stage_id: 'current-stage' }
+          : { ok: true };
+      ports?.[0]?.postMessage(response);
     }};
     Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{controller}});
     let renders=0,sceneWrites=0;
@@ -329,6 +354,7 @@ test('repeated unchanged deltas do not stage assets, write a scene or render aga
       return original.call(this,value,...args);
     };
     const sync=createPlayerStateSync({applyContext:async()=>{renders++;}});
+    sync.start();
     try{
       const first=await sync.syncNow('boot');
       const results=[];

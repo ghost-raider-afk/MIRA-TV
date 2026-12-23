@@ -58,13 +58,13 @@ docker compose config --quiet
 
 Для функциональных изменений и архитектурных исправлений используйте [конституцию проекта](.specify/memory/constitution.md) и артефакты Spec Kit в `specs/`: спецификация, план, задачи и критерии приёмки. Не превращайте небольшие исправления в отдельные большие проекты. Согласованные требования изменяются только по согласованию.
 
-[Настройка инструментов разработки](docs/DEVELOPMENT-TOOLS.md) описывает опциональный Spec Kit и Reverse API Engineer. Они не входят в Docker-образ, runtime TV, npm production dependencies или установщик.
+[Настройка инструментов разработки](docs/development/TOOLS.md) описывает опциональный Spec Kit и Reverse API Engineer. Они не входят в Docker-образ, runtime TV, npm production dependencies или установщик.
 
 ## CI, merge и release
 
 Во время разработки запускайте только быстрые и релевантные проверки. Полный **Final CI** выполняется один раз на окончательном PR HEAD: unit, DB, Docker/Compose, browser/e2e, visual, Android-TV и performance regression. Любое изменение после проверки требует новой финальной проверки.
 
-Merge допустим только после успешного Final CI. После squash merge сопоставьте Git tree проверенного PR и `main`. [CI tree gate](docs/ci-tree-gate.md) повторно использует результаты полного check только при доказанном совпадении деревьев и успешных обязательных jobs. При отсутствии доказательства CI выполняется полностью; CodeQL для main и production smoke сохраняются. После merge выполните production smoke: согласованность версии, Compose, старт, `/readyz`, Preview/Player.
+Merge допустим только после успешного Final CI. После squash merge сопоставьте Git tree проверенного PR и `main`. [CI tree gate](docs/development/ci-tree-gate.md) повторно использует результаты полного check только при доказанном совпадении деревьев и успешных обязательных jobs. При отсутствии доказательства CI выполняется полностью; CodeQL для main и production smoke сохраняются. После merge выполните production smoke: согласованность версии, Compose, старт, `/readyz`, Preview/Player.
 
 **Релиз — отдельная операция после успешных проверок.** Завершённым он считается только после появления опубликованного GitHub Release и успешного release workflow. Изменение документации и открытие PR не считаются релизом.
 
