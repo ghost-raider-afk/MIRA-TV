@@ -59,15 +59,15 @@ for (const width of [320, 360, 390, 430, 768]) {
           await expect(page.locator('.app-header')).toBeVisible();
         }
         await noOverflow(page, route, width);
+        if (width === 360 && route === '/') {
+          await expect(page.locator('.ui-rail-button')).toHaveCount(5);
+          await page.locator('.ui-rail-button[aria-label="Каталог"]').click();
+          await expect(page).toHaveURL(/\/catalog$/);
+          await noOverflow(page, '/catalog via mobile rail', width);
+        }
         if (route === '/connect-tv') {
           await expect(page.locator('.connect-tv-progress em').last()).toBeInViewport();
         }
-      }
-      if (width === 360) {
-        await expect(page.locator('.ui-rail-button')).toHaveCount(5);
-        await page.locator('.ui-rail-button[aria-label="Каталог"]').click();
-        await expect(page).toHaveURL(/\/catalog$/);
-        await noOverflow(page, '/catalog via mobile rail', width);
       }
       // Legacy monitor editor intentionally redirects to TV management.
       await page.goto(`/screen-editor?id=${screen.id}`);
