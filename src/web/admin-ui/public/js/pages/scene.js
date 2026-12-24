@@ -194,6 +194,8 @@ export function initialiseSceneEditor() {
   let interactionActive = false;
   let selectedOwner = 'none';
   let tableEditorOpen = false;
+  let tableMobileView;
+  const mobileTableButton = mobileToolbar?.querySelector('[data-scene-mobile-table]');
   const history = createEditorHistory(state);
 
   const active = () => !disposed && token === generation && document.body.dataset.page === 'scene';
@@ -355,7 +357,12 @@ export function initialiseSceneEditor() {
   }
 
   function syncAfterHistory() {
-    selectedOwner = state.selectedElementId ? 'element' : 'none';
+    if (tableEditorOpen) {
+      selectedOwner = 'table';
+      state.selectedElementId = null;
+    } else {
+      selectedOwner = state.selectedElementId ? 'element' : 'none';
+    }
     setDirty();
     void renderFullPreview().then(() => renderSelectionOwners());
   }
@@ -688,7 +695,15 @@ export function initialiseSceneEditor() {
     tableEditLayer.replaceChildren();
     document.body.classList.remove('scene-table-editor-open');
     scheduleDocumentRender();
-    if (restoreFocus) requestAnimationFrame(() => tableLayer.focus({ preventScroll: true }));
+    tableMobileView = undefined;
+    if (restoreFocus) requestAnimationFrame(() => {
+      const control = window.matchMedia('(max-width: 1100px)').matches
+        ? document.body.dataset.sceneMobilePanel === 'properties'
+          ? propertiesRoot.querySelector('.scene-editor-open-table-editor')
+          : mobileTableButton
+        : tableLayer;
+      control?.focus({ preventScroll: true });
+    });
   }
 
   function renderTableEditLayer({ rebuildInspector = false } = {}) {
@@ -715,7 +730,10 @@ export function initialiseSceneEditor() {
         scheduleDocumentRender();
         renderTableEditLayer({ rebuildInspector: true });
       },
-      onClose: () => closeTableEditor()
+      onClose: () => closeTableEditor(),
+      mobileView: tableMobileView,
+      history,
+      onHistoryChange: syncAfterHistory
     });
     if (rebuildInspector) setSelectionStatus();
   }
@@ -728,6 +746,7 @@ export function initialiseSceneEditor() {
       renderInspector();
       syncOverlaySelection();
     }
+    if (!tableEditorOpen) tableMobileView = { column: 'left', mode: 'list', query: '' };
     tableEditorOpen = true;
     renderTableEditLayer();
   }
@@ -2196,6 +2215,7 @@ export function initialiseSceneEditor() {
     backgroundLayer.disabled = true;
     promotionLayer.disabled = true;
     tableLayer.disabled = true;
+    if (mobileTableButton) mobileTableButton.disabled = true;
     const saveButton = element('scene-editor-save');
     if (saveButton) saveButton.disabled = true;
     setMessage('scene-editor-message', '');
@@ -2213,6 +2233,7 @@ export function initialiseSceneEditor() {
     backgroundLayer.disabled = false;
     promotionLayer.disabled = false;
     tableLayer.disabled = false;
+    if (mobileTableButton) mobileTableButton.disabled = false;
     syncAddMenuAvailability();
     screenSelect.disabled = false;
   }
@@ -2329,6 +2350,10 @@ export function initialiseSceneEditor() {
       }
       setMobilePanel(document.body.dataset.sceneMobilePanel === panel ? '' : panel);
     });
+  });
+  mobileTableButton?.addEventListener('click', () => {
+    setMobilePanel('');
+    openTableEditor();
   });
   mobileBackdrop?.addEventListener('click', () => setMobilePanel(''));
   form.querySelectorAll('[data-scene-panel-close]').forEach((button) => {

@@ -790,7 +790,7 @@ body[data-page="scene"] .scene-editor-properties .scene-editor-multi-apply-targe
   }
   body[data-page="scene"] .scene-editor-mobile-toolbar{
     display: grid;
-    grid-template-columns: repeat(3,1fr);
+    grid-template-columns: repeat(4,minmax(0,1fr));
     flex: 0 0 auto;
     gap: 4px;
     padding: 4px;

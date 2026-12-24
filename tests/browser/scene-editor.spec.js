@@ -597,7 +597,21 @@ test('Glass table modal updates canonical Preview live and never changes table g
 test('Scene editor stays a single-page touch workspace on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);
-  const { screen } = await fixture(page);
+  const { screen, product } = await fixture(page);
+  const editor = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
+  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data: {
+    revision: editor.draft.revision,
+    rows: [
+      { id: 'mobile-full', kind: 'section', name: 'ОБЩИЙ РАЗДЕЛ', column: 'full', enabled: true },
+      { id: 'mobile-left', kind: 'item', product_id: product.id, column: 'left', enabled: true },
+      { id: 'mobile-right', kind: 'item', product_id: product.id, column: 'right', enabled: true },
+      { id: 'mobile-left-section', kind: 'section', name: 'ЛЕВАЯ КОЛОНКА', column: 'left', enabled: true },
+      { id: 'mobile-hidden', kind: 'item', product_id: product.id, column: 'right', enabled: false }
+    ],
+    settings: { ...editor.draft.settings, table_style: 'readable' },
+    scene: editor.draft.scene
+  } });
+  expect(saved.ok()).toBeTruthy();
   await page.goto(`/scene?screen=${screen.id}`);
 
   await expect(page.locator('.scene-editor-mobile-toolbar')).toBeVisible();
@@ -616,8 +630,79 @@ test('Scene editor stays a single-page touch workspace on mobile', async ({ page
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
   await page.getByRole('button', { name: 'Редактировать содержимое', exact: true }).click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeVisible();
-  await expect(page.locator('.scene-table-editor-dialog')).toBeVisible();
-  await page.locator('.scene-table-editor-close').click();
+  const dialog = page.locator('.scene-table-editor-dialog');
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toHaveAttribute('data-mobile-mode', 'list');
+  const row = id => dialog.locator(`[data-source-row-ids="${id}"]`);
+  const left = dialog.getByRole('button', { name: 'Левая колонка меню', exact: true });
+  const right = dialog.getByRole('button', { name: 'Правая колонка меню', exact: true });
+  const search = dialog.getByRole('searchbox', { name: 'Поиск по меню', exact: true });
+  await expect(left).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('mobile-full')).toBeVisible();
+  await expect(row('mobile-left')).toBeVisible();
+  await expect(row('mobile-right')).toBeHidden();
+  await expect(dialog.locator('.scene-table-editor-side')).toBeHidden();
+  for (const control of [left, row('mobile-left').locator('[data-preview-product-select]'), row('mobile-left').locator('.scene-table-mobile-drag')]) {
+    expect((await control.boundingBox())?.height).toBeGreaterThanOrEqual(44);
+  }
+  await search.fill('левая колонка');
+  await expect(row('mobile-left-section')).toBeVisible();
+  await expect(row('mobile-left')).toBeHidden();
+  await search.fill('');
+  await right.click();
+  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('mobile-full')).toBeVisible();
+  await expect(row('mobile-left')).toBeHidden();
+  await expect(row('mobile-right')).toBeVisible();
+
+  await row('mobile-right').locator('[data-preview-product-select]').click();
+  await expect(dialog).toHaveAttribute('data-mobile-mode', 'row');
+  await expect(dialog.locator('.scene-table-editor-side')).toBeVisible();
+  await expect(row('mobile-full')).toBeHidden();
+  const catalogSearch = row('mobile-right').getByRole('searchbox', { name: 'Поиск: Продукция из общей базы' });
+  await expect(catalogSearch).toBeFocused();
+  await catalogSearch.fill(product.name);
+  await expect(row('mobile-right').getByRole('option', { name: new RegExp(product.name) })).toBeVisible();
+  await catalogSearch.press('Escape');
+  await expect(row('mobile-right').locator('.editor-preview-choice-popup')).toBeHidden();
+  await row('mobile-right').locator('.scene-table-editor-placement-button[data-column="left"]').click();
+  await expect(row('mobile-right').locator('.scene-table-editor-placement-button[data-column="left"]')).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Отменить изменение таблицы', exact: true }).click();
+  await expect(row('mobile-right').locator('.scene-table-editor-placement-button[data-column="right"]')).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Повторить изменение таблицы', exact: true }).click();
+  await expect(row('mobile-right').locator('.scene-table-editor-placement-button[data-column="left"]')).toHaveAttribute('aria-pressed', 'true');
+  await dialog.getByRole('button', { name: 'Вернуться к списку строк', exact: true }).click();
+  await expect(left).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('mobile-left')).toBeVisible();
+  await expect(row('mobile-right')).toBeVisible();
+  const drag = row('mobile-right').locator('.scene-table-mobile-drag');
+  const from = await drag.boundingBox();
+  const to = await row('mobile-left').boundingBox();
+  expect(from).not.toBeNull();
+  expect(to).not.toBeNull();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 8 });
+  await page.mouse.up();
+  await expect.poll(() => dialog.locator('.scene-table-editor-row:visible').evaluateAll(nodes =>
+    nodes.map(node => node.dataset.sourceRowIds))).toEqual(['mobile-full', 'mobile-right', 'mobile-left', 'mobile-left-section']);
+
+  await dialog.getByRole('button', { name: 'Открыть скрытые строки', exact: true }).click();
+  await expect(dialog).toHaveAttribute('data-mobile-mode', 'hidden');
+  await dialog.getByRole('button', { name: 'Показать строку ' + product.name, exact: true }).click();
+  await expect(dialog).toHaveAttribute('data-mobile-mode', 'list');
+  await expect(right).toHaveAttribute('aria-pressed', 'true');
+  await expect(row('mobile-hidden')).toBeVisible();
+  await dialog.getByRole('button', { name: '+ Раздел', exact: true }).click();
+  const newSection = dialog.locator('.scene-table-editor-row.is-selected .editor-preview-section-input');
+  await newSection.fill('МОБИЛЬНЫЙ РАЗДЕЛ');
+  await expect(dialog).toHaveAttribute('data-mobile-mode', 'row');
+  await expect(newSection).toHaveValue('МОБИЛЬНЫЙ РАЗДЕЛ');
+  await page.setViewportSize({ width: 390, height: 480 });
+  expect((await dialog.boundingBox())?.height).toBeLessThanOrEqual(480);
+  await expect(newSection).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.locator('.scene-table-editor-close').click();
   await expect(page.locator('#scene-editor-table-edit-layer')).toBeHidden();
   await expect(page.locator('.scene-editor-properties-panel')).toBeVisible();
   await expect(page.locator('[data-scene-panel-backdrop]')).toBeVisible();
@@ -635,6 +720,29 @@ test('Scene editor stays a single-page touch workspace on mobile', async ({ page
   await closeProperties.click();
   await expect(page.locator('.scene-editor-properties-panel')).toBeHidden();
   await expect(page.locator('[data-scene-panel-backdrop]')).toBeHidden();
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith(`/api/screens/${screen.id}/draft`) && r.request().method() === 'PUT' && r.ok()),
+    page.locator('#scene-editor-save').click()
+  ]);
+  await expect(page.locator('#scene-editor-dirty-state')).toHaveText('Сохранено');
+  const persisted = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
+  expect(persisted.draft.rows.slice(0, 3).map(item => item.id)).toEqual(['mobile-full', 'mobile-right', 'mobile-left']);
+  expect(persisted.draft.rows.find(item => item.id === 'mobile-right').column).toBe('left');
+  expect(persisted.draft.rows.find(item => item.id === 'mobile-hidden').enabled).toBe(true);
+  expect(persisted.draft.rows.find(item => item.name === 'МОБИЛЬНЫЙ РАЗДЕЛ').column).toBe('right');
+  for (const key of ['table_x', 'table_y', 'table_width_px', 'table_height_px']) {
+    expect(persisted.draft.settings[key]).toBe(editor.draft.settings[key]);
+  }
+
+  await page.locator('[data-scene-mobile-table]').click();
+  await expect(dialog).toBeVisible();
+  await page.setViewportSize({ width: 1600, height: 900 });
+  await expect(row('mobile-left')).toBeVisible();
+  await expect(row('mobile-hidden')).toBeVisible();
+  await expect(dialog.locator('.scene-table-mobile-nav')).toBeHidden();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await dialog.locator('.scene-table-editor-close').click();
+  await expect(page.locator('.scene-editor-properties-panel')).toBeHidden();
   await page.getByRole('button', { name: /Свойства/ }).click();
   await expect(page.locator('.scene-editor-properties-panel')).toBeVisible();
   await page.keyboard.press('Escape');

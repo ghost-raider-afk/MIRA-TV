@@ -3,6 +3,28 @@ import { MENU_REFERENCE } from './renderer-model.js';
 
 let openChoice = null;
 
+const isMobileTable = () => window.matchMedia('(max-width: 760px)').matches;
+
+function rowColumn(row) {
+  return row.kind === 'section' && row.column === 'full' ? 'full' : row.column === 'right' ? 'right' : 'left';
+}
+
+function followMobileRow(options, row, column = rowColumn(row)) {
+  if (!options.mobileView || !isMobileTable()) return;
+  if (column !== 'full') options.mobileView.column = column;
+}
+
+// Snapshot once per text editing session, before the first actual mutation.
+function checkpointTextEdit(input, options) {
+  let captured = false;
+  input.addEventListener('blur', () => { captured = false; });
+  input.addEventListener('input', () => {
+    if (captured) return;
+    captured = true;
+    options.onBeforeMutate?.();
+  });
+}
+
 export function createEditorRow(kind) {
   return {
     id: `row-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -214,6 +236,7 @@ function choiceControl({
 }
 
 function rowLabel(row, products, packaging) {
+  if (!row) return '';
   if (row.kind === 'section') return row.name || 'Раздел без названия';
   if (row.kind === 'item') return productById(products, row.product_id)?.name || 'Продукция не выбрана';
   return packagingById(packaging, row.packaging_id)?.name || 'Тара не выбрана';
@@ -243,9 +266,7 @@ function rowColumnControl(editorState, row, options) {
   const choices = row.kind === 'section'
     ? [['left', '←', 'Левая колонка'], ['full', '↔', 'На всю ширину'], ['right', '→', 'Правая колонка']]
     : [['left', '←', 'Левая колонка'], ['right', '→', 'Правая колонка']];
-  const current = row.kind === 'section' && row.column === 'full'
-    ? 'full'
-    : row.column === 'right' ? 'right' : 'left';
+  const current = rowColumn(row);
 
   for (const [value, label, title] of choices) {
     const control = document.createElement('button');
@@ -260,6 +281,7 @@ function rowColumnControl(editorState, row, options) {
     control.addEventListener('click', () => {
       if (current === value) return;
       activateRow(editorState, row.id, options);
+      followMobileRow(options, row, value);
       structuralChange(options, () => changeRowColumn(editorState, row.id, value));
     });
     shell.append(control);
@@ -287,7 +309,11 @@ function sectionInlineControl(editorState, row, options) {
   input.value = row.name || '';
   input.placeholder = 'Название раздела';
   input.setAttribute('aria-label', `Название раздела ${row.name || ''}`);
-  input.addEventListener('focus', () => activateRow(editorState, row.id, options));
+  input.addEventListener('focus', () => {
+    activateRow(editorState, row.id, options);
+    options.openMobileRow?.(row);
+  });
+  checkpointTextEdit(input, options);
   input.addEventListener('input', () => {
     updateRow(editorState, row.id, { name: input.value });
     options.onVisualChange?.();
@@ -299,7 +325,10 @@ function sectionInlineControl(editorState, row, options) {
   type.add(new Option('Продукция', 'products'));
   type.add(new Option('Тара', 'packaging'));
   type.value = row.section_type === 'packaging' ? 'packaging' : 'products';
-  type.addEventListener('focus', () => activateRow(editorState, row.id, options));
+  type.addEventListener('focus', () => {
+    activateRow(editorState, row.id, options);
+    options.openMobileRow?.(row);
+  });
   type.addEventListener('change', () => {
     options.onBeforeMutate?.();
     updateRow(editorState, row.id, { section_type: type.value });
@@ -328,8 +357,14 @@ function itemInlineControl(editorState, row, options) {
     datasetName: 'previewProductSelect',
     className: 'editor-preview-product-choice',
     optionMeta: (item) => [item.producer, item.strength].filter(Boolean).join(' · '),
-    onOpen: () => activateRow(editorState, row.id, options),
+    onOpen: () => {
+      activateRow(editorState, row.id, options);
+      options.openMobileRow?.(row);
+    },
     onChange: (value) => {
+      const current = editorState.rows.find((item) => item.id === row.id);
+      if (!current || String(current.product_id || '') === value) return;
+      options.onBeforeMutate?.();
       updateRow(editorState, row.id, { product_id: value });
       options.onVisualChange?.();
     }
@@ -349,8 +384,14 @@ function packagingInlineControls(editorState, rowIds, options) {
       ariaLabel: `Тара из общей базы, позиция ${index + 1}`,
       datasetName: 'previewPackagingSelect',
       className: 'editor-preview-packaging-choice',
-      onOpen: () => activateRow(editorState, row.id, options),
+      onOpen: () => {
+      activateRow(editorState, row.id, options);
+      options.openMobileRow?.(row);
+    },
       onChange: (value) => {
+        const current = editorState.rows.find((item) => item.id === row.id);
+        if (!current || String(current.packaging_id || '') === value) return;
+        options.onBeforeMutate?.();
         updateRow(editorState, row.id, { packaging_id: value });
         options.onVisualChange?.();
       }
@@ -471,6 +512,7 @@ function promotionControls(editorState, row, options) {
     text.disabled = !checkbox.checked;
     options.onVisualChange?.();
   });
+  checkpointTextEdit(text, options);
   text.addEventListener('input', () => {
     updateRow(editorState, row.id, { promotion_text: text.value });
     options.onVisualChange?.();
@@ -485,6 +527,7 @@ function hiddenRowsBlock(editorState, options) {
   if (!hidden.length) return null;
   const details = document.createElement('details');
   details.className = 'editor-preview-hidden-rows';
+  details.open = options.mobileView?.mode === 'hidden';
   const summary = document.createElement('summary');
   summary.textContent = `Скрытые строки · ${hidden.length}`;
   const list = document.createElement('div');
@@ -496,6 +539,11 @@ function hiddenRowsBlock(editorState, options) {
     label.textContent = rowLabel(row, options.products, options.packaging);
     const show = button('Показать', `Показать строку ${label.textContent}`, () => {
       selectRow(editorState, row.id);
+      if (options.mobileView && isMobileTable()) {
+        options.mobileView.mode = 'list';
+        options.mobileView.query = '';
+        followMobileRow(options, row);
+      }
       structuralChange(options, () => updateRow(editorState, row.id, { enabled: true }));
     });
     show.classList.add('editor-preview-hidden-show');
@@ -600,6 +648,48 @@ function tableEditorControl(editorState, group, options) {
   return packagingInlineControls(editorState, group.rows.map((row) => row.id), options);
 }
 
+// A drag handle changes the same canonical row order as the existing up/down
+// commands. The list itself remains scrollable by touch; no global drag loop.
+function mobileRowDrag(editorState, row, rowNode, options) {
+  const handle = button('⠿', 'Перетащить строку', () => {}, 'secondary');
+  handle.classList.add('scene-table-mobile-drag');
+  handle.tabIndex = -1;
+  handle.disabled = editorState.rows[0]?.id === row.id && row.kind === 'section';
+  let drag = null;
+  const clear = () => {
+    drag?.target?.classList.remove('is-drop-target');
+    rowNode.classList.remove('is-dragging');
+    drag = null;
+  };
+  handle.addEventListener('pointerdown', (event) => {
+    if (handle.disabled || options.mobileView.mode !== 'list' || options.mobileView.query.trim() || event.button !== 0) return;
+    drag = { id: event.pointerId, x: event.clientX, y: event.clientY, target: null };
+    handle.setPointerCapture(event.pointerId);
+  });
+  handle.addEventListener('pointermove', (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    if (Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 8 && !drag.target) return;
+    rowNode.classList.add('is-dragging');
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest('.scene-table-editor-row');
+    const next = target && target !== rowNode && target.parentElement === rowNode.parentElement ? target : null;
+    drag.target?.classList.remove('is-drop-target');
+    drag.target = next;
+    next?.classList.add('is-drop-target');
+  });
+  handle.addEventListener('pointerup', (event) => {
+    if (!drag || drag.id !== event.pointerId) return;
+    const targetId = drag.target?.dataset.sourceRowIds?.split(',')[0];
+    const index = editorState.rows.findIndex((item) => item.id === targetId);
+    clear();
+    if (index < 0) return;
+    activateRow(editorState, row.id, options);
+    structuralChange(options, () => moveRow(editorState, row.id, index));
+  });
+  handle.addEventListener('pointercancel', clear);
+  handle.addEventListener('lostpointercapture', clear);
+  return handle;
+}
+
 export function renderTableEditorRows(editorState, {
   target,
   products = [],
@@ -607,10 +697,19 @@ export function renderTableEditorRows(editorState, {
   onBeforeMutate,
   onVisualChange,
   onStructureChange,
-  onClose
+  onClose,
+  mobileView = { column: 'left', mode: 'list', query: '' },
+  history,
+  onHistoryChange
 }) {
   if (!(target instanceof HTMLElement)) return;
+  openChoice?.close?.();
   target.replaceChildren();
+  const readable = String(editorState.settings?.table_style || 'legacy') === 'readable';
+  const selectedRow = editorState.rows.find((row) => row.id === editorState.selectedRowId);
+  if (mobileView.mode === 'row' && (!selectedRow || selectedRow.enabled === false)) mobileView.mode = 'list';
+  if (mobileView.mode === 'hidden' && !editorState.rows.some((row) => row.enabled === false)) mobileView.mode = 'list';
+  if (mobileView.mode === 'row' && rowColumn(selectedRow) !== 'full') mobileView.column = rowColumn(selectedRow);
 
   const dialog = document.createElement('section');
   dialog.className = 'scene-table-editor-dialog';
@@ -641,10 +740,37 @@ export function renderTableEditorRows(editorState, {
   close.setAttribute('aria-label', 'Применить изменения и закрыть редактор таблицы');
   close.title = 'Применить и закрыть';
   close.textContent = '×';
-  close.addEventListener('click', () => onClose?.());
+  close.addEventListener('click', () => {
+    openChoice?.close?.();
+    onClose?.();
+  });
 
-  headActions.append(counter, close);
-  head.append(headCopy, headActions);
+  const back = button('‹ Список', 'Вернуться к списку строк', () => {
+    openChoice?.close?.();
+    mobileView.mode = 'list';
+    updateMobileView();
+    const selected = scroll.querySelector('.scene-table-editor-row.is-selected[data-mobile-filtered="false"]');
+    selected?.scrollIntoView?.({ block: 'nearest' });
+    (selected?.querySelector('.scene-table-mobile-row-actions .button') || search).focus({ preventScroll: true });
+  });
+  back.classList.add('scene-table-mobile-back');
+
+  const undo = button('↶', 'Отменить изменение таблицы', () => {
+    if (history?.undo()) onHistoryChange?.();
+  });
+  const redo = button('↷', 'Повторить изменение таблицы', () => {
+    if (history?.redo()) onHistoryChange?.();
+  });
+  undo.classList.add('scene-table-mobile-history');
+  redo.classList.add('scene-table-mobile-history');
+  const syncHistory = () => {
+    undo.disabled = !history?.canUndo();
+    redo.disabled = !history?.canRedo();
+  };
+  syncHistory();
+
+  headActions.append(counter, undo, redo, close);
+  head.append(headCopy, back, headActions);
 
   const toolbar = document.createElement('div');
   toolbar.className = 'scene-table-editor-toolbar';
@@ -676,7 +802,12 @@ export function renderTableEditorRows(editorState, {
     add.textContent = `+ ${label}`;
     add.addEventListener('click', () => {
       onBeforeMutate?.();
-      appendRow(editorState, kind);
+      if (isMobileTable()) {
+        mobileView.mode = 'list';
+        mobileView.query = '';
+      }
+      if (isMobileTable() && readable) appendRow(editorState, kind, mobileView.column);
+      else appendRow(editorState, kind);
       onStructureChange?.();
     });
     toolbar.append(add);
@@ -698,12 +829,98 @@ export function renderTableEditorRows(editorState, {
     products,
     packaging,
     onBeforeMutate,
-    onVisualChange,
+    onVisualChange: () => {
+      onVisualChange?.();
+      syncHistory();
+      updateMobileView();
+    },
     onStructureChange,
-    editorTarget: target
+    editorTarget: target,
+    mobileView,
+    openMobileRow: (row) => {
+      if (!isMobileTable()) return;
+      followMobileRow(options, row);
+      mobileView.mode = 'row';
+      updateMobileView();
+      body.scrollTop = 0;
+    }
   };
 
-  const readable = String(editorState.settings?.table_style || 'legacy') === 'readable';
+  const mobileNav = document.createElement('div');
+  mobileNav.className = 'scene-table-mobile-nav';
+  const tabs = document.createElement('div');
+  tabs.className = 'scene-table-mobile-columns';
+  tabs.setAttribute('role', 'group');
+  tabs.setAttribute('aria-label', 'Колонка меню');
+  const columnButtons = [];
+  if (readable) {
+    for (const [column, label] of [['left', 'Левая'], ['right', 'Правая']]) {
+      const control = button(label, label + ' колонка меню', () => {
+        openChoice?.close?.();
+        mobileView.column = column;
+        updateMobileView();
+        scroll.scrollTop = 0;
+      });
+      control.dataset.mobileColumn = column;
+      columnButtons.push(control);
+      tabs.append(control);
+    }
+    mobileNav.append(tabs);
+  }
+  const search = document.createElement('input');
+  search.type = 'search';
+  search.className = 'scene-table-mobile-search';
+  search.placeholder = 'Поиск по меню';
+  search.setAttribute('aria-label', 'Поиск по меню');
+  search.value = mobileView.query;
+  search.addEventListener('input', () => {
+    openChoice?.close?.();
+    mobileView.query = search.value;
+    updateMobileView();
+    scroll.scrollTop = 0;
+  });
+  mobileNav.append(search);
+  const hiddenCount = editorState.rows.filter((row) => row.enabled === false).length;
+  if (hiddenCount) {
+    const hidden = button('Скрытые строки · ' + hiddenCount, 'Открыть скрытые строки', () => {
+      openChoice?.close?.();
+      mobileView.mode = 'hidden';
+      updateMobileView();
+      inspector.querySelector('.editor-preview-hidden-rows').open = true;
+    });
+    mobileNav.append(hidden);
+  }
+  const mobileEmpty = document.createElement('p');
+  mobileEmpty.className = 'scene-table-mobile-empty';
+  mobileEmpty.textContent = 'Нет строк в выбранном списке.';
+
+  function updateMobileView() {
+    dialog.dataset.mobileMode = mobileView.mode;
+    dialog.dataset.mobileColumn = mobileView.column;
+    columnButtons.forEach((control) => {
+      control.setAttribute('aria-pressed', String(control.dataset.mobileColumn === mobileView.column));
+    });
+    const query = mobileView.query.trim().toLocaleLowerCase('ru');
+    const rowById = new Map(editorState.rows.map((row) => [row.id, row]));
+    let shown = 0;
+    for (const node of scroll.querySelectorAll('.scene-table-editor-row')) {
+      const ids = node.dataset.sourceRowIds.split(',');
+      const matches = !query || ids.some((id) => rowLabel(rowById.get(id), products, packaging).toLocaleLowerCase('ru').includes(query));
+      const inColumn = !readable || node.dataset.column === 'full' ||
+        node.dataset.column === (mobileView.column === 'right' ? '1' : '0');
+      node.dataset.mobileFiltered = String(!matches || !inColumn);
+      if (matches && inColumn) shown += 1;
+    }
+    mobileEmpty.dataset.empty = String(shown === 0);
+    for (const control of scroll.querySelectorAll('[data-mobile-row-id]')) {
+      const label = 'Настройки строки ' + rowLabel(rowById.get(control.dataset.mobileRowId), products, packaging);
+      control.setAttribute('aria-label', label);
+      control.title = label;
+    }
+    const selected = rowById.get(editorState.selectedRowId);
+    const title = inspector.querySelector('.editor-preview-inspector-head strong');
+    if (selected && title) title.textContent = rowLabel(selected, products, packaging);
+  }
   const groups = tableEditorGroups(editorState, readable);
   const positions = readable ? tableEditorPositions(groups) : [];
   if (readable) {
@@ -753,13 +970,30 @@ export function renderTableEditorRows(editorState, {
     });
     rowNode.append(type, control);
     if (readable) rowNode.append(rowColumnControl(editorState, group.rows[0], options));
+
+    if (group.rows.length === 1) rowNode.append(mobileRowDrag(editorState, group.rows[0], rowNode, options));
+    const actions = document.createElement('div');
+    actions.className = 'scene-table-mobile-row-actions';
+    group.rows.forEach((row, index) => {
+      const settings = button(group.rows.length > 1 ? String(index + 1) : '⋯', 'Настройки строки ' + rowLabel(row, products, packaging), () => {
+        openChoice?.close?.();
+        activateRow(editorState, row.id, options);
+        options.openMobileRow(row);
+        back.focus({ preventScroll: true });
+      });
+      settings.dataset.mobileRowId = row.id;
+      actions.append(settings);
+    });
+    rowNode.append(actions);
     scroll.append(rowNode);
   });
 
+  if (groups.length) scroll.append(mobileEmpty);
   body.append(scroll, inspector);
-  dialog.append(head, toolbar, body);
+  dialog.append(head, toolbar, mobileNav, body);
   target.append(dialog);
   renderInspector(editorState, options);
+  updateMobileView();
 
   requestAnimationFrame(() => {
     const selected = dialog.querySelector('.scene-table-editor-row.is-selected');
@@ -813,6 +1047,6 @@ export function renderPreviewRows(editorState, {
   renderInspector(editorState, options);
 }
 
-export function appendRow(editorState, kind) {
-  addRow(editorState, createEditorRow(kind));
+export function appendRow(editorState, kind, column = 'left') {
+  addRow(editorState, { ...createEditorRow(kind), column });
 }

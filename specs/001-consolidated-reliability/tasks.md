@@ -28,6 +28,12 @@
 - [x] T012 [US3] Включить CI tree gate; подготовить опциональную настройку Reverse API Engineer.
 - [ ] T013 [US3] Проверить официальный CLI и внешний инструмент на рабочей машине разработчика. Это отдельная локальная настройка, не блокирующая сборку сервера.
 
+## Phase 6 — User Story 4 (P1)
+
+- [x] T017 [US4] Добавить мобильное представление общей таблицы, прямой вход, поиск, управление колонками и строками, историю. Файлы: `src/web/admin-ui/public/js/editor/rows.js`, `src/web/admin-ui/public/js/pages/scene.js`, `src/web/admin-ui/public/scene.html`, CSS редактора.
+- [x] T018 [US4] Расширить существующий мобильный browser regression в `tests/browser/scene-editor.spec.js` и обновить руководство, заметки релиза.
+- [ ] T019 [US4] Подтвердить прохождение расширенного теста, Preview/TV parity и отсутствие регрессий на окончательном HEAD.
+
 ## Final Phase — Acceptance
 
 - [ ] T014 Выполнить один Final CI на окончательном Git tree и устранить блокирующие ошибки.
