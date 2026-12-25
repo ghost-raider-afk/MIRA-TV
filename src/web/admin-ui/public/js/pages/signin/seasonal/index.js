@@ -23,7 +23,7 @@ function loadSeasonalStyles() {
   });
 }
 
-export async function mountSeasonalSignIn(form, shouldStart) {
+export async function mountSeasonalSignIn(form, shouldStart, greeting) {
   const card = form.closest('.signin-card'), layout = card?.parentElement;
   const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
   if (!card || !layout || motion.matches || document.hidden || !shouldStart()) return;
@@ -212,7 +212,7 @@ export async function mountSeasonalSignIn(form, shouldStart) {
   }
 
   try {
-    renderer = createParticleRenderer(canvas);
+    renderer = createParticleRenderer(canvas, greeting);
     sky = createSky(skyCanvas);
     body.prepend(skyCanvas);
     body.append(skip);

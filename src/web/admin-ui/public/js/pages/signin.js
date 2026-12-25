@@ -28,7 +28,7 @@ export function initialiseSignIn() {
     .then((site) => {
       applyPresentation(site);
       if (site?.signin_seasonal_enabled === true && canStartSeasonal()) {
-        void import('./signin/seasonal/index.js').then(({ mountSeasonalSignIn }) => mountSeasonalSignIn(form, canStartSeasonal)).catch (() => undefined);
+        void import('./signin/seasonal/index.js').then(({ mountSeasonalSignIn }) => mountSeasonalSignIn(form, canStartSeasonal, site.signin_seasonal_text)).catch (() => undefined);
       }
     })
     .catch (() => undefined)

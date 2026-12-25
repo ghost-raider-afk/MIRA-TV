@@ -1,6 +1,52 @@
 import { buildParticleData } from './geometry.js';
 
-export function createParticleRenderer(canvas) {
+// The original four-digit composition uses the same mask coordinates and font.
+// Longer greetings fit within the same particle-space rectangle, with two lines if needed.
+export function createGreetingMask(greeting) {
+  const text = typeof greeting === 'string' ? greeting.trim() : '';
+  if (!text) return null;
+  const mask = document.createElement('canvas');
+  mask.width = 640;
+  mask.height = 180;
+  const context = mask.getContext('2d');
+  if (!context) throw new Error('Seasonal greeting mask unavailable');
+  context.fillStyle = '#fff';
+  context.textAlign = 'center';
+  context.textBaseline = 'middle';
+
+  function fittingSize(lines, maximum) {
+    for (let size = maximum; size >= 1; size--) {
+      context.font = `900 ${size}px monospace`;
+      if (lines.every(line => {
+        const metrics = context.measureText(line);
+        return Math.max(metrics.width, 2 * (metrics.actualBoundingBoxLeft || 0), 2 * (metrics.actualBoundingBoxRight || 0)) <= 600
+          && (metrics.actualBoundingBoxAscent || 0) + (metrics.actualBoundingBoxDescent || 0) <= (lines.length === 1 ? 156 : 78);
+      })) return size;
+    }
+    return 1;
+  }
+
+  let lines = [text], size = fittingSize(lines, 155);
+  if (size < 80) {
+    const characters = Array.from(text);
+    const breaks = characters.flatMap((character, i) => character === ' ' && i > 0 && i < characters.length - 1 ? [i] : []);
+    if (!breaks.length && characters.length > 1) breaks.push(Math.ceil(characters.length / 2));
+    for (const index of breaks) {
+      const pair = [characters.slice(0, index).join('').trim(), characters.slice(index).join('').trim()];
+      if (pair.some(line => !line)) continue;
+      const candidate = fittingSize(pair, 80);
+      if (candidate > size * 1.08) {
+        lines = pair;
+        size = candidate;
+      }
+    }
+  }
+  context.font = `900 ${size}px monospace`;
+  lines.forEach((line, i) => context.fillText(line, 320, 89 + (i - (lines.length - 1) / 2) * size * 1.04));
+  return context.getImageData(0, 0, 640, 180).data;
+}
+
+export function createParticleRenderer(canvas, greeting) {
   const gl = canvas.getContext('webgl', { alpha: true, antialias: false, premultipliedAlpha: true });
   if (!gl) throw new Error('WebGL unavailable');
   let program, buffer, texture;
@@ -17,16 +63,7 @@ export function createParticleRenderer(canvas) {
   }
 
   try {
-    const mask = document.createElement('canvas');
-    mask.width = 640;
-    mask.height = 180;
-    const mc = mask.getContext('2d');
-    mc.fillStyle = '#fff';
-    mc.font = '900 155px monospace';
-    mc.textAlign = 'center';
-    mc.textBaseline = 'middle';
-    mc.fillText('2027', 320, 89);
-    const points = buildParticleData(mc.getImageData(0, 0, 640, 180).data);
+    const points = buildParticleData(createGreetingMask(greeting));
     const vertex = `attribute vec3 p;attribute vec3 c;attribute vec4 info;
 uniform float time,aspect,pixel,viewScale;
 varying vec3 color;varying float alpha,glyph;

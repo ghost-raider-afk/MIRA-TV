@@ -22,6 +22,7 @@ import { migrateDeviceIdentification } from './migrations/device-identification.
 import { migrateWeatherSnapshots } from './migrations/weather-snapshots.js';
 import { migrateSiteUiScale } from './migrations/site-ui-scale.js';
 import { migrateSiteSeasonalSignIn } from './migrations/site-seasonal-signin.js';
+import { migrateSiteSeasonalText } from './migrations/site-seasonal-text.js';
 import { migrateBakedScenes } from './migrations/baked-scenes.js';
 import { migrateMenuThemeTemplates } from './migrations/menu-theme-templates.js';
 import { migrateWebSessions } from './migrations/web-sessions.js';
@@ -108,7 +109,8 @@ const MIGRATIONS = Object.freeze([
   { name: '041-player-connection-history', run: migratePlayerConnectionHistory },
   // 042/043 are reserved for the separate Telegram/MAX integration branch.
   { name: '044-entity-lifecycle', run: migrateEntityLifecycle },
-  { name: '045-site-seasonal-signin', run: migrateSiteSeasonalSignIn }
+  { name: '045-site-seasonal-signin', run: migrateSiteSeasonalSignIn },
+  { name: '046-site-seasonal-text', run: migrateSiteSeasonalText }
 ]);
 
 function createRepositories(queryable) {

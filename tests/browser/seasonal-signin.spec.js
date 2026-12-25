@@ -4,11 +4,11 @@ const baseURL = process.env.PLAYWRIGHT_BASE_URL || 'http://127.0.0.1:8080';
 // CI Chromium uses software WebGL; the production fallback remains independent.
 test.use({ launchOptions: { args: ['--enable-unsafe-swiftshader'] } });
 
-async function seasonalConfig(page, enabled) {
+async function seasonalConfig(page, enabled, greeting = '2027') {
   await page.route('**/api/public/config', async (route) => {
     const response = await route.fetch();
     const site = await response.json();
-    await route.fulfill({ response, json: { ...site, signin_seasonal_enabled: enabled } });
+    await route.fulfill({ response, json: { ...site, signin_seasonal_enabled: enabled, signin_seasonal_text: greeting } });
   });
 }
 
@@ -30,6 +30,12 @@ test('seasonal transition retains the entire decoration above the real sign-in c
   await page.addInitScript(() => {
     window.seasonalDraws = 0;
     window.seasonalHidden = false;
+    window.seasonalGreeting = [];
+    const fillText = CanvasRenderingContext2D.prototype.fillText;
+    CanvasRenderingContext2D.prototype.fillText = function(text, ...args) {
+      if (this.canvas.width === 640 && this.canvas.height === 180) window.seasonalGreeting.push(text);
+      return fillText.call(this, text, ...args);
+    };
     const draw = WebGLRenderingContext.prototype.drawArrays;
     WebGLRenderingContext.prototype.drawArrays = function(...args) {
       window.seasonalDraws++;
@@ -37,10 +43,11 @@ test('seasonal transition retains the entire decoration above the real sign-in c
     };
     Object.defineProperty(document, 'hidden', { get: () => window.seasonalHidden });
   });
-  await seasonalConfig(page, true);
+  await seasonalConfig(page, true, 'С Новым годом!');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto('/signin');
   await expect(page.locator('body')).toHaveClass(/signin-seasonal-intro/);
+  expect(await page.evaluate(() => window.seasonalGreeting.join(' '))).toBe('С Новым годом!');
   await page.clock.fastForward(19050);
   await expect(page.locator('body')).toHaveClass(/signin-seasonal-transition/);
   await page.clock.fastForward(1900);
@@ -110,9 +117,11 @@ test('administrator can enable and restore classic sign-in through existing site
   await page.goto('/settings');
   const selector = page.locator('#site-signin-seasonal');
   await expect(selector).toBeEnabled();
-  const original = await selector.inputValue();
-  async function save(value) {
+  const greeting = page.locator('#site-signin-seasonal-text');
+  const original = await selector.inputValue(), originalGreeting = await greeting.inputValue();
+  async function save(value, text) {
     await selector.selectOption(value);
+    await greeting.fill(text);
     const [response] = await Promise.all([
       page.waitForResponse(res => new URL(res.url()).pathname === '/api/settings/site' && res.request().method() === 'PUT'),
       page.locator('#site-settings-submit').click()
@@ -120,16 +129,58 @@ test('administrator can enable and restore classic sign-in through existing site
     expect(response.ok()).toBe(true);
     await expect(page.locator('#site-settings-submit')).toBeEnabled();
     const publicResponse = await page.request.get('/api/public/config');
-    expect((await publicResponse.json()).signin_seasonal_enabled).toBe(value === 'true');
+    const settings = await publicResponse.json();
+    expect(settings.signin_seasonal_enabled).toBe(value === 'true');
+    expect(settings.signin_seasonal_text).toBe(text);
   }
   try {
-    await save('true');
+    await save('true', 'С Новым годом!');
     await page.reload();
     await expect(selector).toHaveValue('true');
-    await save('false');
+    await expect(greeting).toHaveValue('С Новым годом!');
+    await save('true', '2028');
+    await page.reload();
+    await expect(greeting).toHaveValue('2028');
+    await save('false', '');
     await page.reload();
     await expect(selector).toHaveValue('false');
+    await expect(greeting).toHaveValue('');
   } finally {
-    if (await selector.inputValue() !== original) await save(original);
+    if (await selector.inputValue() !== original || await greeting.inputValue() !== originalGreeting) await save(original, originalGreeting);
   }
+});
+
+test('actual greeting masks fit the approved particle bounds for short and long text', async ({ page }) => {
+  await seasonalConfig(page, false);
+  await page.goto('/signin');
+  const results = await page.evaluate(async () => {
+    const { createGreetingMask } = await import('/js/pages/signin/seasonal/renderer.js');
+    return ['2027', '2028', 'С Новым годом!', 'Счастья и радости в новом году!', 'А'.repeat(32), ''].map(text => {
+      const mask = createGreetingMask(text);
+      if (!mask) return null;
+      let minX = 640, maxX = -1, minY = 180, maxY = -1, checksum = 0;
+      for (let y = 0; y < 180; y++) {
+        for (let x = 0; x < 640; x++) {
+          const alpha = mask[(y * 640 + x) * 4 + 3];
+          if (alpha < 120) continue;
+          minX = Math.min(minX, x);
+          maxX = Math.max(maxX, x);
+          minY = Math.min(minY, y);
+          maxY = Math.max(maxY, y);
+          checksum = (Math.imul(checksum, 31) + y * 640 + x) >>> 0;
+        }
+      }
+      return { minX, maxX, minY, maxY, checksum };
+    });
+  });
+  for (const result of results.slice(0, -1)) {
+    expect(result.minX).toBeGreaterThan(0);
+    expect(result.maxX).toBeLessThan(639);
+    expect(result.minY).toBeGreaterThan(0);
+    expect(result.maxY).toBeLessThan(179);
+    expect(result.maxX).toBeGreaterThan(result.minX);
+    expect(result.maxY).toBeGreaterThan(result.minY);
+  }
+  expect(results[0].checksum).not.toBe(results[1].checksum);
+  expect(results.at(-1)).toBeNull();
 });

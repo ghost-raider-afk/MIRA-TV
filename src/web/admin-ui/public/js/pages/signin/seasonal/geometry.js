@@ -88,6 +88,7 @@ export function buildParticleData(mask) {
     const a = random() * tau, r = Math.pow(random(), 2) * .34;
     point(Math.cos(a) * r, 1.53 + Math.sin(a) * r, (random() - .5) * .09, pick(gold), T.star + .25 + random() * .55, .7 + random() * 1.7, 5);
   }
+  if (!mask) return new Float32Array(data);
   let count = 0;
   for (let i = 0; i < 65000 && count < 7600; i++) {
     const x = random() * 640 | 0, y = random() * 180 | 0;
@@ -95,6 +96,5 @@ export function buildParticleData(mask) {
     point((x - 320) / 265, -1.57 + (90 - y) / 330, .10 + (random() - .5) * .035, pick(gold), T.year + x / 640 * .95 + random() * .65, .75 + random() * 2, 6);
     count++;
   }
-  if (!count) throw new Error('Seasonal year geometry is unavailable');
   return new Float32Array(data);
 }

@@ -198,6 +198,9 @@ export function siteSettingsInput(body, config) {
   if (body.signin_seasonal_enabled !== undefined && typeof body.signin_seasonal_enabled !== 'boolean') {
     throw new ValidationError('Новогодняя заставка должна быть включена или выключена.');
   }
+  if (body.signin_seasonal_text !== undefined && (typeof body.signin_seasonal_text !== 'string' || body.signin_seasonal_text.length > 32 || /[\u0000-\u001f\u007f-\u009f]/.test(body.signin_seasonal_text))) {
+    throw new ValidationError('Надпись под ёлкой должна содержать не более 32 символов без переносов строк.');
+  }
   const application_name = requireText(body.application_name, 'application_name', { max: 80 });
   const accent_color = requireText(body.accent_color, 'accent_color', { max: 7 });
   if (!/^#[0-9a-fA-F]{6}$/.test(accent_color)) throw new ValidationError('Основной цвет должен быть в формате #RRGGBB.');
@@ -229,6 +232,7 @@ export function siteSettingsInput(body, config) {
     default_screen_resolution,
     signin_logo_size: logoSize(body.signin_logo_size ?? 1),
     ui_scale_percent: uiScalePercent(body.ui_scale_percent),
-    ...(body.signin_seasonal_enabled === undefined ? {} : { signin_seasonal_enabled: body.signin_seasonal_enabled })
+    ...(body.signin_seasonal_enabled === undefined ? {} : { signin_seasonal_enabled: body.signin_seasonal_enabled }),
+    ...(body.signin_seasonal_text === undefined ? {} : { signin_seasonal_text: body.signin_seasonal_text.trim() })
   };
 }
