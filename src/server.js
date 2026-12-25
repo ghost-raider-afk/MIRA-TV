@@ -160,7 +160,7 @@ function mountPublicRoutes(app, { store, config, realtime, weatherService }) {
   app.use('/fonts', express.static(miraFontDir, { etag: true, maxAge: '30d', immutable: true }));
   app.get('/api/public/config', async (_request, response) => {
     const site = siteSettingsResponse(await store.getSiteSettings(), config);
-    response.json({ app_name: site.app_name, logo_url: site.logo_url, favicon_url: site.favicon_url, accent_color: site.accent_color, signin_logo_size: site.signin_logo_size });
+    response.json({ app_name: site.app_name, logo_url: site.logo_url, favicon_url: site.favicon_url, accent_color: site.accent_color, signin_logo_size: site.signin_logo_size, signin_seasonal_enabled: site.signin_seasonal_enabled === true });
   });
   const rotateDeviceSession = createDeviceSessionRotationMiddleware({ store, config });
   app.use(['/api/device/session', '/api/device/metrics', '/api/device/player-delta'], rotateDeviceSession);

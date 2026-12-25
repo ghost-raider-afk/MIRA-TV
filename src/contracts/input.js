@@ -195,6 +195,9 @@ function uiScalePercent(value) {
 }
 
 export function siteSettingsInput(body, config) {
+  if (body.signin_seasonal_enabled !== undefined && typeof body.signin_seasonal_enabled !== 'boolean') {
+    throw new ValidationError('Новогодняя заставка должна быть включена или выключена.');
+  }
   const application_name = requireText(body.application_name, 'application_name', { max: 80 });
   const accent_color = requireText(body.accent_color, 'accent_color', { max: 7 });
   if (!/^#[0-9a-fA-F]{6}$/.test(accent_color)) throw new ValidationError('Основной цвет должен быть в формате #RRGGBB.');
@@ -225,6 +228,7 @@ export function siteSettingsInput(body, config) {
     dashboard_refresh_seconds,
     default_screen_resolution,
     signin_logo_size: logoSize(body.signin_logo_size ?? 1),
-    ui_scale_percent: uiScalePercent(body.ui_scale_percent)
+    ui_scale_percent: uiScalePercent(body.ui_scale_percent),
+    ...(body.signin_seasonal_enabled === undefined ? {} : { signin_seasonal_enabled: body.signin_seasonal_enabled })
   };
 }

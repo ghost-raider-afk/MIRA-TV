@@ -8,7 +8,7 @@ import { join } from 'node:path';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const read = path => readFileSync(join(root, path), 'utf8');
-const feature = 'specs/001-consolidated-reliability';
+const features = ['specs/001-consolidated-reliability', 'specs/002-seasonal-signin'];
 
 test('Spec Kit core scripts, templates and Codex integration are present and consistent', () => {
   const state = JSON.parse(read('.specify/integration.json'));
@@ -32,14 +32,16 @@ test('Spec Kit core scripts, templates and Codex integration are present and con
   }
 });
 
-test('official Spec Kit prerequisites resolve the consolidated specification without persisting local state', () => {
-  const result = JSON.parse(execFileSync('bash', [
-    '.specify/scripts/bash/check-prerequisites.sh', '--json', '--require-spec', '--require-tasks', '--include-tasks'
-  ], {
-    cwd: root,
-    encoding: 'utf8',
-    env: { ...process.env, SPECIFY_INIT_DIR: root, SPECIFY_FEATURE_DIRECTORY: feature, SPECIFY_FEATURE_NO_PERSIST: '1' }
-  }));
-  assert.equal(result.FEATURE_DIR, join(root, feature));
-  assert.ok(result.AVAILABLE_DOCS.includes('tasks.md'));
+test('official Spec Kit prerequisites resolve both specifications without persisting local state', () => {
+  for (const feature of features) {
+    const result = JSON.parse(execFileSync('bash', [
+      '.specify/scripts/bash/check-prerequisites.sh', '--json', '--require-spec', '--require-tasks', '--include-tasks'
+    ], {
+      cwd: root,
+      encoding: 'utf8',
+      env: { ...process.env, SPECIFY_INIT_DIR: root, SPECIFY_FEATURE_DIRECTORY: feature, SPECIFY_FEATURE_NO_PERSIST: '1' }
+    }));
+    assert.equal(result.FEATURE_DIR, join(root, feature));
+    assert.ok(result.AVAILABLE_DOCS.includes('tasks.md'));
+  }
 });
