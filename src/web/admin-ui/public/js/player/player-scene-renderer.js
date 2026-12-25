@@ -9,6 +9,7 @@ import { PlayerSceneLayerComposer } from './scene-layer-composer.js';
 import { SceneElementRenderer } from './scene-element-renderer.js';
 import { PlayerWeatherRuntime } from './weather-bootstrap.js';
 import { resolveMenuThemeRuntime } from './menu-theme-runtime.js';
+import { resolveThemeWeatherSource, themeOwnsWeather } from '../themes/weather-ownership.js';
 import { MenuThemeRenderer } from './menu-theme-renderer.js';
 import { renderWinterEffect } from './winter-effect-renderer.js';
 
@@ -81,43 +82,29 @@ function weatherSettingsFromElement(element) {
 }
 
 function themeWeatherSettingsFromRuntime(runtime, sourceScene) {
-  if (!runtime || runtime.preset?.id === 'legacy' || runtime.theme?.utility_slot?.mode !== 'weather') return null;
+  const source = resolveThemeWeatherSource(runtime?.theme, sourceScene);
+  if (!source) return null;
   const utility = runtime.theme.utility_slot;
-  let source = utility.weather && typeof utility.weather === 'object' ? utility.weather : {};
-  const hasCoordinates = source.latitude !== null
-    && source.latitude !== ''
-    && source.longitude !== null
-    && source.longitude !== ''
-    && Number.isFinite(Number(source.latitude))
-    && Number.isFinite(Number(source.longitude));
-
-  if (!hasCoordinates && utility.weather_element_id) {
-    const elements = Array.isArray(sourceScene?.elements) ? sourceScene.elements : [];
-    const legacy = elements.find((element) =>
-      element?.id === utility.weather_element_id && element?.type === 'weather'
-    );
-    if (legacy?.weather) source = { ...source, ...legacy.weather };
-  }
 
   return {
-    enabled:true,
-    embedded:true,
+    enabled: true,
+    embedded: true,
     ...source,
-    position:'top-left',
-    x:0,
-    y:0,
-    scale:1,
-    opacity:1,
-    temperature_font_family:utility.temperature_font_family,
-    temperature_font_size_pt:utility.temperature_font_size_pt,
-    location_font_size_pt:utility.location_font_size_pt,
-    icon_scale_percent:utility.icon_scale_percent,
-    show_condition:source.show_condition !== false,
-    show_feels_like:false,
-    show_humidity:false,
-    show_wind:false,
-    show_forecast:source.show_forecast !== false,
-    forecast_items:Number(source.forecast_items) || Number(runtime.preset?.weather?.forecast_items) || 3
+    position: 'top-left',
+    x: 0,
+    y: 0,
+    scale: 1,
+    opacity: 1,
+    temperature_font_family: utility.temperature_font_family,
+    temperature_font_size_pt: utility.temperature_font_size_pt,
+    location_font_size_pt: utility.location_font_size_pt,
+    icon_scale_percent: utility.icon_scale_percent,
+    show_condition: source.show_condition !== false,
+    show_feels_like: false,
+    show_humidity: false,
+    show_wind: false,
+    show_forecast: source.show_forecast !== false,
+    forecast_items: Number(source.forecast_items) || Number(runtime.preset?.weather?.forecast_items) || 3
   };
 }
 
@@ -144,8 +131,8 @@ export class PlayerSceneRenderer {
     this.stage.classList.add('player-scene-stage');
     this.weatherPreview = weatherPreview === true;
     this.sceneLayers = new PlayerSceneLayerComposer(stage);
-    this.themeRenderer = new MenuThemeRenderer(this.sceneLayers.ensure('theme', { ariaHidden:true }));
-    this.sceneElementRenderer = new SceneElementRenderer(this.sceneLayers.ensure('scene', { ariaHidden:true }));
+    this.themeRenderer = new MenuThemeRenderer(this.sceneLayers.ensure('theme', { ariaHidden: true }));
+    this.sceneElementRenderer = new SceneElementRenderer(this.sceneLayers.ensure('scene', { ariaHidden: true }));
     this.flatMenuRenderer = new FlatMenuRenderer();
     this.winterLayout = null;
     this.viewport = Object.freeze({ width: 1920, height: 1080 });
@@ -159,19 +146,21 @@ export class PlayerSceneRenderer {
     this.weatherRuntime = new PlayerWeatherRuntime(stage, {
       endpoint: this.weatherPreview ? weatherPreviewEndpoint : weatherEndpoint,
       preview: this.weatherPreview,
-      autoDiscoverLayer:false,
+      autoDiscoverLayer: false,
       onRender: (layer) => {
         const elementId = layer?.parentElement?.dataset?.sceneElementId || this.weatherElementId;
         if (elementId) this.sceneElementRenderer.refreshContentGeometry(elementId);
       }
     });
     this.themeWeatherRuntime = new PlayerWeatherRuntime(stage, {
-      endpoint:this.weatherPreview ? weatherPreviewEndpoint : themeWeatherEndpoint(weatherEndpoint),
-      preview:this.weatherPreview,
-      autoDiscoverLayer:false,
-      renderWidget:(layer, settings, snapshot) => this.themeRenderer.renderWeather(layer, settings, snapshot)
+      endpoint: this.weatherPreview ? weatherPreviewEndpoint : themeWeatherEndpoint(weatherEndpoint),
+      preview: this.weatherPreview,
+      cacheOwner: 'theme',
+      autoDiscoverLayer: false,
+      renderWidget: (layer, settings, snapshot) => this.themeRenderer.renderWeather(layer, settings, snapshot)
     });
     this.destroyed = false;
+    this.resetGeneration = 0;
   }
 
   fitViewport(viewport = this.viewport) {
@@ -185,20 +174,22 @@ export class PlayerSceneRenderer {
 
   async render(context, changedNames = ALL_PLAYER_COMPONENTS) {
     if (this.destroyed) return;
+    const generation = this.resetGeneration;
+    const isCurrent = () => !this.destroyed && generation === this.resetGeneration;
     const dirty = new Set(changedNames?.length ? changedNames : ALL_PLAYER_COMPONENTS);
     const canonicalViewport = resolutionOf(context.screen);
     const viewportChanged = canonicalViewport.width !== this.viewport.width || canonicalViewport.height !== this.viewport.height;
     if (dirty.has('screen') || viewportChanged) this.fitViewport(canonicalViewport);
 
     const {
-      menu:menuLayer,
-      theme:themeLayer,
-      scene:sceneElementLayer
+      menu: menuLayer,
+      theme: themeLayer,
+      scene: sceneElementLayer
     } = this.sceneLayers.ensureCore();
 
     const themeRuntime = resolveMenuThemeRuntime(
       context.draft?.settings || {},
-      context.scene || { version:1,elements:[] },
+      context.scene || { version: 1, elements: [] },
       canonicalViewport
     );
     this.stage.dataset.menuTheme = themeRuntime.theme.preset_id;
@@ -206,12 +197,12 @@ export class PlayerSceneRenderer {
 
     const menuDirty = dirty.has('menu') || dirty.has('screen');
     if (menuDirty) {
-      const themedDraft = { ...(context.draft || {}), settings:themeRuntime.settings };
+      const themedDraft = { ...(context.draft || {}), settings: themeRuntime.settings };
       const model = buildRenderModel(themedDraft, canonicalViewport);
       const lines = buildDisplayLines(model, {
-        products:context.products || [],
-        packaging:context.packaging || [],
-        fallbackTitle:context.screen?.name || 'Меню'
+        products: context.products || [],
+        packaging: context.packaging || [],
+        fallbackTitle: context.screen?.name || 'Меню'
       });
       const layout = buildRenderLayout(model, lines);
       this.winterLayout = layout;
@@ -222,7 +213,9 @@ export class PlayerSceneRenderer {
       menuLayer.dataset.renderMode = 'flat-static';
       try {
         await this.flatMenuRenderer.render(menuLayer, menuSvg, canonicalViewport, layout.typography);
+        if (!isCurrent()) return;
       } catch (error) {
+        if (!isCurrent()) return;
         console.error('Flat MIRA-TV render failed; using static DOM fallback', error);
         this.flatMenuRenderer.destroy();
         menuLayer.innerHTML = menuSvg;
@@ -238,40 +231,44 @@ export class PlayerSceneRenderer {
       this.stage.style.backgroundSize = 'cover';
     }
 
+    const themeWeather = themeWeatherSettingsFromRuntime(themeRuntime, context.scene);
+    const ownsThemeWeather = themeOwnsWeather(themeWeather);
     if (dirty.has('scene') || dirty.has('screen') || dirty.has('menu')) {
-      const source = themeRuntime.scene && typeof themeRuntime.scene === 'object' ? themeRuntime.scene : { version:1, elements:[] };
+      const source = themeRuntime.scene && typeof themeRuntime.scene === 'object' ? themeRuntime.scene : { version: 1, elements: [] };
       const staticScene = {
         ...source,
-        elements:Array.isArray(source.elements)
-          ? source.elements.filter((element) => element?.enabled !== false && element?.type !== 'video')
+        elements: Array.isArray(source.elements)
+          ? source.elements.filter((element) => element?.enabled !== false && element?.type !== 'video'
+            && !(element?.type === 'weather' && ownsThemeWeather))
           : []
       };
       renderWinterEffect(this.stage, staticScene, canonicalViewport, this.winterLayout, themeRuntime.layout);
       this.sceneElementRenderer.render(staticScene);
-      sceneElementLayer.setAttribute('aria-hidden','true');
+      sceneElementLayer.setAttribute('aria-hidden', 'true');
 
       const weatherElement = sceneWeatherElement(staticScene);
       this.weatherElementId = weatherElement?.id || null;
       this.weatherRuntime.setLayer(weatherElement ? this.sceneElementRenderer.contentFor(weatherElement.id) : null);
       this.weatherRuntime.applyContext(weatherSettingsFromElement(weatherElement), context.screen?.id, {
-        configurationChanged:true,
-        menuChanged:menuDirty
+        configurationChanged: true,
+        menuChanged: menuDirty
       });
     }
 
     this.themeWeatherRuntime.setLayer(this.themeRenderer.weatherMount());
     this.themeWeatherRuntime.applyContext(
-      themeWeatherSettingsFromRuntime(themeRuntime, context.scene || { version:1,elements:[] }),
+      themeWeather,
       context.screen?.id,
       {
-        configurationChanged:menuDirty || dirty.has('scene'),
-        menuChanged:menuDirty
+        configurationChanged: menuDirty || dirty.has('scene'),
+        menuChanged: menuDirty
       }
     );
   }
 
   reset() {
     if (this.destroyed) return;
+    this.resetGeneration += 1;
     renderWinterEffect(this.stage, null);
     this.winterLayout = null;
     this.sceneElementRenderer.clear();

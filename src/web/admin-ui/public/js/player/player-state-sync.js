@@ -68,6 +68,8 @@ export function createPlayerStateSync({
   let started = false;
   let fallbackTimer = null;
   let syncPromise = null;
+  let syncEpoch = 0;
+  let needsFullSnapshot = false;
   let syncQueued = false;
   let websocketConnected = false;
   let httpFallbackReported = false;
@@ -78,6 +80,7 @@ export function createPlayerStateSync({
   let cacheStageInProgress = false;
   let cachePersistInProgress = false;
   let pendingPersist = null;
+  let preservePrevious = false;
   let lastHttpOkAt = null;
   let busyProbePromise = null;
   let busyProbeFailed = false;
@@ -90,8 +93,8 @@ export function createPlayerStateSync({
   };
 
   const telemetry = createPlayerTelemetry({
-    getRevision:() => active?.revision || '',
-    getRuntime:() => runtime
+    getRevision: () => active?.revision || '',
+    getRuntime: () => runtime
   });
   const { log, reportDiagnostic, flushLogs } = telemetry;
 
@@ -127,7 +130,7 @@ export function createPlayerStateSync({
     }
     if (reason !== 'fallback' || websocketConnected || httpFallbackReported) return;
     httpFallbackReported = true;
-    log('connection.http_fallback_ok', { websocket:'unavailable', http:'ok' });
+    log('connection.http_fallback_ok', { websocket: 'unavailable', http: 'ok' });
   }
 
   function revokePlayer() {
@@ -151,16 +154,16 @@ export function createPlayerStateSync({
     // before challenging an apparently OPEN WebSocket.
     if (websocketConnected) realtime.verifyTransport();
     busyProbePromise = fetchWithTimeout('/api/device/session', {
-      method:'GET', credentials:'include', cache:'no-store'
+      method: 'GET', credentials: 'include', cache: 'no-store'
     }, 5000, async (response) => {
       if ((response.status === 401 || response.status === 403) &&
           response.headers.get('x-mira-device-revoked') === '1') {
-        return { revoked:true };
+        return { revoked: true };
       }
       if (!response.ok) throw new Error('Player session probe failed: HTTP ' + response.status);
       const body = await response.json();
       if (body?.authorized !== true) throw new Error('Player session probe was not authorized');
-      return { revoked:false };
+      return { revoked: false };
     }).then((result) => {
       if (!isCurrent()) return;
       if (result.revoked) {
@@ -171,14 +174,14 @@ export function createPlayerStateSync({
       noteHttpFallbackSuccess(reason, false);
       if (busyProbeFailed) {
         busyProbeFailed = false;
-        log('connection.http_probe_ok', { reason, phase:'session-probe' });
+        log('connection.http_probe_ok', { reason, phase: 'session-probe' });
       }
       void flushLogs();
       // HTTP reachability is not proof that the new scene was applied.
-    }).catch((error) => {
+    }).catch ((error) => {
       if (!isCurrent() || busyProbeFailed) return;
       busyProbeFailed = true;
-      const data = diagnosticData(error, { reason, phase:'session-probe' });
+      const data = diagnosticData(error, { reason, phase: 'session-probe' });
       log('connection.http_probe_failed', data, 'warn');
       // A generic 401 can race session rotation. Never revoke or erase LKG.
     }).finally(() => {
@@ -202,7 +205,7 @@ export function createPlayerStateSync({
       fallbackTimer = null;
       if (!started) return;
       // The safety timer belongs to connectivity, not the content promise.
-      void syncNow('fallback').catch(() => undefined);
+      void syncNow('fallback').catch (() => undefined);
       scheduleFallbackPoll();
     }, delay);
   }
@@ -236,26 +239,36 @@ export function createPlayerStateSync({
     };
   }
 
-  async function persistPendingSnapshot() {
+  function cancelledSyncResult() {
+    return { ok: false, cancelled: true, unauthorized: revoked, revoked, hasContext: Boolean(active?.context) };
+  }
+
+  async function persistPendingSnapshot(isCurrent) {
     const pending = pendingPersist;
-    if (!pending || revoked) return;
+    if (!pending || !isCurrent()) return;
     cachePersistInProgress = true;
     try {
-      const result = await commitCandidateAssets(pending.record, pending.manifest);
-      if (pendingPersist === pending) pendingPersist = null;
-      if (revoked) return;
+      const result = await commitCandidateAssets(pending.record, pending.manifest, isCurrent, {
+        preservePrevious: pending.preservePrevious
+      });
+      if (!isCurrent()) return;
+      if (pendingPersist === pending) {
+        pendingPersist = null;
+        preservePrevious = false;
+      }
       onLastKnownGood?.(pending.record.context);
       if (result.cleanupError) {
-        const data = diagnosticData(result.cleanupError, { phase:'worker-commit' });
+        const data = diagnosticData(result.cleanupError, { phase: 'worker-commit' });
         log('cache.commit.degraded', data, 'warn');
         reportDiagnostic('cache.commit.degraded', data, 'warn');
       } else {
-        log('cache.commit.ready', { revision:String(pending.record.revision || '').slice(0, 80) });
+        log('cache.commit.ready', { revision: String(pending.record.revision || '').slice(0, 80) });
       }
     } catch (error) {
+      if (!isCurrent()) return;
       // Keep the visible scene and previous disk snapshot. Retry on the next
       // existing successful delta, even when that delta contains no changes.
-      const data = diagnosticData(error, { phase:'persist-local-first' });
+      const data = diagnosticData(error, { phase: 'persist-local-first' });
       log('cache.persist.failed', data, 'warn');
       reportDiagnostic('cache.persist.failed', data, 'warn');
       console.warn('MIRA-TV could not persist Local-first Player state', error);
@@ -264,30 +277,34 @@ export function createPlayerStateSync({
     }
   }
 
-  async function applyCandidate(context, metadata, changedNames, source) {
+  async function applyCandidate(context, metadata, changedNames, source, isCurrent) {
+    if (!isCurrent()) return;
     let stagedManifest;
     const stageStartedAt = performance.now();
     cacheStageInProgress = true;
-    log('cache.stage.started', { revision:String(metadata.revision || '').slice(0, 80) });
+    log('cache.stage.started', { revision: String(metadata.revision || '').slice(0, 80) });
     try {
       stagedManifest = await stageCandidateAssets(context, metadata, (error) => {
-        const data = diagnosticData(error, { phase:'stage-metadata' });
+        if (!isCurrent()) return;
+        const data = diagnosticData(error, { phase: 'stage-metadata' });
         log('cache.persist.failed', data, 'warn');
         reportDiagnostic('cache.persist.failed', data, 'warn');
-      });
+      }, isCurrent);
+      if (!isCurrent()) return;
       log('cache.stage.ready', {
-        revision:String(metadata.revision || '').slice(0, 80),
-        assets:stagedManifest.assets.length,
-        duration_ms:Math.round(performance.now()-stageStartedAt)
+        revision: String(metadata.revision || '').slice(0, 80),
+        assets: stagedManifest.assets.length,
+        duration_ms: Math.round(performance.now() - stageStartedAt)
       });
     } catch (error) {
+      if (!isCurrent()) return;
       error.miraPhase = 'critical-assets';
-      log('cache.stage.failed', diagnosticData(error, { phase:'critical-assets' }), 'warn');
+      log('cache.stage.failed', diagnosticData(error, { phase: 'critical-assets' }), 'warn');
       throw error;
     } finally {
       cacheStageInProgress = false;
     }
-    if (revoked) return;
+    if (!isCurrent()) return;
 
     try {
       await prepareAssets?.(context, changedNames);
@@ -296,15 +313,15 @@ export function createPlayerStateSync({
       throw error;
     }
 
-    if (revoked) return;
+    if (!isCurrent()) return;
 
     try {
-      await applyContext(context, changedNames, { source });
+      await applyContext(context, changedNames, { source, isCurrent });
     } catch (error) {
       error.miraPhase = 'render';
       throw error;
     }
-    if (revoked) return;
+    if (!isCurrent()) return;
 
     active = {
       schema_version: metadata.schema_version,
@@ -312,11 +329,12 @@ export function createPlayerStateSync({
       hashes: metadata.hashes,
       context
     };
+    needsFullSnapshot = false;
     updateRuntime(context);
 
-    pendingPersist = { record:lastKnownGoodRecord(), manifest:stagedManifest };
-    await persistPendingSnapshot();
-    if (revoked) return;
+    pendingPersist = { record: lastKnownGoodRecord(), manifest: stagedManifest, preservePrevious };
+    await persistPendingSnapshot(isCurrent);
+    if (!isCurrent()) return;
 
     log('state.applied', {
       source,
@@ -325,7 +343,7 @@ export function createPlayerStateSync({
     });
     void warmAssets?.(context, changedNames);
     if (source !== 'last-known-good' && changedNames.length > 0) {
-      window.dispatchEvent(new CustomEvent('mira:player-preview-request', { detail:{ reason:'state-applied' } }));
+      window.dispatchEvent(new CustomEvent('mira:player-preview-request', { detail: { reason: 'state-applied' } }));
     }
   }
 
@@ -350,23 +368,23 @@ export function createPlayerStateSync({
     return response;
   }
 
-  async function performSync(reason) {
-    if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
+  async function performSync(reason, isCurrent) {
+    if (!isCurrent()) return cancelledSyncResult();
     try {
-      const result = await fetchDelta(reason === 'reprovision');
-      if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
+      const result = await fetchDelta(needsFullSnapshot || reason === 'reprovision');
+      if (!isCurrent()) return cancelledSyncResult();
       if (result.unauthorized) {
         if (result.revoked) {
           revokePlayer();
-          return { ok:false, unauthorized:true, revoked:true, hasContext:false };
+          return { ok: false, unauthorized: true, revoked: true, hasContext: false };
         }
         // Expired sessions and transient authorization failures never erase the LKG.
         if (!active?.context) onUnauthorized?.();
         else {
-          onUnauthorized?.({ preserveContext:true });
+          onUnauthorized?.({ preserveContext: true });
           onConnectivity?.('degraded');
         }
-        return { ok:false, unauthorized:true, revoked:false, hasContext:Boolean(active?.context) };
+        return { ok: false, unauthorized: true, revoked: false, hasContext: Boolean(active?.context) };
       }
 
       lastHttpOkAt = new Date().toISOString();
@@ -380,9 +398,9 @@ export function createPlayerStateSync({
           revision: String(context?.revision || ''),
           hashes: context?.hashes || {}
         };
-        await applyCandidate(context, metadata, [...ALL_COMPONENTS], reason === 'boot' ? 'snapshot' : reason);
-        if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
-        onConnectivity?.('online');
+        await applyCandidate(context, metadata, [...ALL_COMPONENTS], reason === 'boot' ? 'snapshot' : reason, isCurrent);
+        if (!isCurrent()) return cancelledSyncResult();
+        onConnectivity?.('online', { isCurrent });
         return { ok: true, changed: true, hasContext: true };
       }
 
@@ -394,19 +412,19 @@ export function createPlayerStateSync({
       const changedNames = Object.keys(body.changed || {});
       if (body.unchanged || changedNames.length === 0) {
         if (active) active = { ...active, ...metadata };
-        await persistPendingSnapshot();
-        if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
-        onConnectivity?.('online');
+        await persistPendingSnapshot(isCurrent);
+        if (!isCurrent()) return cancelledSyncResult();
+        onConnectivity?.('online', { isCurrent });
         return { ok: true, changed: false, hasContext: Boolean(active?.context) };
       }
 
       const context = mergeDelta(active?.context, body.changed, metadata);
-      await applyCandidate(context, metadata, changedNames, reason);
-      if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
-      onConnectivity?.('online');
+      await applyCandidate(context, metadata, changedNames, reason, isCurrent);
+      if (!isCurrent()) return cancelledSyncResult();
+      onConnectivity?.('online', { isCurrent });
       return { ok: true, changed: true, hasContext: true };
     } catch (error) {
-      if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
+      if (!isCurrent()) return cancelledSyncResult();
       if (error?.name !== 'AbortError') console.warn('MIRA-TV Player synchronization failed', error);
       const phase = String(error?.miraPhase || 'player-delta');
       const data = diagnosticData(error, { reason, phase });
@@ -419,19 +437,30 @@ export function createPlayerStateSync({
   }
 
   async function syncNow(reason = 'manual') {
-    if (revoked) return { ok:false, unauthorized:true, revoked:true, hasContext:false };
+    if (revoked || !started) return cancelledSyncResult();
+    const epoch = lifecycleEpoch;
+    const isCurrent = () => started && !revoked && epoch === lifecycleEpoch;
     if (syncPromise) {
+      if (syncEpoch !== epoch) {
+        // Do not run two asset transactions concurrently or report the old
+        // lifecycle's result as the new lifecycle's successful synchronization.
+        if (reason === 'fallback' || reason === 'network-online' || reason === 'resume') probeWhileSyncBusy(reason);
+        await syncPromise;
+        return isCurrent() ? syncNow(reason) : cancelledSyncResult();
+      }
       syncQueued = true;
       if (reason === 'fallback' || reason === 'network-online' || reason === 'resume') probeWhileSyncBusy(reason);
       return syncPromise;
     }
-    syncPromise = performSync(reason).then((result) => {
+    syncEpoch = epoch;
+    syncPromise = performSync(reason, isCurrent).then((result) => {
+      if (!isCurrent()) return result;
       if (result.ok) clearSyncRetry();
       else if (!result.revoked && active?.context) scheduleSyncRetry();
       return result;
     }).finally(() => {
       syncPromise = null;
-      if (syncQueued) {
+      if (syncQueued && isCurrent()) {
         syncQueued = false;
         void syncNow('coalesced');
       }
@@ -466,13 +495,13 @@ export function createPlayerStateSync({
       websocketConnected = false;
       if (wasConnected) log('websocket.disconnected', details, 'warn');
       if (wasConnected) log('connection.snapshot', {
-        navigator_online:navigator.onLine === true,
-        visibility_state:document.visibilityState || 'unknown',
-        sw_controller:Boolean(navigator.serviceWorker?.controller),
-        cache_stage_in_progress:cacheStageInProgress,
-        cache_persist_in_progress:cachePersistInProgress,
-        sync_in_progress:Boolean(syncPromise),
-        last_http_ok_at:lastHttpOkAt
+        navigator_online: navigator.onLine === true,
+        visibility_state: document.visibilityState || 'unknown',
+        sw_controller: Boolean(navigator.serviceWorker?.controller),
+        cache_stage_in_progress: cacheStageInProgress,
+        cache_persist_in_progress: cachePersistInProgress,
+        sync_in_progress: Boolean(syncPromise),
+        last_http_ok_at: lastHttpOkAt
       });
       if (!navigator.onLine) onConnectivity?.('offline');
       // Repeated failed handshakes must not postpone an already-scheduled REST fallback.
@@ -481,53 +510,64 @@ export function createPlayerStateSync({
     }
   });
 
-  async function restoreStoredRecord(record, source) {
-    if (!record) return false;
+  async function restoreStoredRecord(record, source, isCurrent) {
+    if (!record || !isCurrent()) return false;
+    await applyContext(record.context, [...ALL_COMPONENTS], { source, isCurrent });
+    if (!isCurrent()) return false;
     active = record;
+    preservePrevious = source === 'previous-known-good';
+    // Even an unchanged server revision must repair failed durable ACTIVE.
+    if (preservePrevious) needsFullSnapshot = true;
     updateRuntime(record.context);
-    await applyContext(record.context, [...ALL_COMPONENTS], { source });
-    publishActiveAssets(record.context);
+    publishActiveAssets(record.context, isCurrent);
     onLastKnownGood?.(record.context);
-    log('state.restored', { saved:true, source });
+    log('state.restored', { saved: true, source });
     onConnectivity?.('offline');
     return true;
   }
 
   async function restoreLastKnownGood() {
+    const epoch = lifecycleEpoch;
+    const isCurrent = () => !revoked && epoch === lifecycleEpoch;
     let snapshot;
     try {
       snapshot = await loadPlayerRecoverySnapshot();
     } catch (error) {
-      const data = diagnosticData(error, { source:'indexeddb' });
+      if (!isCurrent()) return false;
+      const data = diagnosticData(error, { source: 'indexeddb' });
       log('cache.restore.failed', data, 'warn');
       // Keep direct evidence even when the persistent log store is unusable.
       reportDiagnostic('cache.restore.failed', data, 'warn');
       return false;
     }
+    if (!isCurrent()) return false;
     const current = stateFromRecord(snapshot.current);
     try {
-      if (await restoreStoredRecord(current, 'last-known-good')) return true;
+      if (await restoreStoredRecord(current, 'last-known-good', isCurrent)) return true;
     } catch (error) {
-      log('cache.restore.failed', diagnosticData(error, { source:'active' }), 'warn');
+      if (!isCurrent()) return false;
+      log('cache.restore.failed', diagnosticData(error, { source: 'active' }), 'warn');
       console.warn('MIRA-TV active Last Known Good state could not be restored', error);
     }
 
+    if (!isCurrent()) return false;
     const previous = stateFromRecord(snapshot.previous);
     try {
-      if (await restoreStoredRecord(previous, 'previous-known-good')) {
-        reportDiagnostic('state.rollback.previous', { revision:previous.revision }, 'warn');
+      if (await restoreStoredRecord(previous, 'previous-known-good', isCurrent)) {
+        reportDiagnostic('state.rollback.previous', { revision: previous.revision }, 'warn');
         return true;
       }
     } catch (error) {
-      log('cache.restore.failed', diagnosticData(error, { source:'previous' }), 'warn');
+      if (!isCurrent()) return false;
+      log('cache.restore.failed', diagnosticData(error, { source: 'previous' }), 'warn');
       console.warn('MIRA-TV previous Last Known Good state could not be restored', error);
     }
-    active = null;
+    if (isCurrent()) active = null;
     return false;
   }
 
   function start() {
-    if (started) return;
+    if (started || revoked) return;
     started = true;
     realtime.start();
     scheduleFallbackPoll();
@@ -536,9 +576,13 @@ export function createPlayerStateSync({
   }
 
   function stop() {
+    // Invalidate even a boot-time recovery read before start(). The caller
+    // resets the renderer; the next authorized start must render a full state.
+    lifecycleEpoch += 1;
+    needsFullSnapshot = true;
+    pendingPersist = null;
     if (!started && !fallbackTimer) return;
     started = false;
-    lifecycleEpoch += 1;
     busyProbeFailed = false;
     syncQueued = false;
     websocketConnected = false;
@@ -552,8 +596,9 @@ export function createPlayerStateSync({
     stop();
     active = null;
     pendingPersist = null;
-    await clearLastKnownGood().catch(() => undefined);
-    await clearAssetManifests().catch(() => undefined);
+    preservePrevious = false;
+    await clearLastKnownGood().catch (() => undefined);
+    await clearAssetManifests().catch (() => undefined);
   }
 
   function note(type, data = {}, level = 'info') {

@@ -1,6 +1,7 @@
 import express from 'express';
 import { locationInput, positiveId } from '../../contracts/input.js';
 import { menuSettingsInput } from '../../contracts/menu-settings.js';
+import { withRenderReferenceTransaction } from '../../services/render-reference-write.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
 function screenIds(rows) {
@@ -23,7 +24,7 @@ export function createLocationsRouter({ store, config, realtime }) {
   router.post('/:id/clone', async (request, response) => {
     const sourceId = positiveId(request.params.id, 'id');
     const input = locationInput(request.body);
-    const result = await store.transaction(async (tx) => {
+    const result = await withRenderReferenceTransaction(store, async (tx) => {
       const source = await tx.getLocation(sourceId);
       if (!source) throw notFound();
       const created = await tx.createLocation(input);

@@ -18,9 +18,10 @@ export function createWeatherRouter({ store, config, weatherService }) {
     const screen = await store.getScreen(id);
     if (!screen) return response.status(404).json({ error: 'Монитор не найден.' });
     const draft = await store.getScreenDraft(id);
+    const themeSettings = themeWeatherSettings(draft?.settings?.theme, draft?.scene);
     const settings = request.query.source === 'theme'
-      ? themeWeatherSettings(draft?.settings?.theme, draft?.scene)
-      : sceneWeatherSettings(draft?.scene, id);
+      ? themeSettings
+      : sceneWeatherSettings(draft?.scene, id, themeSettings);
     if (!settings?.enabled || !hasWeatherCoordinates(settings)) {
       return response.status(204).end();
     }

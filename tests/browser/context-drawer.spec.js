@@ -15,16 +15,16 @@ test('Dashboard static first paint never reserves rail or submenu columns before
   await login(page);
 
   await page.route('**/app.js', async (route) => {
-    await route.fulfill({ status:200, contentType:'application/javascript; charset=utf-8', body:'' });
+    await route.fulfill({ status: 200, contentType: 'application/javascript; charset=utf-8', body: '' });
   });
-  await page.reload({ waitUntil:'domcontentloaded' });
+  await page.reload({ waitUntil: 'domcontentloaded' });
 
   await expect(page.locator('.ui-rail')).toHaveCount(0);
   await expect(page.locator('.ui-context')).toHaveCount(0);
 
   const geometry = await page.locator('.app-content').evaluate((node) => {
     const box = node.getBoundingClientRect();
-    return { x:box.x, width:box.width, viewport:window.innerWidth };
+    return { x: box.x, width: box.width, viewport: window.innerWidth };
   });
   expect(geometry.x).toBeLessThanOrEqual(1);
   expect(Math.abs(geometry.width - geometry.viewport)).toBeLessThanOrEqual(1);
@@ -42,7 +42,7 @@ test('desktop context navigation is integrated into the floating top bar', async
 
   const hydratedGeometry = await page.evaluate(() => {
     const content = document.querySelector('.app-content')?.getBoundingClientRect();
-    return content ? { x:content.x, width:content.width, viewport:window.innerWidth } : null;
+    return content ? { x: content.x, width: content.width, viewport: window.innerWidth } : null;
   });
   expect(hydratedGeometry).not.toBeNull();
   expect(hydratedGeometry.x).toBeLessThanOrEqual(1);
@@ -54,11 +54,11 @@ test('desktop context navigation is integrated into the floating top bar', async
   await expect(context).toBeHidden();
   await monitors.hover();
   await expect(monitors.locator('.app-header-dropdown')).toBeVisible();
-  await expect(monitors.getByRole('menuitem', { name:'Мониторы' })).toBeVisible();
-  await expect(monitors.getByRole('menuitem', { name:'Торговые точки' })).toBeVisible();
-  await expect(monitors.getByRole('menuitem', { name:'Подключить ТВ' })).toBeVisible();
+  await expect(monitors.getByRole('menuitem', { name: 'Мониторы' })).toBeVisible();
+  await expect(monitors.getByRole('menuitem', { name: 'Торговые точки' })).toBeVisible();
+  await expect(monitors.getByRole('menuitem', { name: 'Подключить ТВ' })).toBeVisible();
 
-  await monitors.getByRole('menuitem', { name:'Торговые точки' }).click();
+  await monitors.getByRole('menuitem', { name: 'Торговые точки' }).click();
   await expect(page).toHaveURL(/\/locations$/);
   await expect(context).toBeHidden();
 
@@ -68,8 +68,8 @@ test('desktop context navigation is integrated into the floating top bar', async
   await expect(context).toBeHidden();
   await settings.hover();
   await expect(settings.locator('.app-header-dropdown')).toBeVisible();
-  await expect(settings.getByRole('menuitem', { name:'Журнал событий' })).toBeVisible();
-  await expect(settings.getByRole('menuitem', { name:'Профиль' })).toBeVisible();
+  await expect(settings.getByRole('menuitem', { name: 'Журнал событий' })).toBeVisible();
+  await expect(settings.getByRole('menuitem', { name: 'Профиль' })).toBeVisible();
 
   await page.locator('.app-header-home').click();
   await expect(page).toHaveURL(/\/$/);

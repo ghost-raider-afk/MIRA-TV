@@ -6,11 +6,12 @@ const exists = async (path) => access(path).then(() => true, () => false);
 const regexEscape = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
 test('MIRA-TV owns the repository, runtime and installer namespace', async () => {
-  const [pkg, env, compose, installer] = await Promise.all([
+  const [pkg, env, compose, installer, player] = await Promise.all([
     readFile('package.json', 'utf8'),
     readFile('.env.example', 'utf8'),
     readFile('compose.yaml', 'utf8'),
-    readFile('mira-tv.sh', 'utf8')
+    readFile('mira-tv.sh', 'utf8'),
+    readFile('src/web/admin-ui/public/js/player/player.js', 'utf8')
   ]);
   const meta = JSON.parse(pkg);
   const version = meta.version;
@@ -19,6 +20,7 @@ test('MIRA-TV owns the repository, runtime and installer namespace', async () =>
   assert.equal(meta.name, 'mira-tv');
   assert.match(version, /^\d+\.\d+\.\d+$/);
   assert.equal(meta.miraVersion, version);
+  assert.equal(player.match(/const PLAYER_BUILD_VERSION = '([^']+)'/)?.[1], version);
   assert.match(env, new RegExp(`^MIRA_TV_VERSION=${escapedVersion}$`, 'm'));
   assert.match(env, /^MIRA_TV_DOMAIN=$/m);
   assert.match(env, /^MIRA_TV_ACME_EMAIL=$/m);

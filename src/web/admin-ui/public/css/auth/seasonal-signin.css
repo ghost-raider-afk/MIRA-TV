@@ -1,0 +1,67 @@
+/* Loaded only for the enabled sign-in decoration. The existing card is reused. */
+body.signin-seasonal {
+  background: #11182d;
+  isolation: isolate;
+}
+.signin-seasonal .signin-layout {
+  position: relative;
+  z-index: 1;
+}
+.seasonal-signin {
+  position: relative;
+  width: min(100%, 280px);
+  aspect-ratio: 4 / 5;
+  margin: 0 auto 20px;
+}
+.seasonal-signin__sky {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 0;
+}
+.seasonal-signin__canvas {
+  display: block;
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  transform-origin: 0 0;
+}
+.signin-seasonal-intro .seasonal-signin__canvas {
+  position: fixed;
+  inset: auto;
+  z-index: 2;
+}
+.signin-seasonal-intro .signin-card {
+  visibility: hidden;
+  opacity: 0;
+  transform: translateY(calc(100vh + 100%));
+}
+.signin-seasonal-transition .seasonal-signin__canvas {
+  transition: transform 1.8s cubic-bezier(.22, 1, .36, 1);
+}
+.signin-seasonal-transition .signin-card {
+  visibility: visible;
+  opacity: 1;
+  transform: translateY(0);
+  transition: transform 1.8s cubic-bezier(.22, 1, .36, 1), opacity 1.8s ease;
+}
+.seasonal-signin__skip {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 3;
+  padding: 8px 12px;
+  border: 1px solid #53617b;
+  border-radius: 6px;
+  background: #172137;
+  color: #e5e9f4;
+  cursor: pointer;
+}
+.seasonal-signin__skip:focus-visible {
+  outline: 2px solid #ffe7ab;
+  outline-offset: 3px;
+}

@@ -8,51 +8,51 @@ import {
 
 function product(updatedAt = '2026-10-17T10:00:00.000Z') {
   return {
-    id:1,
-    name:'Пиво',
-    producer:'Завод',
-    address:'Адрес',
-    characteristics:'светлое',
-    strength:'4,5%',
-    price_primary:'200',
-    price_secondary:'300',
-    alcoholic:true,
-    beverage_color:'light',
-    filtration:'filtered',
-    active:true,
-    updated_at:updatedAt
+    id: 1,
+    name: 'Пиво',
+    producer: 'Завод',
+    address: 'Адрес',
+    characteristics: 'светлое',
+    strength: '4,5%',
+    price_primary: '200',
+    price_secondary: '300',
+    alcoholic: true,
+    beverage_color: 'light',
+    filtration: 'filtered',
+    active: true,
+    updated_at: updatedAt
   };
 }
 
 function proposal(overrides = {}) {
   return {
-    id:10,
-    manager_username:'manager',
-    entity_type:'product',
-    entity_id:1,
-    base_updated_at:'2026-10-17T10:00:00.000Z',
-    base_payload:{ name:'Пиво', price_primary:'200' },
-    proposed_payload:{
-      name:'Пиво',
-      producer:'Завод',
-      address:'Адрес',
-      characteristics:'светлое',
-      strength:'4,5%',
-      price_primary:'220',
-      price_secondary:'330',
-      alcoholic:true,
-      beverage_color:'light',
-      filtration:'filtered',
-      active:true
+    id: 10,
+    manager_username: 'manager',
+    entity_type: 'product',
+    entity_id: 1,
+    base_updated_at: '2026-10-17T10:00:00.000Z',
+    base_payload: { name: 'Пиво', price_primary: '200' },
+    proposed_payload: {
+      name: 'Пиво',
+      producer: 'Завод',
+      address: 'Адрес',
+      characteristics: 'светлое',
+      strength: '4,5%',
+      price_primary: '220',
+      price_secondary: '330',
+      alcoholic: true,
+      beverage_color: 'light',
+      filtration: 'filtered',
+      active: true
     },
-    status:'pending',
-    review_comment:'',
+    status: 'pending',
+    review_comment: '',
     ...overrides
   };
 }
 
 function reviewStore({ current = product(), currentProposal = proposal() } = {}) {
-  const calls = { updates:0, resolves:[], locks:[] };
+  const calls = { updates: 0, resolves: [], locks: [], revisions: [] };
   const store = {
     calls,
     current,
@@ -60,15 +60,26 @@ function reviewStore({ current = product(), currentProposal = proposal() } = {})
     async transaction(run) { return run(this); },
     async getCatalogProposalForUpdate() { return this.currentProposal; },
     async getProduct() { return this.current; },
-    async getProductForUpdate() { calls.locks.push('product'); return this.current; },
+    async getProductForUpdate() {
+      calls.locks.push('product');
+      return this.current;
+    },
     async getPackaging() { return null; },
-    async getPackagingForUpdate() { calls.locks.push('packaging'); return null; },
+    async getPackagingForUpdate() {
+      calls.locks.push('packaging');
+      return null;
+    },
     async updateProduct(id, payload) {
       calls.updates += 1;
-      this.current = { ...this.current, ...payload, id, updated_at:'2026-10-17T10:05:00.000Z' };
+      this.current = { ...this.current, ...payload, id, updated_at: '2026-10-17T10:05:00.000Z' };
       return this.current;
     },
     async updatePackaging() { throw new Error('unexpected packaging update'); },
+    async screensUsingCatalog() { return [{ screen_id: 7 }]; },
+    async markScreenRenderChanged(ids, components, reason, actor) {
+      calls.revisions.push({ ids, components, reason, actor });
+      return [{ screen_id: 7, revision: 2 }];
+    },
     async resolveCatalogProposal(id, resolution) {
       calls.resolves.push({ id, ...resolution });
       this.currentProposal = { ...this.currentProposal, ...resolution };
@@ -86,15 +97,15 @@ test('manager proposal snapshots current catalog and normalises proposed product
     async getPackaging() { return null; },
     async createCatalogProposal(input) {
       created = input;
-      return { id:10, status:'pending', ...input };
+      return { id: 10, status: 'pending', ...input };
     }
   };
 
   const result = await createCatalogChangeProposal(store, {
-    managerUsername:'manager',
-    entityType:'product',
-    entityId:1,
-    proposedPayload:{ ...current, price_primary:'220' }
+    managerUsername: 'manager',
+    entityType: 'product',
+    entityId: 1,
+    proposedPayload: { ...current, price_primary: '220' }
   });
 
   assert.equal(result.status, 'pending');
@@ -108,10 +119,10 @@ test('manager proposal snapshots current catalog and normalises proposed product
 test('administrator approval applies proposal through existing catalog update then marks it approved', async () => {
   const store = reviewStore();
   const result = await reviewCatalogChangeProposal(store, {
-    proposalId:10,
-    decision:'approve',
-    reviewerUsername:'admin',
-    reviewComment:'Принято'
+    proposalId: 10,
+    decision: 'approve',
+    reviewerUsername: 'admin',
+    reviewComment: 'Принято'
   });
 
   assert.equal(result.kind, 'approved');
@@ -119,21 +130,23 @@ test('administrator approval applies proposal through existing catalog update th
   assert.deepEqual(store.calls.locks, ['product']);
   assert.equal(result.entity.price_primary, '220');
   assert.equal(result.entity.price_secondary, '330');
+  assert.deepEqual(result.revisions, [{ screen_id: 7, revision: 2 }]);
+  assert.deepEqual(store.calls.revisions, [{ ids: [7], components: ['menu'], reason: 'catalog.proposal.approved', actor: 'admin' }]);
   assert.deepEqual(store.calls.resolves[0], {
-    id:10,
-    status:'approved',
-    reviewerUsername:'admin',
-    reviewComment:'Принято'
+    id: 10,
+    status: 'approved',
+    reviewerUsername: 'admin',
+    reviewComment: 'Принято'
   });
 });
 
 test('administrator rejection never changes production catalog', async () => {
   const store = reviewStore();
   const result = await reviewCatalogChangeProposal(store, {
-    proposalId:10,
-    decision:'reject',
-    reviewerUsername:'admin',
-    reviewComment:'Не менять цену'
+    proposalId: 10,
+    decision: 'reject',
+    reviewerUsername: 'admin',
+    reviewComment: 'Не менять цену'
   });
 
   assert.equal(result.kind, 'rejected');
@@ -142,30 +155,30 @@ test('administrator rejection never changes production catalog', async () => {
 });
 
 test('workflow requests cannot be changed through legacy catalog approval actions', async () => {
-  for (const decision of ['approve','reject','rework']) {
-    const store = reviewStore({ currentProposal:proposal({
-      entity_type:'request', entity_id:null, request_type:'price_change',
-      items:[{key:1,product_id:1,property:'price_primary',before:'200',value:'220'}]
+  for (const decision of ['approve', 'reject', 'rework']) {
+    const store = reviewStore({ currentProposal: proposal({
+      entity_type: 'request', entity_id: null, request_type: 'price_change',
+      items: [{ key: 1, product_id: 1, property: 'price_primary', before: '200', value: '220' }]
     }) });
     await assert.rejects(
       reviewCatalogChangeProposal(store, {
-        proposalId:10,decision,reviewerUsername:'admin',reviewComment:'Некорректное действие'
+        proposalId: 10, decision, reviewerUsername: 'admin', reviewComment: 'Некорректное действие'
       }),
       (error) => error.status === 400 && /пресета/.test(error.message)
     );
-    assert.equal(store.calls.updates,0);
-    assert.deepEqual(store.calls.locks,[]);
-    assert.deepEqual(store.calls.resolves,[]);
-    assert.equal(store.currentProposal.status,'pending');
+    assert.equal(store.calls.updates, 0);
+    assert.deepEqual(store.calls.locks, []);
+    assert.deepEqual(store.calls.resolves, []);
+    assert.equal(store.currentProposal.status, 'pending');
   }
 });
 
 test('stale proposal becomes conflict and cannot overwrite a newer catalog value', async () => {
-  const store = reviewStore({ current:product('2026-10-17T10:02:00.000Z') });
+  const store = reviewStore({ current: product('2026-10-17T10:02:00.000Z') });
   const result = await reviewCatalogChangeProposal(store, {
-    proposalId:10,
-    decision:'approve',
-    reviewerUsername:'admin'
+    proposalId: 10,
+    decision: 'approve',
+    reviewerUsername: 'admin'
   });
 
   assert.equal(result.kind, 'conflict');
@@ -175,9 +188,9 @@ test('stale proposal becomes conflict and cannot overwrite a newer catalog value
 });
 
 test('catalog edit in the same millisecond conflicts instead of overwriting the newer price', async () => {
-  const store = reviewStore({ current:{ ...product(), price_primary:'205' } });
+  const store = reviewStore({ current: { ...product(), price_primary: '205' } });
   const result = await reviewCatalogChangeProposal(store, {
-    proposalId:10, decision:'approve', reviewerUsername:'admin'
+    proposalId: 10, decision: 'approve', reviewerUsername: 'admin'
   });
   assert.equal(result.kind, 'conflict');
   assert.deepEqual(store.calls.locks, ['product']);
@@ -186,7 +199,7 @@ test('catalog edit in the same millisecond conflicts instead of overwriting the 
 });
 
 test('PostgreSQL JSONB snapshots stay intact after decoding instead of becoming empty proposals', () => {
-  const payload = { name:'Пиво', price_primary:'200', active:true };
+  const payload = { name: 'Пиво', price_primary: '200', active: true };
   assert.deepEqual(jsonValue(payload, {}), payload);
   assert.deepEqual(jsonValue(JSON.stringify(payload), {}), payload);
   assert.deepEqual(jsonValue([payload], []), [payload]);
@@ -194,18 +207,18 @@ test('PostgreSQL JSONB snapshots stay intact after decoding instead of becoming 
 });
 
 test('message cards resolve without updating catalog values', async () => {
-  const store=reviewStore({ currentProposal:proposal({
-    entity_type:'message', entity_id:null, base_updated_at:null,
-    base_payload:{}, proposed_payload:{}, title:'Проверить ТВ',
-    description:'В торговой точке не совпадает название'
+  const store = reviewStore({ currentProposal: proposal({
+    entity_type: 'message', entity_id: null, base_updated_at: null,
+    base_payload: {}, proposed_payload: {}, title: 'Проверить ТВ',
+    description: 'В торговой точке не совпадает название'
   }) });
-  const result=await reviewCatalogChangeProposal(store,{
-    proposalId:10, decision:'approve', reviewerUsername:'admin', reviewComment:'Исправили'
+  const result = await reviewCatalogChangeProposal(store, {
+    proposalId: 10, decision: 'approve', reviewerUsername: 'admin', reviewComment: 'Исправили'
   });
-  assert.equal(result.kind,'handled');
-  assert.equal(result.proposal.status,'resolved');
-  assert.equal(store.calls.updates,0);
-  assert.deepEqual(store.calls.locks,[]);
+  assert.equal(result.kind, 'handled');
+  assert.equal(result.proposal.status, 'resolved');
+  assert.equal(store.calls.updates, 0);
+  assert.deepEqual(store.calls.locks, []);
 });
 
 // Card listing must bind every SQL parameter; otherwise scope/status filters silently fail.
@@ -213,13 +226,16 @@ test('card listing scopes manager, status and type with SQL parameters', async (
   let statement;
   const { createCatalogProposalsRepository } = await import('../src/db/catalog-proposals.js');
   const repository = createCatalogProposalsRepository({
-    async query(sql, args) { statement = { sql, args }; return { rows:[] }; }
+    async query(sql, args) {
+      statement = { sql, args };
+      return { rows: [] };
+    }
   });
   assert.deepEqual(await repository.listCatalogProposals({
-    managerUsername:'manager', status:'pending', entityType:'message'
+    managerUsername: 'manager', status: 'pending', entityType: 'message'
   }), []);
   assert.match(statement.sql, /p\.manager_username = \$1/);
   assert.match(statement.sql, /p\.status = \$2/);
   assert.match(statement.sql, /p\.entity_type = \$3/);
-  assert.deepEqual(statement.args, ['manager','pending','message']);
+  assert.deepEqual(statement.args, ['manager', 'pending', 'message']);
 });

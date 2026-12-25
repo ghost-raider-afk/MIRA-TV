@@ -17,12 +17,12 @@ test('legacy migrated objects are removed while current scene elements stay inta
   const scene = {
     version: 1,
     elements: [
-      { id:'legacy-brand', type:'text' },
-      { id:'legacy-entity', type:'image' },
-      { id:'legacy-weather', type:'weather' },
-      { id:'legacy-announcement', type:'text' },
-      { id:'user-text', type:'text' },
-      { id:'user-logo', type:'logo' }
+      { id: 'legacy-brand', type: 'text' },
+      { id: 'legacy-entity', type: 'image' },
+      { id: 'legacy-weather', type: 'weather' },
+      { id: 'legacy-announcement', type: 'text' },
+      { id: 'user-text', type: 'text' },
+      { id: 'user-logo', type: 'logo' }
     ]
   };
   await pool.query('INSERT INTO screen_drafts (screen_id, scene_json) VALUES ($1, $2)', [1, JSON.stringify(scene)]);

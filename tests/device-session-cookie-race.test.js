@@ -5,11 +5,11 @@ import express from 'express';
 import { createDevicePublicRouter } from '../src/api/device/public-routes.js';
 
 const config = Object.freeze({
-  deviceActivationMaxAttempts:10,
-  deviceActivationWindowMinutes:15,
-  deviceActivationLimiterMaxEntries:1000,
-  deviceSessionTtlDays:30,
-  secureCookies:false
+  deviceActivationMaxAttempts: 10,
+  deviceActivationWindowMinutes: 15,
+  deviceActivationLimiterMaxEntries: 1000,
+  deviceSessionTtlDays: 30,
+  secureCookies: false
 });
 
 async function withSessionEndpoint(revoked, callback) {
@@ -27,7 +27,7 @@ async function withSessionEndpoint(revoked, callback) {
   try {
     const address = server.address();
     return await callback(async (cookie) => fetch(`http://127.0.0.1:${address.port}/api/device/session`, {
-      headers:{ cookie }
+      headers: { cookie }
     }));
   } finally {
     await new Promise((resolve) => server.close(resolve));
@@ -41,7 +41,7 @@ test('rotated predecessor 401 cannot erase a newer HttpOnly TV session cookie', 
     assert.equal(response.headers.get('x-mira-device-revoked'), null);
     assert.equal(response.headers.get('set-cookie'), null,
       'a delayed response to the old cookie must not expire the new cookie');
-    assert.deepEqual(await response.json(), { authorized:false });
+    assert.deepEqual(await response.json(), { authorized: false });
   });
 });
 

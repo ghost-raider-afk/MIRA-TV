@@ -119,7 +119,7 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
     const measuredAt = measurePing ? new Date().toISOString() : null;
     response.json(bindings.map((binding) => {
       const presence = realtime?.presenceForScreen(binding.screen_id)
-        || { online:false, connections:0, connected_at:null, realtime_last_seen_at:null };
+        || { online: false, connections: 0, connected_at: null, realtime_last_seen_at: null };
       const preview = realtime?.screenPreviewMeta(binding.screen_id);
       const measuredPing = measurePing ? pingResults.get(Number(binding.screen_id)) : null;
       const online = presence.online === true;
@@ -129,8 +129,8 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
         realtime_connections: presence.connections || 0,
         realtime_connected_at: presence.connected_at || null,
         realtime_last_seen_at: presence.realtime_last_seen_at || null,
-        preview_available:Boolean(preview),
-        preview_updated_at:preview?.updated_at || null,
+        preview_available: Boolean(preview),
+        preview_updated_at: preview?.updated_at || null,
         ping_ms: measurePing && Number.isFinite(measuredPing) ? measuredPing : null,
         ping_measured_at: measuredAt,
         player_diagnostic: diagnosticByDevice.get(Number(binding.device_id)) || null,
@@ -143,30 +143,30 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
     const screenId = positiveId(request.params.screenId, 'screen_id');
     const hours = Number(request.query.hours ?? 24);
     if (![24, 168, 720].includes(hours)) {
-      return response.status(400).json({ error:'Допустимый период журнала: 24 часа, 7 или 30 дней.' });
+      return response.status(400).json({ error: 'Допустимый период журнала: 24 часа, 7 или 30 дней.' });
     }
     const cursor = request.query.cursor ?? '';
     if (typeof cursor !== 'string' || cursor.length > 512) {
-      return response.status(400).json({ error:'Некорректный указатель журнала связи.' });
+      return response.status(400).json({ error: 'Некорректный указатель журнала связи.' });
     }
     const binding = await store.getActiveDeviceBindingByScreen(screenId);
     if (!binding) throw notFound('Телевизор не подключён к этому монитору.');
     const since = new Date(Date.now() - hours * 3_600_000).toISOString();
     const history = await store.getDeviceConnectionHistory(binding.device_id, { since, cursor });
     const presence = realtime?.presenceForScreen(screenId)
-      || { online:false, connections:0, connected_at:null, realtime_last_seen_at:null };
+      || { online: false, connections: 0, connected_at: null, realtime_last_seen_at: null };
     const measurePing = request.query.measure_ping === '1' && presence.online === true;
     const ping = measurePing ? await realtime?.pingScreen(screenId) : null;
     response.setHeader('Cache-Control', 'private, no-store');
     return response.json({
-      screen_id:screenId,
-      device_id:binding.device_id,
-      online:presence.online === true,
-      connections:presence.connections || 0,
-      connected_at:presence.connected_at || null,
-      last_seen_at:presence.realtime_last_seen_at || binding.session_last_seen_at || null,
-      ping_ms:measurePing && Number.isFinite(ping) ? ping : null,
-      ping_measured:measurePing,
+      screen_id: screenId,
+      device_id: binding.device_id,
+      online: presence.online === true,
+      connections: presence.connections || 0,
+      connected_at: presence.connected_at || null,
+      last_seen_at: presence.realtime_last_seen_at || binding.session_last_seen_at || null,
+      ping_ms: measurePing && Number.isFinite(ping) ? ping : null,
+      ping_measured: measurePing,
       since,
       hours,
       ...history
@@ -176,7 +176,7 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
   router.get('/self-test', async (request, response) => {
     const hours = Number(request.query.hours ?? 168);
     if (![24, 168, 720].includes(hours)) {
-      return response.status(400).json({ error:'Допустимый период self-test: 24 часа, 7 или 30 дней.' });
+      return response.status(400).json({ error: 'Допустимый период self-test: 24 часа, 7 или 30 дней.' });
     }
     const until = new Date();
     const since = new Date(until.getTime() - hours * 3600000);
@@ -193,22 +193,22 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
         const binding = bindings[at];
         try {
           const snapshot = await store.getDeviceSelfTestEvents(binding.device_id, {
-            since: since.toISOString(), until: until.toISOString(), limit:2000
+            since: since.toISOString(), until: until.toISOString(), limit: 2000
           });
           units[at] = {
             binding, ...snapshot,
-            online:realtime?.presenceForScreen(binding.screen_id)?.online === true
+            online: realtime?.presenceForScreen(binding.screen_id)?.online === true
           };
         } catch {
-          units[at] = { binding, events:[], truncated:true, error:'Не удалось получить журнал ТВ из PostgreSQL.' };
+          units[at] = { binding, events: [], truncated: true, error: 'Не удалось получить журнал ТВ из PostgreSQL.' };
         }
       }
     }
-    await Promise.all(Array.from({ length:Math.min(4,bindings.length) },worker));
+    await Promise.all(Array.from({ length: Math.min(4, bindings.length) }, worker));
     const text = buildFleetSelfTest({
-      units, since:since.toISOString(), until:until.toISOString(),
-      generatedAt:until.toISOString(), timeZone:settings.timezone,
-      appVersion:config?.appVersion || ''
+      units, since: since.toISOString(), until: until.toISOString(),
+      generatedAt: until.toISOString(), timeZone: settings.timezone,
+      appVersion: config?.appVersion || ''
     });
     const filename = `mira-tv-self-test-all-tv-${until.toISOString().slice(0,10)}.txt`;
     response.setHeader('Cache-Control', 'private, no-store');
@@ -243,10 +243,10 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
       message: `Запрошена полная синхронизация TV Player «${screen.name}» без повторной регистрации.`
     });
     return response.status(202).json({
-      screen_id:screenId,
-      revision:revision.revision,
-      command_id:commandId,
-      status:dispatched.delivered ? 'delivered' : 'pending'
+      screen_id: screenId,
+      revision: revision.revision,
+      command_id: commandId,
+      status: dispatched.delivered ? 'delivered' : 'pending'
     });
   });
 
@@ -258,7 +258,7 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
     if (!binding) throw notFound('Телевизор не подключён к этому монитору.');
     const status = realtime?.reprovisionStatus?.(screenId, commandId) || null;
     if (!status) throw notFound('Команда синхронизации ТВ не найдена или уже истекла.');
-    return response.json({ screen_id:screenId, ...status });
+    return response.json({ screen_id: screenId, ...status });
   });
 
   router.post('/bindings/:screenId/preview', async (request, response) => {
@@ -268,9 +268,9 @@ export function createDeviceAdminRouter({ store, realtime, config }) {
     const delivered = Number(realtime?.requestScreenPreview?.(screenId) || 0);
     if (delivered < 1) throw conflict('TV Player сейчас офлайн. Скриншот не запрошен.');
     return response.status(202).json({
-      screen_id:screenId,
-      status:'requested',
-      delivered_connections:delivered
+      screen_id: screenId,
+      status: 'requested',
+      delivered_connections: delivered
     });
   });
 

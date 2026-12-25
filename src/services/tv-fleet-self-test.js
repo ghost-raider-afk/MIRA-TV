@@ -1,8 +1,8 @@
 import { buildConnectionSelfTest, validatedReportTimeZone, workHourWindows } from './tv-connection-self-test.js';
 
 const CACHE_FAILURES = new Set([
-  'cache.stage.failed','cache.commit.degraded','cache.persist.failed',
-  'cache.restore.failed','state.rollback.previous','asset.preload.degraded'
+  'cache.stage.failed', 'cache.commit.degraded', 'cache.persist.failed',
+  'cache.restore.failed', 'state.rollback.previous', 'asset.preload.degraded'
 ]);
 const CORRELATION_MS = 5 * 60_000;
 const CROSS_SCREEN_WINDOW_MS = 2 * 60_000;
@@ -12,8 +12,8 @@ function inWindows(ms, windows) {
 }
 function formatLocal(ms, timeZone) {
   return new Intl.DateTimeFormat('ru-RU', {
-    timeZone, day:'2-digit', month:'2-digit', year:'numeric',
-    hour:'2-digit', minute:'2-digit', second:'2-digit', hourCycle:'h23'
+    timeZone, day: '2-digit', month: '2-digit', year: 'numeric',
+    hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23'
   }).format(new Date(ms));
 }
 function safeLabel(value) {
@@ -22,7 +22,7 @@ function safeLabel(value) {
 function cacheFailure(event) {
   return CACHE_FAILURES.has(event.event_type) ||
     (event.event_type === 'sync.failed' &&
-      ['critical-assets','prepare-assets','storage','cache'].includes(event.metadata?.phase));
+      ['critical-assets', 'prepare-assets', 'storage', 'cache'].includes(event.metadata?.phase));
 }
 function eventMs(event) {
   const recv = Date.parse(event.server_received_at);
@@ -37,8 +37,8 @@ function eventMs(event) {
 export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, generatedAt }) {
   const zone = validatedReportTimeZone(timeZone);
   const windows = workHourWindows(since, until, zone);
-  const all = [...units].sort((a,b) =>
-    String(a.binding?.location_name || '').localeCompare(String(b.binding?.location_name || ''),'ru') ||
+  const all = [...units].sort((a, b) =>
+    String(a.binding?.location_name || '').localeCompare(String(b.binding?.location_name || ''), 'ru') ||
     Number(a.binding?.location_number || 0) - Number(b.binding?.location_number || 0));
   const offline = [];
   const cacheCases = [];
@@ -49,13 +49,13 @@ export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, 
     if (unit.truncated || unit.error) incomplete += 1;
     const relevant = (unit.events || []).filter((e) => {
       const ms = eventMs(e);
-      return Number.isFinite(ms) && inWindows(ms,windows);
+      return Number.isFinite(ms) && inWindows(ms, windows);
     });
     records += relevant.length;
     const serverEdges = (unit.events || []).filter((e) =>
       String(e.boot_id || '').startsWith('server-') &&
       (e.event_type === 'connection.online' || e.event_type === 'connection.offline')
-    ).sort((a,b) => eventMs(a) - eventMs(b));
+    ).sort((a, b) => eventMs(a) - eventMs(b));
     // Include a server outage that started before 10:00 and is still active
     // when the trading day begins. The 10:00 boundary becomes its impact time.
     const failures = (unit.events || []).filter(cacheFailure);
@@ -67,44 +67,44 @@ export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, 
         if (down) impacted.push([down, null]);
         down = edge;
       } else if (down) {
-        impacted.push([down,edge]);
+        impacted.push([down, edge]);
         down = null;
       }
     }
-    if (down) impacted.push([down,null]);
+    if (down) impacted.push([down, null]);
     for (const [outage, recovery] of impacted) {
       const start = eventMs(outage);
       const finish = recovery ? eventMs(recovery) : Date.parse(until);
       if (!Number.isFinite(start) || !Number.isFinite(finish) || finish <= start) continue;
-      const window = windows.find(([from,to]) => Math.max(start,from) < Math.min(finish,to));
+      const window = windows.find(([from, to]) => Math.max(start, from) < Math.min(finish, to));
       if (!window) continue;
-      const at = Math.max(start,window[0]);
+      const at = Math.max(start, window[0]);
       offline.push({
-        deviceId:Number(unit.binding.device_id),
-        screenId:Number(unit.binding.screen_id),
-        point:String(unit.binding.location_name || ''),
+        deviceId: Number(unit.binding.device_id),
+        screenId: Number(unit.binding.screen_id),
+        point: String(unit.binding.location_name || ''),
         at
       });
-      const nearby = failures.filter((e) => Math.abs(eventMs(e)-start) <= CORRELATION_MS ||
-        Math.abs(eventMs(e)-at) <= CORRELATION_MS);
+      const nearby = failures.filter((e) => Math.abs(eventMs(e) - start) <= CORRELATION_MS ||
+        Math.abs(eventMs(e) - at) <= CORRELATION_MS);
       if (nearby.length) cacheCases.push({
-        unit,at, events:nearby
+        unit, at, events: nearby
       });
     }
   }
 
   const correlated = [], used = new Set();
-  offline.sort((a,b)=>a.at-b.at);
-  for (let i=0;i<offline.length;i++) {
+  offline.sort((a, b) => a.at - b.at);
+  for (let i = 0; i < offline.length; i++) {
     if (used.has(i)) continue;
-    const batch = offline.filter((event,j) => {
-      if (used.has(j) || event.at < offline[i].at || event.at-offline[i].at > CROSS_SCREEN_WINDOW_MS) return false;
+    const batch = offline.filter((event, j) => {
+      if (used.has(j) || event.at < offline[i].at || event.at - offline[i].at > CROSS_SCREEN_WINDOW_MS) return false;
       used.add(j);
       return true;
     });
-    const screens = new Set(batch.map(x=>x.screenId));
+    const screens = new Set(batch.map(x => x.screenId));
     if (screens.size > 1) correlated.push({
-      time:batch[0].at, count:screens.size, locations:new Set(batch.map(x=>x.point))
+      time: batch[0].at, count: screens.size, locations: new Set(batch.map(x => x.point))
     });
   }
 
@@ -128,7 +128,7 @@ export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, 
   if (!correlated.length) {
     output.push('Синхронных отключений нескольких ТВ в доступных серверных событиях не обнаружено.');
   }
-  for(const entry of correlated) {
+  for (const entry of correlated) {
     output.push(
       `- ${formatLocal(entry.time,zone)} | ТВ: ${entry.count} | точек: ${entry.locations.size}`,
       entry.locations.size > 1
@@ -136,11 +136,11 @@ export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, 
         : '  Гипотеза: общий сегмент сети точки, локальный роутер или сервер. Причина не доказана.'
     );
   }
-  output.push('', 'ПРОВЕРКА ГИПОТЕЗЫ О ЛОКАЛЬНОМ КЭШЕ',`Совпадений сбоя Local-first с разрывом WebSocket (±5 минут): ${cacheCases.length}`);
+  output.push('', 'ПРОВЕРКА ГИПОТЕЗЫ О ЛОКАЛЬНОМ КЭШЕ', `Совпадений сбоя Local-first с разрывом WebSocket (±5 минут): ${cacheCases.length}`);
   if (!cacheCases.length) {
     output.push('Прямых зарегистрированных совпадений нет. Это НЕ исключает сбой кэша, особенно при отсутствии локальных логов ТВ.');
   }
-  for(const entry of cacheCases) {
+  for (const entry of cacheCases) {
     output.push(`- ${formatLocal(entry.at,zone)} | ${safeLabel(entry.unit.binding.location_name)} / ${safeLabel(entry.unit.binding.screen_name)} | ${entry.events.map(e=>safeLabel(e.event_type)).join(', ')}`);
   }
   output.push(
@@ -162,17 +162,17 @@ export function buildFleetSelfTest({ units, since, until, timeZone, appVersion, 
       unit.error ? `ОШИБКА ЧТЕНИЯ ЛОГОВ: ${safeLabel(unit.error)}` : '',
       buildConnectionSelfTest({
         screen: {
-          id:unit.binding.screen_id,
-          name:unit.binding.screen_name,
-          location_name:unit.binding.location_name
+          id: unit.binding.screen_id,
+          name: unit.binding.screen_name,
+          location_name: unit.binding.location_name
         },
-        binding:unit.binding,
-        events:unit.events || [],
-        since,until,timeZone:zone,generatedAt,
-        appVersion,online:unit.online === true,truncated:unit.truncated || Boolean(unit.error)
+        binding: unit.binding,
+        events: unit.events || [],
+        since, until, timeZone: zone, generatedAt,
+        appVersion, online: unit.online === true, truncated: unit.truncated || Boolean(unit.error)
       })
     );
   }
   output.push('END FLEET SELF-TEST');
-  return output.join('\r\n')+'\r\n';
+  return output.join('\r\n') + '\r\n';
 }

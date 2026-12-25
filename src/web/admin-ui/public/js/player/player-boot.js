@@ -52,14 +52,14 @@
     function checkServer() {
       if (window.__miraPlayerModuleStarted === true) return;
       var url = '/js/player/player.js?mira_boot_check=' + Date.now();
-      fetch(url, { cache:'no-store', credentials:'same-origin' }).then(function (response) {
+      fetch(url, { cache: 'no-store', credentials: 'same-origin' }).then(function (response) {
         if (!response.ok || !/javascript|ecmascript/.test(response.headers.get('content-type') || '')) {
           throw new Error('Player source unavailable');
         }
         if (sessionValue(RECOVERY_KEY) === '1') return;
         setSessionValue(RECOVERY_KEY, '1');
         window.location.reload();
-      }).catch(function () {
+      }).catch (function () {
         delay = Math.min(300000, delay * 2);
         window.setTimeout(checkServer, delay);
       });

@@ -180,7 +180,7 @@ function mediaNode() {
   image.alt = '';
   image.decoding = 'async';
   image.loading = 'eager';
-  image.setAttribute('aria-hidden','true');
+  image.setAttribute('aria-hidden', 'true');
   return image;
 }
 
@@ -346,8 +346,8 @@ export class SceneElementRenderer {
     this.layer = layer;
     this.entries = new Map();
     this.destroyed = false;
-    layer.setAttribute('data-scene-elements-layer','');
-    layer.setAttribute('aria-hidden','true');
+    layer.setAttribute('data-scene-elements-layer', '');
+    layer.setAttribute('aria-hidden', 'true');
     layer.style.position = 'absolute';
     layer.style.inset = '0';
     layer.style.overflow = 'hidden';
@@ -370,8 +370,8 @@ export class SceneElementRenderer {
       if (!entry) {
         const node = document.createElement('div');
         node.dataset.sceneElementId = id;
-        node.setAttribute('aria-hidden','true');
-        entry = { node, type:'', content:null, fingerprint:'', element:null };
+        node.setAttribute('aria-hidden', 'true');
+        entry = { node, type: '', content: null, fingerprint: '', element: null };
         this.entries.set(id, entry);
       }
 
@@ -395,7 +395,7 @@ export class SceneElementRenderer {
       applyContentGeometry(entry.node, entry.content, element);
     }
 
-    for (const [id,entry] of this.entries) {
+    for (const [id, entry] of this.entries) {
       if (liveIds.has(id)) continue;
       entry.node.remove();
       this.entries.delete(id);

@@ -1,3 +1,4 @@
+import { collectAssetUrls } from '../shared/asset-references.js';
 import { isoNow, jsonValue, normaliseMenuRecord, normaliseRow } from './helpers.js';
 
 function normaliseDraft(row, screenId) {
@@ -5,27 +6,10 @@ function normaliseDraft(row, screenId) {
   return { ...record, revision: Number(record.revision || 0) };
 }
 
-function collectAssetUrls(value, prefixes, result = new Set()) {
-  if (typeof value === 'string') {
-    if (prefixes.some((prefix) => value.startsWith(prefix))) result.add(value);
-    return result;
-  }
-  if (Array.isArray(value)) {
-    for (const item of value) collectAssetUrls(item, prefixes, result);
-    return result;
-  }
-  if (!value || typeof value !== 'object') return result;
-  for (const item of Object.values(value)) collectAssetUrls(item, prefixes, result);
-  return result;
-}
-
-function sceneAssetUrls(scene) {
-  return [...collectAssetUrls(scene, ['/site-assets/scene/','/site-assets/content/'])];
-}
-
-function contentAssetUrls(...values) {
+function storedAssetUrls(row, prefixes) {
   const result = new Set();
-  for (const value of values) collectAssetUrls(value, ['/site-assets/content/'], result);
+  collectAssetUrls(jsonValue(row.settings_json, {}), prefixes, result);
+  collectAssetUrls(jsonValue(row.scene_json, { version: 1, elements: [] }), prefixes, result);
   return [...result];
 }
 
@@ -70,8 +54,8 @@ export function createScreensRepository(pool) {
         [location_id, locationNumber, resolvedName, resolution, status, active, now]
       );
       const id = Number(rows[0].id);
-      const defaultSettings = JSON.stringify({ table_style:'readable', font_family:'dejavu-condensed', price_font_size_pt:32 });
-      await pool.query('INSERT INTO screen_drafts (screen_id, rows_json, settings_json, scene_json, revision, updated_at) VALUES ($1,$2,$3,$4,1,$5)', [id,'[]',defaultSettings,JSON.stringify({ version: 1, elements: [] }),now]);
+      const defaultSettings = JSON.stringify({ table_style: 'readable', font_family: 'dejavu-condensed', price_font_size_pt: 32 });
+      await pool.query('INSERT INTO screen_drafts (screen_id, rows_json, settings_json, scene_json, revision, updated_at) VALUES ($1,$2,$3,$4,1,$5)', [id, '[]', defaultSettings, JSON.stringify({ version: 1, elements: [] }), now]);
       return getScreen(id);
     },
     async updateScreen(id, { location_id, name, resolution = '1920×1080', status = 'draft', active = true }) {
@@ -120,38 +104,26 @@ export function createScreensRepository(pool) {
     },
     async isScreenBackgroundReferenced(url) {
       if (!url) return false;
-      const { rows } = await pool.query('SELECT settings_json FROM screen_drafts UNION ALL SELECT settings_json FROM menu_theme_templates');
-      return rows.some((row) => jsonValue(row.settings_json, {}).background_image_url === url);
+      const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
+      return rows.some((row) => storedAssetUrls(row, ['/site-assets/screens/', '/site-assets/content/']).includes(url));
     },
     async isSceneAssetReferenced(url) {
       if (!url) return false;
-      const { rows } = await pool.query('SELECT scene_json FROM screen_drafts UNION ALL SELECT scene_json FROM menu_theme_templates');
-      return rows.some((row) => sceneAssetUrls(jsonValue(row.scene_json, { version: 1, elements: [] })).includes(url));
+      const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
+      return rows.some((row) => storedAssetUrls(row, ['/site-assets/scene/', '/site-assets/content/']).includes(url));
     },
     async listSceneAssetReferences() {
-      const { rows } = await pool.query('SELECT scene_json FROM screen_drafts UNION ALL SELECT scene_json FROM menu_theme_templates');
-      return [...new Set(rows.flatMap((row) => sceneAssetUrls(jsonValue(row.scene_json, { version: 1, elements: [] }))))];
+      const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
+      return [...new Set(rows.flatMap((row) => storedAssetUrls(row, ['/site-assets/scene/', '/site-assets/content/'])))];
     },
     async isContentAssetReferenced(url) {
       if (!url || !String(url).startsWith('/site-assets/content/')) return false;
       const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
-      return rows.some((row) => contentAssetUrls(
-        jsonValue(row.settings_json, {}),
-        jsonValue(row.scene_json, { version: 1, elements: [] })
-      ).includes(url));
+      return rows.some((row) => storedAssetUrls(row, ['/site-assets/content/']).includes(url));
     },
     async listContentAssetReferences() {
       const { rows } = await pool.query('SELECT settings_json, scene_json FROM screen_drafts UNION ALL SELECT settings_json, scene_json FROM menu_theme_templates');
-      return [...new Set(rows.flatMap((row) => contentAssetUrls(
-        jsonValue(row.settings_json, {}),
-        jsonValue(row.scene_json, { version: 1, elements: [] })
-      )))];
-    },
-    async screensUsingCatalog(kind, catalogId) {
-      const column = kind === 'product' ? 'product_id' : 'packaging_id';
-      const { rows } = await pool.query('SELECT d.screen_id, d.rows_json, s.name AS screen_name, l.name AS location_name FROM screen_drafts d JOIN screens s ON s.id=d.screen_id JOIN locations l ON l.id=s.location_id');
-      return rows.filter((row) => jsonValue(row.rows_json, []).some((item) => Number(item?.[column]) === Number(catalogId)))
-        .map((row) => ({ screen_id:Number(row.screen_id), screen_name:row.screen_name, location_name:row.location_name }));
+      return [...new Set(rows.flatMap((row) => storedAssetUrls(row, ['/site-assets/content/'])))];
     }
   });
 }

@@ -38,13 +38,13 @@ async function retireLegacyRootPlayerWorker() {
     }
   })();
 
-  await Promise.all(legacy.map((registration) => registration.unregister().catch(() => false)));
+  await Promise.all(legacy.map((registration) => registration.unregister().catch (() => false)));
 
   if ('caches' in window) {
-    const names = await caches.keys().catch(() => []);
+    const names = await caches.keys().catch (() => []);
     await Promise.all(names
       .filter((name) => name.startsWith('mira-tv-player-shell-'))
-      .map((name) => caches.delete(name).catch(() => false)));
+      .map((name) => caches.delete(name).catch (() => false)));
   }
 
   if (controlledByLegacyPlayer) {
@@ -64,7 +64,7 @@ async function retireLegacyRootPlayerWorker() {
 void (async () => {
   if (await retireLegacyRootPlayerWorker()) return;
   await import('/js/application.js');
-})().catch((error) => {
+})().catch ((error) => {
   console.error('MIRA-TV frontend failed to load', error);
   const target = document.querySelector('[role="status"], .form-message');
   if (target) {

@@ -1,0 +1,10 @@
+{
+  "version": "1.5.1",
+  "integration_state_schema": 1,
+  "installed_integrations": [
+    "codex"
+  ],
+  "integration_settings": {},
+  "integration": "codex",
+  "default_integration": "codex"
+}

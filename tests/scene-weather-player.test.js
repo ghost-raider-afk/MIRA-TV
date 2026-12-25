@@ -15,12 +15,12 @@ test('TV and Manager weather use the saved static scene with no baked/video owne
   assert.match(player, /const staticScene =/);
   assert.match(player, /sceneWeatherElement\(staticScene\)/);
   assert.match(player, /sceneElementRenderer\.contentFor\(weatherElement\.id\)/);
-  assert.equal((player.match(/autoDiscoverLayer:false/g) || []).length, 2);
+  assert.equal((player.match(/autoDiscoverLayer:\s*false/g) || []).length, 2);
   assert.doesNotMatch(player, /scene_video|baked|SceneVideoRuntime|SceneMotionRuntime/);
 
-  assert.match(device, /sceneWeatherSettings\(draft\?\.scene, session\.screen_id\)/);
+  assert.match(device, /sceneWeatherSettings\(draft\?\.scene, session\.screen_id, themeSettings\)/);
   assert.doesNotMatch(device, /bakedScene|getBakedScene|sceneVideoToken|scene_video/);
 
-  assert.match(manager, /sceneWeatherSettings\(draft\?\.scene, id\)/);
+  assert.match(manager, /sceneWeatherSettings\(draft\?\.scene, id, themeSettings\)/);
   assert.doesNotMatch(manager, /bakedScene|getBakedScene|scene_video/);
 });

@@ -139,14 +139,14 @@ function text(tag, className, value) {
 function windDirectionLabel(value) {
   const degrees = Number(value);
   if (!Number.isFinite(degrees)) return '';
-  const labels = ['С','СВ','В','ЮВ','Ю','ЮЗ','З','СЗ'];
+  const labels = ['С', 'СВ', 'В', 'ЮВ', 'Ю', 'ЮЗ', 'З', 'СЗ'];
   return labels[Math.round((((degrees % 360) + 360) % 360) / 45) % labels.length];
 }
 
 function fact(label, value) {
   const item = document.createElement('span');
   item.className = 'weather-widget-fact';
-  item.append(text('small','weather-widget-fact-label',label),text('strong','weather-widget-fact-value',value));
+  item.append(text('small', 'weather-widget-fact-label', label), text('strong', 'weather-widget-fact-value', value));
   return item;
 }
 

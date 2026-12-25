@@ -29,7 +29,7 @@ export async function resetAdministratorPassword({ store, config, username = '' 
     entity_id: updated.username,
     message: `Пароль администратора «${updated.username}» сброшен системным скриптом.`,
     metadata: { session_version: updated.session_version }
-  }).catch(() => undefined);
+  }).catch (() => undefined);
 
   return { username: updated.username, password, sessionVersion: updated.session_version };
 }

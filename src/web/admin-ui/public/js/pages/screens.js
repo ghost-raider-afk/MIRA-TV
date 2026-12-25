@@ -31,18 +31,18 @@ function latestSeen(binding) {
 }
 
 function statusState(binding) {
-  if (!binding) return { key:'unbound', title:'TV не подключён' };
-  if (binding.online === true) return { key:'online', title:'Онлайн' };
-  return { key:'offline', title:'Офлайн' };
+  if (!binding) return { key: 'unbound', title: 'TV не подключён' };
+  if (binding.online === true) return { key: 'online', title: 'Онлайн' };
+  return { key: 'offline', title: 'Офлайн' };
 }
 
 function fullscreenCardState(binding) {
-  if (!binding) return { title:'—', key:'unknown' };
-  if (binding.online !== true) return { title:'Нет данных', key:'unknown' };
+  if (!binding) return { title: '—', key: 'unknown' };
+  if (binding.online !== true) return { title: 'Нет данных', key: 'unknown' };
   const mode = String(binding.player_fullscreen?.metadata?.mode || '');
-  if (['fullscreen-api', 'display-fullscreen', 'standalone'].includes(mode)) return { title:'Fullscreen', key:'fullscreen' };
-  if (mode === 'browser') return { title:'Окно', key:'window' };
-  return { title:'Нет данных', key:'unknown' };
+  if (['fullscreen-api', 'display-fullscreen', 'standalone'].includes(mode)) return { title: 'Fullscreen', key: 'fullscreen' };
+  if (mode === 'browser') return { title: 'Окно', key: 'window' };
+  return { title: 'Нет данных', key: 'unknown' };
 }
 
 function cardMetaRows(_screen, binding) {
@@ -67,9 +67,9 @@ function rememberPing(binding) {
   const rawPing = binding.ping_ms;
   const measuredPing = rawPing === null || rawPing === undefined || rawPing === '' ? null : Number(rawPing);
   pingByScreen.set(Number(binding.screen_id), {
-    ms:Number.isFinite(measuredPing) ? measuredPing : null,
-    connectedAt:binding.realtime_connected_at || null,
-    measuredAt:binding.ping_measured_at
+    ms: Number.isFinite(measuredPing) ? measuredPing : null,
+    connectedAt: binding.realtime_connected_at || null,
+    measuredAt: binding.ping_measured_at
   });
 }
 
@@ -655,7 +655,7 @@ async function loadScreens({ measurePing = true } = {}) {
 }
 
 async function refreshRuntimeStatus() {
-  const bindings = await requestBindings({ measurePing:false });
+  const bindings = await requestBindings({ measurePing: false });
   state.deviceBindings = bindings;
   document.querySelectorAll('[data-tv-unit][data-screen-id]').forEach((unit) => {
     const screen = state.screens.find((item) => Number(item.id) === Number(unit.dataset.screenId));
@@ -672,7 +672,7 @@ async function unbindScreen(screen) {
     await api.delete(`${API.deviceBindings}/${screen.id}`);
     pingByScreen.delete(Number(screen.id));
     setMessage('screens-message', `${tvLabel(screen)} отвязан.`, 'success');
-    await loadScreens({ measurePing:false });
+    await loadScreens({ measurePing: false });
     return true;
   } catch (error) {
     setMessage('screens-message', error.message);
@@ -687,7 +687,7 @@ async function deleteScreen(screen) {
   try {
     await api.delete(`${API.screens}/${screen.id}`);
     pingByScreen.delete(Number(screen.id));
-    await loadScreens({ measurePing:false });
+    await loadScreens({ measurePing: false });
     return true;
   } catch (error) {
     setMessage('screens-message', error.message);
@@ -697,9 +697,9 @@ async function deleteScreen(screen) {
 
 async function createScreenAtLocation(location, sourceId) {
   try {
-    const payload = sourceId ? { source_screen_id:Number(sourceId) } : {};
+    const payload = sourceId ? { source_screen_id: Number(sourceId) } : {};
     const screen = await api.post(`${API.locations}/${location.id}/screens`, payload);
-    await loadScreens({ measurePing:false });
+    await loadScreens({ measurePing: false });
     const created = state.screens.find((item) => Number(item.id) === Number(screen.id));
     if (created) openManagement(created);
   } catch (error) {
@@ -722,13 +722,13 @@ export function initialiseScreens() {
   updateSelfTestPeriod();
   const fullRefresh = () => {
     if (disposed) return;
-    void loadScreens({ measurePing:true }).catch((error) => setMessage('screens-message', error.message));
+    void loadScreens({ measurePing: true }).catch ((error) => setMessage('screens-message', error.message));
   };
   refreshButton?.addEventListener('click', fullRefresh);
   fullRefresh();
   statusTimer = setInterval(() => {
     if (disposed || document.visibilityState === 'hidden') return;
-    void refreshRuntimeStatus().catch(() => undefined);
+    void refreshRuntimeStatus().catch (() => undefined);
   }, STATUS_REFRESH_MS);
 
   return {

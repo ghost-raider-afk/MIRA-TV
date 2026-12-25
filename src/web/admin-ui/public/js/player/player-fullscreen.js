@@ -59,25 +59,25 @@
     const seq = runtimeSequence + 1;
     lastRuntimeState = fingerprint;
     void fetch('/api/device/player-logs', {
-      method:'POST',
-      credentials:'include',
-      cache:'no-store',
-      headers:{ 'content-type':'application/json' },
-      body:JSON.stringify({
-        boot_id:runtimeBootId,
-        events:[{
+      method: 'POST',
+      credentials: 'include',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({
+        boot_id: runtimeBootId,
+        events: [{
           seq,
-          level:'info',
-          type:'fullscreen.state',
-          revision:'',
-          device_timestamp:new Date().toISOString(),
-          data:state
+          level: 'info',
+          type: 'fullscreen.state',
+          revision: '',
+          device_timestamp: new Date().toISOString(),
+          data: state
         }]
       })
     }).then((response) => {
       if (response.ok) runtimeSequence = seq;
       else lastRuntimeState = '';
-    }).catch(() => {
+    }).catch (() => {
       lastRuntimeState = '';
     });
   }
@@ -104,7 +104,7 @@
   function armGesture() {
     if (gestureArmed || standalone() || fullscreenElement() || typeof fullscreenRequest() !== 'function') return;
     gestureArmed = true;
-    window.addEventListener('pointerdown', enterFromGesture, { capture:true, passive:true });
+    window.addEventListener('pointerdown', enterFromGesture, { capture: true, passive: true });
     window.addEventListener('keydown', enterFromGesture, true);
   }
 
@@ -134,7 +134,7 @@
     hint.addEventListener('animationend', () => {
       if (hintNode === hint) hintNode = null;
       hint.remove();
-    }, { once:true });
+    }, { once: true });
     player.append(hint);
     hintNode = hint;
   }
@@ -147,7 +147,7 @@
         const entered = Boolean(fullscreenElement());
         lastFullscreenError = entered ? '' : 'Fullscreen не активирован браузером.';
         return entered;
-      }).catch((error) => {
+      }).catch ((error) => {
         lastFullscreenError = fullscreenError(error);
         return false;
       });
@@ -204,9 +204,9 @@
 
   syncViewport();
   armGesture();
-  window.addEventListener('resize', syncViewport, { passive:true });
-  visualViewport?.addEventListener('resize', syncViewport, { passive:true });
-  visualViewport?.addEventListener('scroll', syncViewport, { passive:true });
+  window.addEventListener('resize', syncViewport, { passive: true });
+  visualViewport?.addEventListener('resize', syncViewport, { passive: true });
+  visualViewport?.addEventListener('scroll', syncViewport, { passive: true });
   document.addEventListener('fullscreenchange', onFullscreenChange);
   document.addEventListener('webkitfullscreenchange', onFullscreenChange);
   playerStage?.addEventListener('mira:player-active', (event) => {
@@ -215,5 +215,5 @@
     reportRuntimeState();
   });
   window.addEventListener('mira:player-realtime-connected', reportRuntimeState);
-  window.addEventListener('online', reportRuntimeState, { passive:true });
+  window.addEventListener('online', reportRuntimeState, { passive: true });
 })();

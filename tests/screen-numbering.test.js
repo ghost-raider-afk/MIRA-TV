@@ -12,8 +12,8 @@ test('screens are numbered independently inside each location and migration is i
   await migrateScreenNumbering(pool);
   await migrateScreenNumbering(pool);
   const { rows } = await pool.query('SELECT location_id, location_number FROM screens ORDER BY id');
-  assert.deepEqual(rows.map((row) => ({ location:Number(row.location_id), number:Number(row.location_number) })), [
-    { location:10, number:1 }, { location:20, number:1 }, { location:10, number:2 }
+  assert.deepEqual(rows.map((row) => ({ location: Number(row.location_id), number: Number(row.location_number) })), [
+    { location: 10, number: 1 }, { location: 20, number: 1 }, { location: 10, number: 2 }
   ]);
   await pool.end();
 });

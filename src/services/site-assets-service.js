@@ -10,7 +10,7 @@ export function siteSettingsResponse(settings, config) {
     ...settings,
     app_name: settings.application_name || config.appName,
     domain: config.domain,
-    session_ttl_hours: config.sessionTtlHours,    screen_background_max_bytes: config.screenBackgroundMaxBytes,
+    session_ttl_hours: config.sessionTtlHours, screen_background_max_bytes: config.screenBackgroundMaxBytes,
     logo_url: settings.logo_filename ? `/site-assets/${settings.logo_filename}?v=${version}` : '',
     favicon_url: settings.favicon_filename ? `/site-assets/${settings.favicon_filename}?v=${version}` : ''
   };
@@ -87,13 +87,13 @@ export async function replaceSiteImage({ kind, bytes, config, store, username })
   try {
     updated = await store.setSiteAsset(kind, filename, username);
   } catch (error) {
-    await unlink(target).catch(() => undefined);
+    await unlink(target).catch (() => undefined);
     throw error;
   }
 
   const previousFilename = kind === 'logo' ? previous.logo_filename : previous.favicon_filename;
   if (previousFilename && previousFilename !== filename && safeAssetFilename(previousFilename)) {
-    await unlink(path.join(config.siteAssetsRoot, previousFilename)).catch(() => undefined);
+    await unlink(path.join(config.siteAssetsRoot, previousFilename)).catch (() => undefined);
   }
   return updated;
 }

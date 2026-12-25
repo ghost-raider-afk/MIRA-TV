@@ -7,6 +7,6 @@ function legacyScreenId() {
 
 export function initialiseScreenEditor() {
   const screenId = legacyScreenId();
-  void navigate(screenId ? `/screens?manage=${screenId}` : '/screens', { replace:true });
+  void navigate(screenId ? `/screens?manage=${screenId}` : '/screens', { replace: true });
   return undefined;
 }

@@ -1,10 +1,10 @@
 import express from 'express';
 
 const RANGE_SPECS = Object.freeze({
-  '1h': Object.freeze({ hours:1, bucketSeconds:60 }),
-  '24h': Object.freeze({ hours:24, bucketSeconds:900 }),
-  '7d': Object.freeze({ hours:24 * 7, bucketSeconds:3600 }),
-  '30d': Object.freeze({ hours:24 * 30, bucketSeconds:21600 })
+  '1h': Object.freeze({ hours: 1, bucketSeconds: 60 }),
+  '24h': Object.freeze({ hours: 24, bucketSeconds: 900 }),
+  '7d': Object.freeze({ hours: 24 * 7, bucketSeconds: 3600 }),
+  '30d': Object.freeze({ hours: 24 * 30, bucketSeconds: 21600 })
 });
 
 function rangeSpec(value) {
@@ -22,11 +22,11 @@ function latestSeen(binding) {
 }
 
 function problemState({ binding, online, latestMetric, staleAfterMs }) {
-  if (!binding) return { code:'unbound', label:'TV не подключён' };
-  if (!online) return { code:'offline', label:'Нет связи с Player' };
-  if (!latestMetric) return { code:'telemetry_missing', label:'Телеметрия ещё не получена' };
+  if (!binding) return { code: 'unbound', label: 'TV не подключён' };
+  if (!online) return { code: 'offline', label: 'Нет связи с Player' };
+  if (!latestMetric) return { code: 'telemetry_missing', label: 'Телеметрия ещё не получена' };
   if (Date.now() - Date.parse(latestMetric.sampled_at) > staleAfterMs) {
-    return { code:'telemetry_stale', label:'Телеметрия не обновляется' };
+    return { code: 'telemetry_stale', label: 'Телеметрия не обновляется' };
   }
   return null;
 }
@@ -62,26 +62,26 @@ export function createOverviewRouter({ store, realtime, config }) {
       const latestMetric = binding && rawLatestMetric && Number(rawLatestMetric.device_id) === Number(binding.device_id) ? rawLatestMetric : null;
       const problem = problemState({ binding, online, latestMetric, staleAfterMs });
       return {
-        screen_id:screenId,
-        screen_name:screen.name,
-        label:screenLabel(screen),
-        location_id:Number(screen.location_id),
-        location_name:screen.location_name,
-        location_number:Number(screen.location_number) || null,
-        bound:Boolean(binding),
-        device_id:binding ? Number(binding.device_id) : null,
+        screen_id: screenId,
+        screen_name: screen.name,
+        label: screenLabel(screen),
+        location_id: Number(screen.location_id),
+        location_name: screen.location_name,
+        location_number: Number(screen.location_number) || null,
+        bound: Boolean(binding),
+        device_id: binding ? Number(binding.device_id) : null,
         online,
-        problem_code:problem?.code || null,
-        problem_label:problem?.label || null,
-        last_seen_at:latestSeen(binding),
-        last_metric_at:latestMetric?.sampled_at || null,
-        latest_metric:latestMetric ? {
-          fps_avg:latestMetric.fps_avg,
-          player_load_percent:latestMetric.player_load_percent,
-          memory_mb:latestMetric.memory_mb,
-          device_memory_gb:latestMetric.device_memory_gb,
-          hardware_concurrency:latestMetric.hardware_concurrency,
-          uptime_seconds:latestMetric.uptime_seconds
+        problem_code: problem?.code || null,
+        problem_label: problem?.label || null,
+        last_seen_at: latestSeen(binding),
+        last_metric_at: latestMetric?.sampled_at || null,
+        latest_metric: latestMetric ? {
+          fps_avg: latestMetric.fps_avg,
+          player_load_percent: latestMetric.player_load_percent,
+          memory_mb: latestMetric.memory_mb,
+          device_memory_gb: latestMetric.device_memory_gb,
+          hardware_concurrency: latestMetric.hardware_concurrency,
+          uptime_seconds: latestMetric.uptime_seconds
         } : null
       };
     });
@@ -94,7 +94,7 @@ export function createOverviewRouter({ store, realtime, config }) {
       || null;
 
     const points = selected?.device_id
-      ? await store.dashboardPlayerMetrics({ since, bucketSeconds:range.bucketSeconds, deviceId:selected.device_id })
+      ? await store.dashboardPlayerMetrics({ since, bucketSeconds: range.bucketSeconds, deviceId: selected.device_id })
       : [];
 
     const problems = tvs.filter((item) => item.problem_code);
@@ -104,29 +104,29 @@ export function createOverviewRouter({ store, realtime, config }) {
     const unbound = tvs.filter((item) => !item.bound).length;
 
     response.json({
-      generated_at:new Date().toISOString(),
-      range:range.key,
-      summary:{
-        locations:Number(counts.locations) || 0,
-        screens:Number(counts.screens) || 0,
-        published:Number(counts.published) || 0,
+      generated_at: new Date().toISOString(),
+      range: range.key,
+      summary: {
+        locations: Number(counts.locations) || 0,
+        screens: Number(counts.screens) || 0,
+        published: Number(counts.published) || 0,
         bound,
-        online:onlineCount,
-        offline:offlineCount,
+        online: onlineCount,
+        offline: offlineCount,
         unbound,
-        problems:problems.length
+        problems: problems.length
       },
-      telemetry:{
-        sample_interval_seconds:Number(config?.playerMetricsIntervalSeconds) || 60,
-        expected_first_sample_seconds:10,
-        retention_days:Number(config?.playerMetricsRetentionDays) || 31,
-        stale_after_seconds:Math.round(staleAfterMs / 1000)
+      telemetry: {
+        sample_interval_seconds: Number(config?.playerMetricsIntervalSeconds) || 60,
+        expected_first_sample_seconds: 10,
+        retention_days: Number(config?.playerMetricsRetentionDays) || 31,
+        stale_after_seconds: Math.round(staleAfterMs / 1000)
       },
       tvs,
       problems,
-      selected_tv:selected,
-      player_metrics:{
-        screen_id:selected?.screen_id || null,
+      selected_tv: selected,
+      player_metrics: {
+        screen_id: selected?.screen_id || null,
         points
       }
     });

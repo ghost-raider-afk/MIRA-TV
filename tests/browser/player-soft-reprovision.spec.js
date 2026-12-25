@@ -12,7 +12,7 @@ async function login(page) {
   await page.getByLabel('Пароль').fill(process.env.E2E_ADMIN_PASSWORD || 'Browser-CI-Password1!');
   await Promise.all([
     page.waitForURL((url) => url.pathname === '/'),
-    page.getByRole('button', { name:/войти/i }).click()
+    page.getByRole('button', { name: /войти/i }).click()
   ]);
 }
 
@@ -23,14 +23,14 @@ async function waitForCurrentPlayerShell(page) {
     if (!registration.active?.scriptURL?.includes('/player-sw.js')) return false;
     const names = await caches.keys();
     return navigator.serviceWorker.controller !== null && names.includes(cacheName);
-  }, activeShellCache), { timeout:10000 }).toBe(true);
+  }, activeShellCache), { timeout: 10000 }).toBe(true);
   await page.waitForLoadState('domcontentloaded');
-  await expect(page.locator('[data-tv-player]')).toBeVisible({ timeout:10000 });
+  await expect(page.locator('[data-tv-player]')).toBeVisible({ timeout: 10000 });
 }
 
 test('Apply on TV clears stale Player shell and keeps the existing binding', async ({ browser }) => {
   const adminContext = await browser.newContext({ baseURL });
-  const tvContext = await browser.newContext({ baseURL, viewport:{ width:1920, height:1080 } });
+  const tvContext = await browser.newContext({ baseURL, viewport: { width: 1920, height: 1080 } });
   const adminPage = await adminContext.newPage();
   const tvPage = await tvContext.newPage();
   const navigations = [];
@@ -44,29 +44,29 @@ test('Apply on TV clears stale Player shell and keeps the existing binding', asy
     await login(adminPage);
     const stamp = Date.now();
     const locationResponse = await adminPage.request.post('/api/locations', {
-      data:{ name:`Reprovision E2E ${stamp}`, address:'', active:true }
+      data: { name: `Reprovision E2E ${stamp}`, address: '', active: true }
     });
     expect(locationResponse.status()).toBe(201);
     locationId = (await locationResponse.json()).id;
 
-    const screenResponse = await adminPage.request.post(`/api/locations/${locationId}/screens`, { data:{} });
+    const screenResponse = await adminPage.request.post(`/api/locations/${locationId}/screens`, { data: {} });
     expect(screenResponse.status()).toBe(201);
     screenId = (await screenResponse.json()).id;
 
     const deviceKey = `mira-reprovision-${stamp}`;
     const activationResponse = await tvPage.request.post('/api/device/activations', {
-      data:{ device_key:deviceKey }
+      data: { device_key: deviceKey }
     });
     expect(activationResponse.ok()).toBeTruthy();
     const activation = await activationResponse.json();
 
     const authorizeResponse = await adminPage.request.post('/api/device-admin/authorize', {
-      data:{ activation_id:activation.activation_id, screen_id:screenId }
+      data: { activation_id: activation.activation_id, screen_id: screenId }
     });
     expect(authorizeResponse.ok()).toBeTruthy();
 
     const pollResponse = await tvPage.request.get(`/api/device/activations/${activation.activation_id}/status`, {
-      headers:{ 'x-device-activation-secret':activation.poll_secret }
+      headers: { 'x-device-activation-secret': activation.poll_secret }
     });
     expect(pollResponse.ok()).toBeTruthy();
     expect((await pollResponse.json()).status).toBe('authorized');
@@ -86,7 +86,7 @@ test('Apply on TV clears stale Player shell and keeps the existing binding', asy
     expect(beforeBinding?.device_id).toBeTruthy();
     const previewBefore = String(beforeBinding?.preview_updated_at || '');
 
-    const applyResponse = await adminPage.request.post(`/api/device-admin/bindings/${screenId}/apply`, { data:{} });
+    const applyResponse = await adminPage.request.post(`/api/device-admin/bindings/${screenId}/apply`, { data: {} });
     expect(applyResponse.status()).toBe(202);
     const apply = await applyResponse.json();
     expect(apply.command_id).toMatch(/^[0-9a-f-]{36}$/i);
@@ -95,18 +95,18 @@ test('Apply on TV clears stale Player shell and keeps the existing binding', asy
       const response = await adminPage.request.get(`/api/device-admin/bindings/${screenId}/apply/${apply.command_id}`);
       if (!response.ok()) return 'missing';
       return (await response.json()).status;
-    }, { timeout:30000 }).toBe('completed');
+    }, { timeout: 30000 }).toBe('completed');
 
-    await expect.poll(() => navigations.some((value) => new URL(value).pathname === '/tv-recovery'), { timeout:10000 }).toBe(true);
+    await expect.poll(() => navigations.some((value) => new URL(value).pathname === '/tv-recovery'), { timeout: 10000 }).toBe(true);
     await expect.poll(() => {
       try {
         const url = new URL(tvPage.url());
         return url.pathname === '/player' && url.searchParams.get('reprovision') === apply.command_id;
       } catch { return false; }
-    }, { timeout:10000 }).toBe(true);
+    }, { timeout: 10000 }).toBe(true);
 
-    await expect.poll(() => tvPage.evaluate((name) => caches.keys().then((names) => names.includes(name)), staleShellCache), { timeout:10000 }).toBe(false);
-    await expect.poll(() => tvPage.evaluate(() => caches.keys()), { timeout:10000 }).toContain(activeShellCache);
+    await expect.poll(() => tvPage.evaluate((name) => caches.keys().then((names) => names.includes(name)), staleShellCache), { timeout: 10000 }).toBe(false);
+    await expect.poll(() => tvPage.evaluate(() => caches.keys()), { timeout: 10000 }).toContain(activeShellCache);
     expect(await tvPage.evaluate(() => localStorage.getItem('mira-tv.device-key.v1'))).toBe(deviceKey);
 
     const afterBindings = await (await adminPage.request.get('/api/device-admin/bindings')).json();
@@ -116,8 +116,8 @@ test('Apply on TV clears stale Player shell and keeps the existing binding', asy
     expect(String(afterBinding?.preview_updated_at || '')).not.toBe('');
     expect(String(afterBinding?.preview_updated_at || '')).not.toBe(previewBefore);
   } finally {
-    if (screenId) await adminPage.request.delete(`/api/device-admin/bindings/${screenId}`).catch(() => undefined);
-    if (locationId) await adminPage.request.delete(`/api/locations/${locationId}`).catch(() => undefined);
+    if (screenId) await adminPage.request.delete(`/api/device-admin/bindings/${screenId}`).catch (() => undefined);
+    if (locationId) await adminPage.request.delete(`/api/locations/${locationId}`).catch (() => undefined);
     await tvContext.close();
     await adminContext.close();
   }

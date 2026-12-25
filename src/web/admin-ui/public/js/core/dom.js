@@ -37,7 +37,7 @@ export function setMessage(id, message, kind = 'error', error = null) {
     severity: messageSeverity(kind),
     category: messageCategory(id),
     persist: true,
-    error, source:id
+    error, source: id
   });
 }
 

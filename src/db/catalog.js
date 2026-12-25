@@ -47,7 +47,7 @@ export function createCatalogRepository(pool) {
       return listByIds(pool, 'catalog_products', ids);
     },
     getProduct,
-    getProductForUpdate(id) { return getProduct(id, { forUpdate:true }); },
+    getProductForUpdate(id) { return getProduct(id, { forUpdate: true }); },
     async createProduct(product) {
       const now = isoNow();
       const { rows } = await pool.query(
@@ -102,7 +102,7 @@ export function createCatalogRepository(pool) {
       return listByIds(pool, 'catalog_packaging', ids);
     },
     getPackaging,
-    getPackagingForUpdate(id) { return getPackaging(id, { forUpdate:true }); },
+    getPackagingForUpdate(id) { return getPackaging(id, { forUpdate: true }); },
     async createPackaging(packaging) {
       const now = isoNow();
       const { rows } = await pool.query(

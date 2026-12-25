@@ -11,54 +11,54 @@ import {
 const store = {
   async listProducts() {
     return [
-      { id:1, name:'Пиво', producer:'Завод', strength:'4,5%', characteristics:'светлое', price_primary:'200', price_secondary:'300', active:true },
-      { id:2, name:'Лимонад', producer:'', strength:'', characteristics:'', price_primary:'120', price_secondary:'180', active:true }
+      { id: 1, name: 'Пиво', producer: 'Завод', strength: '4,5%', characteristics: 'светлое', price_primary: '200', price_secondary: '300', active: true },
+      { id: 2, name: 'Лимонад', producer: '', strength: '', characteristics: '', price_primary: '120', price_secondary: '180', active: true }
     ];
   },
-  async listPackaging() { return [{ id:1, name:'ПЭТ 1 л', unit_price:'20', active:true }]; }
+  async listPackaging() { return [{ id: 1, name: 'ПЭТ 1 л', unit_price: '20', active: true }]; }
 };
 
 async function draft(rows) {
-  return menuDraftInput({ rows, settings:{ table_style:'readable' }, scene:{ version:1, elements:[] } }, store, 49152);
+  return menuDraftInput({ rows, settings: { table_style: 'readable' }, scene: { version: 1, elements: [] } }, store, 49152);
 }
 
 function renderState(tableStyle, fontScalePercent = 100) {
   const rows = [
-    { id:'beer', kind:'section', name:'Пиво', section_type:'products', column:'left', enabled:true },
-    { id:'beer-item', kind:'item', product_id:1, column:'left', enabled:true },
-    { id:'pet', kind:'section', name:'ПЭТ', section_type:'packaging', column:'right', enabled:true },
-    { id:'pet-item', kind:'item', product_id:2, column:'right', enabled:true }
+    { id: 'beer', kind: 'section', name: 'Пиво', section_type: 'products', column: 'left', enabled: true },
+    { id: 'beer-item', kind: 'item', product_id: 1, column: 'left', enabled: true },
+    { id: 'pet', kind: 'section', name: 'ПЭТ', section_type: 'packaging', column: 'right', enabled: true },
+    { id: 'pet-item', kind: 'item', product_id: 2, column: 'right', enabled: true }
   ];
   const settings = {
-    table_style:tableStyle,
-    font_scale_percent:fontScalePercent,
-    table_x:56,
-    table_y:15,
-    table_width_px:1374,
-    table_height_px:925,
-    background_color:'#101828',
-    accent_color:'#F6C90E',
-    text_color:'#F4F7FA',
-    font_family:'arial-narrow',
-    price_font_size_pt:27
+    table_style: tableStyle,
+    font_scale_percent: fontScalePercent,
+    table_x: 56,
+    table_y: 15,
+    table_width_px: 1374,
+    table_height_px: 925,
+    background_color: '#101828',
+    accent_color: '#F6C90E',
+    text_color: '#F4F7FA',
+    font_family: 'arial-narrow',
+    price_font_size_pt: 27
   };
-  const model = buildRenderModel({ rows, settings }, { width:1920, height:1080 });
+  const model = buildRenderModel({ rows, settings }, { width: 1920, height: 1080 });
   const products = [
-    { id:1, name:'Пиво', producer:'Завод', strength:'4,5%', characteristics:'светлое', price_primary:'200', price_secondary:'300' },
-    { id:2, name:'Лимонад', producer:'', strength:'', characteristics:'', price_primary:'120', price_secondary:'180' }
+    { id: 1, name: 'Пиво', producer: 'Завод', strength: '4,5%', characteristics: 'светлое', price_primary: '200', price_secondary: '300' },
+    { id: 2, name: 'Лимонад', producer: '', strength: '', characteristics: '', price_primary: '120', price_secondary: '180' }
   ];
-  const lines = buildDisplayLines(model, { products, packaging:[] });
+  const lines = buildDisplayLines(model, { products, packaging: [] });
   const layout = buildRenderLayout(model, lines);
-  return { model, lines, layout, svg:buildTableSvg(model, lines, layout) };
+  return { model, lines, layout, svg: buildTableSvg(model, lines, layout) };
 }
 
 test('section type is explicit, backward compatible, and validated', async () => {
   const result = await draft([
-    { id:'products', kind:'section', name:'Пиво', enabled:true },
-    { id:'packaging', kind:'section', name:'ПЭТ', section_type:'packaging', enabled:true }
+    { id: 'products', kind: 'section', name: 'Пиво', enabled: true },
+    { id: 'packaging', kind: 'section', name: 'ПЭТ', section_type: 'packaging', enabled: true }
   ]);
-  assert.deepEqual(result.rows.map((row) => row.section_type), ['products','packaging']);
-  await assert.rejects(() => draft([{ id:'bad', kind:'section', name:'ПЭТ', section_type:'pet', enabled:true }]), /Тип раздела меню/);
+  assert.deepEqual(result.rows.map((row) => row.section_type), ['products', 'packaging']);
+  await assert.rejects(() => draft([{ id: 'bad', kind: 'section', name: 'ПЭТ', section_type: 'pet', enabled: true }]), /Тип раздела меню/);
 });
 
 test('packaging sections suppress litre headings while product sections keep divider headings', () => {
@@ -77,7 +77,7 @@ test('packaging sections suppress litre headings while product sections keep div
 });
 
 test('rows without secondary metadata are compact in both table styles', () => {
-  for (const style of ['legacy','readable']) {
+  for (const style of ['legacy', 'readable']) {
     const { lines, layout } = renderState(style);
     const richIndex = lines.findIndex((line) => line.sourceRowId === 'beer-item');
     const compactIndex = lines.findIndex((line) => line.sourceRowId === 'pet-item');
@@ -89,7 +89,7 @@ test('rows without secondary metadata are compact in both table styles', () => {
 });
 
 test('font scale changes shared table geometry monotonically', () => {
-  for (const style of ['legacy','readable']) {
+  for (const style of ['legacy', 'readable']) {
     const small = renderState(style, 80).layout;
     const large = renderState(style, 120).layout;
     assert.ok(large.vertical.scale > small.vertical.scale, `${style}: scale control must change renderer scale`);
@@ -98,7 +98,7 @@ test('font scale changes shared table geometry monotonically', () => {
 });
 
 test('classic and readable use the same lighter table surface', () => {
-  for (const style of ['legacy','readable']) {
+  for (const style of ['legacy', 'readable']) {
     const { svg } = renderState(style);
     assert.match(svg, /fill="#090C10" fill-opacity="\.76"/);
     assert.doesNotMatch(svg, /fill-opacity="\.82"/);
@@ -107,7 +107,7 @@ test('classic and readable use the same lighter table surface', () => {
 
 test('readable strength prevents compacting', () => {
   const { model, lines } = renderState('readable');
-  const rich = lines.map((line) => line.sourceRowId === 'beer-item' ? { ...line, metadataReadable:'' } : line);
+  const rich = lines.map((line) => line.sourceRowId === 'beer-item' ? { ...line, metadataReadable: '' } : line);
   const layout = buildRenderLayout(model, rich);
   const i = rich.findIndex((line) => line.sourceRowId === 'beer-item');
   const j = rich.findIndex((line) => line.sourceRowId === 'pet-item');

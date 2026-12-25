@@ -1,10 +1,45 @@
+import { SAFE_CONTENT_ASSET } from '../shared/asset-references.js';
 import crypto from 'node:crypto';
 import path from 'node:path';
-import { mkdir, readdir, rename, stat, unlink, writeFile } from 'node:fs/promises';
+import { mkdir, readdir, rename, stat, unlink, utimes, writeFile } from 'node:fs/promises';
+import { bestEffortAssetCleanup } from './asset-cleanup.js';
+import { withRenderReferenceWrite } from './render-reference-write.js';
 
 export const CONTENT_ASSET_DIR = 'content';
 export const CONTENT_ASSET_PREFIX = '/site-assets/content/';
-const SAFE_CONTENT_ASSET = /^asset-([0-9a-f]{64})\.(jpg|png|webp|mp4|webm)$/i;
+
+// Only mutations of the same content file are serialized. Unrelated uploads
+// and the Player's static file reads do not share this lock.
+const assetOperations = new Map();
+
+async function withAssetOperation(file, work) {
+  const previous = assetOperations.get(file) || Promise.resolve();
+  const current = previous.catch (() => undefined).then(work);
+  assetOperations.set(file, current);
+  try { return await current; }
+  finally {
+    if (assetOperations.get(file) === current) assetOperations.delete(file);
+  }
+}
+
+async function renewExistingAsset(file) {
+  try {
+    const info = await stat(file);
+    if (!info.isFile()) throw new Error('Content asset is not a regular file.');
+    await utimes(file, info.atime, new Date());
+    return true;
+  } catch (error) {
+    if (error.code === 'ENOENT') return false;
+    throw error;
+  }
+}
+
+async function assetReferenced(store, url) {
+  if (typeof store?.isContentAssetReferenced !== 'function') return true;
+  if (await store.isContentAssetReferenced(url)) return true;
+  return typeof store.isBakedSceneAssetReferenced === 'function'
+    && await store.isBakedSceneAssetReferenced(url);
+}
 
 export function sha256Hex(bytes) {
   return crypto.createHash('sha256').update(bytes).digest('hex');
@@ -43,49 +78,53 @@ export async function writeContentAsset(bytes, { extension, config }) {
   const hash = sha256Hex(bytes);
   const descriptor = contentAssetDescriptor(hash, extension, config);
   await mkdir(descriptor.directory, { recursive: true, mode: 0o770 });
-  try {
-    await stat(descriptor.target);
-  } catch {
-    const temporary = path.join(descriptor.directory, `.${descriptor.filename}.${crypto.randomUUID()}.tmp`);
-    await writeFile(temporary, bytes, { mode: 0o640 });
-    try {
-      await rename(temporary, descriptor.target);
-    } catch (error) {
-      await unlink(temporary).catch(() => undefined);
-      try { await stat(descriptor.target); }
-      catch { throw error; }
+  return withAssetOperation(descriptor.target, async () => {
+    if (!await renewExistingAsset(descriptor.target)) {
+      const temporary = path.join(descriptor.directory, `.${descriptor.filename}.${crypto.randomUUID()}.tmp`);
+      try {
+        await writeFile(temporary, bytes, { mode: 0o640 });
+        await rename(temporary, descriptor.target);
+      } catch (error) {
+        await unlink(temporary).catch (() => undefined);
+        if (!await renewExistingAsset(descriptor.target)) throw error;
+      }
     }
-  }
-  return descriptor;
+    return descriptor;
+  });
 }
 
 export async function commitContentAssetTemporary(temporary, { hash, extension, config }) {
   const descriptor = contentAssetDescriptor(hash, extension, config);
   await mkdir(descriptor.directory, { recursive: true, mode: 0o770 });
-  try {
-    await stat(descriptor.target);
-    await unlink(temporary).catch(() => undefined);
-  } catch {
-    try {
-      await rename(temporary, descriptor.target);
-    } catch (error) {
-      await unlink(temporary).catch(() => undefined);
-      try { await stat(descriptor.target); }
-      catch { throw error; }
+  return withAssetOperation(descriptor.target, async () => {
+    if (await renewExistingAsset(descriptor.target)) {
+      await unlink(temporary).catch (() => undefined);
+    } else {
+      try {
+        await rename(temporary, descriptor.target);
+      } catch (error) {
+        await unlink(temporary).catch (() => undefined);
+        if (!await renewExistingAsset(descriptor.target)) throw error;
+      }
     }
-  }
-  return descriptor;
+    return descriptor;
+  });
 }
 
 export async function deleteContentAsset(url, { store, config, force = false } = {}) {
   const file = contentAssetPathForUrl(url, config);
   if (!file) return false;
-  if (!force) {
-    if (typeof store?.isContentAssetReferenced === 'function' && await store.isContentAssetReferenced(url)) return false;
-    if (typeof store?.isBakedSceneAssetReferenced === 'function' && await store.isBakedSceneAssetReferenced(url)) return false;
-  }
-  await unlink(file).catch(() => undefined);
-  return true;
+  return withAssetOperation(file, () => bestEffortAssetCleanup(url, async () => {
+    if (force) {
+      await unlink(file);
+      return true;
+    }
+    if (await assetReferenced(store, url)) return false;
+    // The existing age-based collector owns physical removal. Preserve a
+    // grace period for pending saves, previous scenes and deduplicated uploads.
+    await renewExistingAsset(file);
+    return false;
+  }));
 }
 
 export function isContentAssetUrl(url) {
@@ -118,12 +157,13 @@ export async function cleanupUnreferencedContentAssets({
     const publicUrl = CONTENT_ASSET_PREFIX + entry.name;
     if (referenced.has(publicUrl)) continue;
     const file = path.join(directory, entry.name);
-    try {
+    const deleted = await withAssetOperation(file, () => withRenderReferenceWrite(() => bestEffortAssetCleanup(publicUrl, async () => {
       const info = await stat(file);
-      if (now - info.mtimeMs < olderThanMs) continue;
+      if (now - info.mtimeMs < olderThanMs || await assetReferenced(store, publicUrl)) return false;
       await unlink(file);
-      removed += 1;
-    } catch {}
+      return true;
+    })));
+    if (deleted) removed += 1;
   }
   return removed;
 }

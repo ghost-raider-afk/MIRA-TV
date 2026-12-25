@@ -119,13 +119,23 @@ export function applyPresentation(site) {
   });
   let favicon = document.querySelector("link[rel='icon']");
   if (site.favicon_url) {
-    if (!favicon) { favicon = document.createElement('link'); favicon.rel = 'icon'; document.head.append(favicon); }
+    if (!favicon) {
+      favicon = document.createElement('link');
+      favicon.rel = 'icon';
+      document.head.append(favicon);
+    }
     favicon.href = site.favicon_url;
   } else if (favicon) favicon.remove();
   const logoPreview = document.querySelector('[data-logo-preview]');
-  if (logoPreview) { logoPreview.src = site.logo_url || ''; logoPreview.classList.toggle('is-hidden', !site.logo_url); }
+  if (logoPreview) {
+    logoPreview.src = site.logo_url || '';
+    logoPreview.classList.toggle('is-hidden', !site.logo_url);
+  }
   const faviconPreview = document.querySelector('[data-favicon-preview]');
-  if (faviconPreview) { faviconPreview.src = site.favicon_url || ''; faviconPreview.classList.toggle('is-hidden', !site.favicon_url); }
+  if (faviconPreview) {
+    faviconPreview.src = site.favicon_url || '';
+    faviconPreview.classList.toggle('is-hidden', !site.favicon_url);
+  }
 }
 
 export function currentTheme() {

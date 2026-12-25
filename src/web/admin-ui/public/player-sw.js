@@ -1,6 +1,6 @@
-const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v92';
+const RETIRED_SHELL_CACHE = 'mira-tv-player-shell-v93';
 const LEGACY_SHELL_CACHE = 'mira-tv-player-shell-v42';
-const SHELL_CACHE = 'mira-tv-player-shell-v93';
+const SHELL_CACHE = 'mira-tv-player-shell-v94';
 const DATA_CACHE = 'mira-tv-player-data-v18';
 const SHELL_UPDATE_CHECK_MIN_MS = 60 * 60 * 1000;
 const ASSET_CACHE_TIMEOUT_MS = 5000;
@@ -34,6 +34,7 @@ const CORE_SHELL_ASSETS = [
   '/js/player/menu-theme-runtime.js',
   '/js/player/menu-theme-renderer.js',
   '/js/themes/menu-theme-registry.js',
+  '/js/themes/weather-ownership.js',
   '/js/player/scene-element-renderer.js',
   '/js/player/player-store.js',
   '/js/player/player-realtime-client.js',
@@ -86,10 +87,12 @@ const SHELL_ASSETS = [...CORE_SHELL_ASSETS, ...OPTIONAL_SHELL_ASSETS];
 
 let shellUpdateCheckInFlight = null;
 let shellUpdateCheckedAt = 0;
+let latestAssetStage = null;
+const pendingAssetDeletes = new Map();
 
 async function cacheShellAsset(cache, path, required) {
   try {
-    const request = new Request(path, { method:'GET', credentials:'same-origin', cache:'reload' });
+    const request = new Request(path, { method: 'GET', credentials: 'same-origin', cache: 'reload' });
     await networkWithTimeout(request, ASSET_DOWNLOAD_TIMEOUT_MS, 'reload', async (response) => {
       const type = response.headers.get('content-type') || '';
       const executable = path.endsWith('.js') || path.endsWith('.css') || path.endsWith('.html');
@@ -145,25 +148,38 @@ function maybeCheckForShellUpdate() {
   shellUpdateCheckInFlight = Promise.resolve()
     .then(() => self.registration?.update?.())
     .then(() => true)
-    .catch(() => false)
+    .catch (() => false)
     .finally(() => { shellUpdateCheckInFlight = null; });
   return shellUpdateCheckInFlight;
 }
 
-function manifestAssetSet(manifest) {
+function manifestAssetEntries(manifest) {
   const values = Array.isArray(manifest)
     ? manifest
-    : Array.isArray(manifest?.assets)
-      ? manifest.assets.map((asset) => typeof asset === 'string' ? asset : asset?.url)
-      : [];
-  const assets = new Set();
-  for (const value of values) {
+    : Array.isArray(manifest?.assets) ? manifest.assets : [];
+  const assets = new Map();
+  for (const asset of values) {
     try {
-      const url = new URL(String(value || ''), self.location.origin);
-      if (url.origin === self.location.origin && url.pathname.startsWith('/site-assets/')) assets.add(url.href);
+      const url = new URL(String((typeof asset === 'string' ? asset : asset?.url) || ''), self.location.origin);
+      if (url.origin !== self.location.origin || !url.pathname.startsWith('/site-assets/')) continue;
+      const size = asset?.size_bytes;
+      const expected = Number.isSafeInteger(size) && size >= 0 ? size : null;
+      if (!assets.has(url.href) || expected !== null) assets.set(url.href, expected);
     } catch {}
   }
   return assets;
+}
+
+function manifestAssetSet(manifest) {
+  return new Set(manifestAssetEntries(manifest).keys());
+}
+
+async function validateAssetResponse(response, expectedSize) {
+  if (response.status !== 200) throw new Error('Player asset unavailable: HTTP ' + response.status);
+  const body = await response.blob();
+  if (!body.size || (expectedSize !== null && body.size !== expectedSize)) {
+    throw new Error('Player asset body is empty or has an unexpected size.');
+  }
 }
 
 // Bound the whole operation, including cache writes/response bodies.
@@ -183,18 +199,19 @@ async function withDeadline(work, timeoutMs, onTimeout = () => {}) {
 }
 
 async function ensureManifestAssets(manifest) {
-  const required = [...manifestAssetSet(manifest)];
+  const entries = manifestAssetEntries(manifest);
+  const required = [...entries.keys()];
   const expiresAt = Date.now() + ASSET_STAGE_TIMEOUT_MS;
   const remaining = (limit) => Math.min(limit, Math.max(1, expiresAt - Date.now()));
   const failed = [];
   let fetched = 0;
   let cached = 0;
-  if (!required.length) return { complete:true, total:0, fetched, cached, failed };
+  if (!required.length) return { complete: true, total: 0, fetched, cached, failed };
   let cache;
   try {
     cache = await withDeadline(() => caches.open(DATA_CACHE), remaining(ASSET_CACHE_TIMEOUT_MS));
   } catch {
-    return { complete:false, total:required.length, fetched, cached, failed:required };
+    return { complete: false, total: required.length, fetched, cached, failed: required };
   }
   for (let index = 0; index < required.length; index += 1) {
     if (Date.now() >= expiresAt) {
@@ -202,14 +219,24 @@ async function ensureManifestAssets(manifest) {
       break;
     }
     const href = required[index];
-    const request = new Request(href, { method:'GET', credentials:'same-origin' });
+    const request = new Request(href, { method: 'GET', credentials: 'same-origin' });
     try {
-      if (await withDeadline(() => cache.match(request), remaining(ASSET_CACHE_TIMEOUT_MS))) {
-        cached += 1;
-        continue;
+      // A late deletion must settle before a candidate can rely on this URL.
+      const deletion = pendingAssetDeletes.get(href);
+      if (deletion) await withDeadline(() => deletion, remaining(ASSET_CACHE_TIMEOUT_MS));
+      const existing = await withDeadline(() => cache.match(request), remaining(ASSET_CACHE_TIMEOUT_MS));
+      if (existing) {
+        try {
+          await withDeadline(() => validateAssetResponse(existing, entries.get(href)), remaining(ASSET_CACHE_TIMEOUT_MS));
+          cached += 1;
+          continue;
+        } catch {
+          // Replace an invalid entry only after a complete download. Never
+          // delete an existing generation during staging.
+        }
       }
-      await networkWithTimeout(request, remaining(ASSET_DOWNLOAD_TIMEOUT_MS), 'force-cache', async (response) => {
-        if (response.status !== 200) throw new Error('Player asset unavailable: HTTP ' + response.status);
+      await networkWithTimeout(request, remaining(ASSET_DOWNLOAD_TIMEOUT_MS), existing ? 'reload' : 'force-cache', async (response) => {
+        await validateAssetResponse(response.clone(), entries.get(href));
         await cache.put(request, response);
       });
       fetched += 1;
@@ -217,30 +244,59 @@ async function ensureManifestAssets(manifest) {
       failed.push(href);
     }
   }
-  return { complete:failed.length === 0, total:required.length, fetched, cached, failed };
+  return { complete: failed.length === 0, total: required.length, fetched, cached, failed };
 }
 
-async function cleanupAssetCache(manifests) {
-  const keep = new Set();
+function beginAssetStage(manifest, clientId) {
+  const stage = {
+    id: Array.from(crypto.getRandomValues(new Uint32Array(4)), (value) => value.toString(16).padStart(8, '0')).join(''),
+    clientId,
+    revision: String(manifest?.revision || ''),
+    assets: manifestAssetSet(manifest),
+    complete: false,
+    committed: false
+  };
+  latestAssetStage = stage;
+  return stage;
+}
+
+async function cleanupAssetCache(manifests, stage, event) {
+  const keep = new Set(stage.assets);
   for (const manifest of manifests || []) {
     for (const href of manifestAssetSet(manifest)) keep.add(href);
   }
-  const cache = await caches.open(DATA_CACHE);
-  const requests = await cache.keys();
+  // Avoid destructive cleanup when several tabs share the same Player store.
+  const clients = await withDeadline(() => self.clients.matchAll({ type: 'window', includeUncontrolled: true }), ASSET_CACHE_TIMEOUT_MS);
+  const players = clients.filter((client) => {
+    const url = new URL(client.url);
+    return url.origin === self.location.origin && /^\/player(?:\.html|\/.*)?$/.test(url.pathname);
+  });
+  if (players.length !== 1 || players[0].id !== stage.clientId) return 0;
+
+  const expiresAt = Date.now() + 25_000;
+  const remaining = () => Math.min(ASSET_CACHE_TIMEOUT_MS, Math.max(1, expiresAt - Date.now()));
+  const cache = await withDeadline(() => caches.open(DATA_CACHE), remaining());
+  const requests = await withDeadline(() => cache.keys(), remaining());
   let removed = 0;
-  await Promise.all(requests.map(async (request) => {
+  for (const request of requests) {
+    if (latestAssetStage !== stage || Date.now() >= expiresAt) break;
     const url = new URL(request.url);
-    if (!url.pathname.startsWith('/site-assets/') || keep.has(url.href)) return;
-    if (await cache.delete(request)) removed += 1;
-  }));
+    if (!url.pathname.startsWith('/site-assets/') || keep.has(url.href)) continue;
+    if (pendingAssetDeletes.has(url.href)) continue;
+    // Register the actual, non-abortable delete before yielding. A later
+    // staging request must wait for it, even if the cleanup deadline expires.
+    const deletion = cache.delete(request).finally(() => pendingAssetDeletes.delete(url.href));
+    pendingAssetDeletes.set(url.href, deletion);
+    event.waitUntil(deletion.catch (() => undefined));
+    if (await withDeadline(() => deletion, remaining())) removed += 1;
+  }
   return removed;
 }
 
 async function syncActiveAssets(values) {
-  const manifest = { assets:values };
-  // Legacy clients supply only ACTIVE; PREVIOUS is unknown. Warming is
-  // safe, deleting any other resource is not.
-  return ensureManifestAssets(manifest);
+  // Legacy warming has no commit ticket. Invalidate older cleanup work.
+  latestAssetStage = null;
+  return ensureManifestAssets({ assets: values });
 }
 
 function reply(event, payload) {
@@ -250,14 +306,16 @@ function reply(event, payload) {
 self.addEventListener('message', (event) => {
   const type = event.data?.type;
   if (type === 'mira:player-cache-capabilities') {
-    reply(event, { ok:true, local_first:true, protocol:1 });
+    reply(event, { ok: true, local_first: true, protocol: 1 });
     event.waitUntil(maybeCheckForShellUpdate());
     return;
   }
   if (type === 'mira:player-stage-assets') {
+    const stage = beginAssetStage(event.data?.manifest, event.source?.id || '');
     event.waitUntil((async () => {
       const result = await ensureManifestAssets(event.data?.manifest);
-      reply(event, { ok:result.complete, ...result });
+      stage.complete = result.complete;
+      reply(event, { ok: result.complete, ...result, stage_id: stage.id });
     })());
     return;
   }
@@ -266,14 +324,25 @@ self.addEventListener('message', (event) => {
       const active = event.data?.active;
       const previous = event.data?.previous;
       if (!Array.isArray(active?.assets) || (previous != null && !Array.isArray(previous.assets))) {
-        reply(event, { ok:false, removed:0 });
+        reply(event, { ok: false, removed: 0 });
         return;
       }
+      const stage = latestAssetStage;
+      const assets = manifestAssetSet(active);
+      // A worker restart or an older Player may lack the ticket. Keep the
+      // durable scene and defer cleanup until a fresh, matching stage.
+      if (!stage?.complete || stage.committed || !stage.clientId || stage.clientId !== event.source?.id
+          || stage.id !== event.data?.stage_id || stage.revision !== String(active.revision || '')
+          || assets.size !== stage.assets.size || [...assets].some((href) => !stage.assets.has(href))) {
+        reply(event, { ok: true, removed: 0, deferred: true });
+        return;
+      }
+      stage.committed = true;
       try {
-        const removed = await cleanupAssetCache([active, previous]);
-        reply(event, { ok:true, removed });
+        const removed = await cleanupAssetCache([active, previous], stage, event);
+        reply(event, { ok: true, removed });
       } catch {
-        reply(event, { ok:false });
+        reply(event, { ok: false });
       }
     })());
     return;

@@ -3,7 +3,7 @@ import { cityTimezone, fetchJson, normalisedSnapshot, weatherCoordinates, wmoCon
 function wallClockMs(value) {
   const match = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})(?::(\d{2}))?/.exec(String(value || ''));
   if (!match) return Number.NaN;
-  return Date.UTC(Number(match[1]), Number(match[2])-1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6] || 0));
+  return Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]), Number(match[4]), Number(match[5]), Number(match[6] || 0));
 }
 
 function forecastItems(hourly, currentTime) {
@@ -14,16 +14,16 @@ function forecastItems(hourly, currentTime) {
   const current = wallClockMs(currentTime);
   const threshold = Number.isFinite(current) ? current + 45 * 60 * 1000 : Number.NEGATIVE_INFINITY;
   const result = [];
-  for (let index=0; index<times.length && result.length<6; index+=1) {
+  for (let index = 0; index < times.length && result.length < 6; index += 1) {
     const timestamp = wallClockMs(times[index]);
     if (!Number.isFinite(timestamp) || timestamp < threshold) continue;
     const code = Number(codes[index]);
     result.push({
-      time:times[index],
-      temperature:Number(temperatures[index]),
-      weather_code:code,
-      icon:wmoIcon(code, true),
-      precipitation_probability:Number(probabilities[index] || 0)
+      time: times[index],
+      temperature: Number(temperatures[index]),
+      weather_code: code,
+      icon: wmoIcon(code, true),
+      precipitation_probability: Number(probabilities[index] || 0)
     });
   }
   return result;
@@ -40,22 +40,22 @@ export async function fetchOpenMeteo(settings, config) {
   url.searchParams.set('hourly', 'temperature_2m,weather_code,precipitation_probability');
   url.searchParams.set('forecast_days', '2');
   url.searchParams.set('wind_speed_unit', 'kmh');
-  const body = await fetchJson(url, { timeoutMs:config.weatherFetchTimeoutMs });
+  const body = await fetchJson(url, { timeoutMs: config.weatherFetchTimeoutMs });
   const current = body?.current || {};
   const isDay = Number(current.is_day) !== 0;
   const code = Number(current.weather_code);
   return normalisedSnapshot(settings, {
-    timezone:body?.timezone || timezone,
-    updated_at:current.time,
-    temperature:current.temperature_2m,
-    apparent_temperature:current.apparent_temperature,
-    humidity:current.relative_humidity_2m,
-    wind_speed:current.wind_speed_10m,
-    wind_direction:current.wind_direction_10m,
-    weather_code:code,
-    is_day:isDay,
-    condition:wmoCondition(code),
-    icon:wmoIcon(code, isDay),
-    forecast:forecastItems(body?.hourly, current.time)
+    timezone: body?.timezone || timezone,
+    updated_at: current.time,
+    temperature: current.temperature_2m,
+    apparent_temperature: current.apparent_temperature,
+    humidity: current.relative_humidity_2m,
+    wind_speed: current.wind_speed_10m,
+    wind_direction: current.wind_direction_10m,
+    weather_code: code,
+    is_day: isDay,
+    condition: wmoCondition(code),
+    icon: wmoIcon(code, isDay),
+    forecast: forecastItems(body?.hourly, current.time)
   });
 }

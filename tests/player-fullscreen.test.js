@@ -55,7 +55,7 @@ test('dedicated fullscreen helper is the only Player owner of the Fullscreen API
 
 test('Player reports fullscreen mode diagnostics only on lifecycle changes', async () => {
   const fullscreen = await read('js/player/player-fullscreen.js');
-  assert.match(fullscreen, /type:'fullscreen\.state'/);
+  assert.match(fullscreen, /type:\s*'fullscreen\.state'/);
   assert.match(fullscreen, /mode: apiFullscreen/);
   assert.match(fullscreen, /'fullscreen-api'/);
   assert.match(fullscreen, /'display-fullscreen'/);

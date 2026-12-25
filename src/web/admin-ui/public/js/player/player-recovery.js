@@ -18,17 +18,17 @@ async function resetPlayerShell() {
   try { sessionStorage.removeItem(PLAYER_RELOAD_VERSION_KEY); } catch {}
 
   if ('serviceWorker' in navigator && typeof navigator.serviceWorker.getRegistrations === 'function') {
-    const registrations = await navigator.serviceWorker.getRegistrations().catch(() => []);
+    const registrations = await navigator.serviceWorker.getRegistrations().catch (() => []);
     await Promise.all(registrations
       .filter(isMiraPlayerRegistration)
-      .map((registration) => registration.unregister().catch(() => false)));
+      .map((registration) => registration.unregister().catch (() => false)));
   }
 
   if ('caches' in globalThis) {
-    const names = await caches.keys().catch(() => []);
+    const names = await caches.keys().catch (() => []);
     await Promise.all(names
       .filter((name) => name.startsWith('mira-tv-player-shell-'))
-      .map((name) => caches.delete(name).catch(() => false)));
+      .map((name) => caches.delete(name).catch (() => false)));
   }
 }
 
@@ -41,7 +41,7 @@ async function recover() {
   location.replace(target.href);
 }
 
-void recover().catch(() => {
+void recover().catch (() => {
   const target = new URL('/player', location.origin);
   const commandId = commandIdFromLocation();
   if (commandId) target.searchParams.set(REPROVISION_PARAM, commandId);

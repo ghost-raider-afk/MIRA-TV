@@ -2,7 +2,7 @@
 set -Eeuo pipefail
 
 PROGRAM_NAME="MIRA-TV"
-SCRIPT_VERSION="1.18.32"
+SCRIPT_VERSION="1.18.33"
 INSTALL_DIR="/opt/MIRA-TV"
 PERSIST_DIR="/var/lib/mira-tv"
 PERSIST_ENV="${PERSIST_DIR}/install.env"
@@ -85,7 +85,7 @@ merge_env_defaults() {
 }
 
 write_env() {
-  local domain="$1" email="$2" admin="$3" admin_password="$4" db_password session_secret
+  local domain="$1" email="$2" admin="$3" admin_password="$4" version="$5" db_password session_secret
   if [[ -f "$PERSIST_ENV" ]]; then
     cp "$PERSIST_ENV" "${INSTALL_DIR}/.env"
     merge_env_defaults
@@ -100,7 +100,7 @@ write_env() {
       "${INSTALL_DIR}/.env"
   fi
   sed -i \
-    -e "s|^MIRA_TV_VERSION=.*|MIRA_TV_VERSION=${SCRIPT_VERSION}|" \
+    -e "s|^MIRA_TV_VERSION=.*|MIRA_TV_VERSION=${version}|" \
     -e "s|^MIRA_TV_DOMAIN=.*|MIRA_TV_DOMAIN=${domain}|" \
     -e "s|^MIRA_TV_ACME_EMAIL=.*|MIRA_TV_ACME_EMAIL=${email}|" \
     "${INSTALL_DIR}/.env"
@@ -222,7 +222,7 @@ install_app() {
   [[ "$admin" =~ ^[A-Za-z][A-Za-z0-9_.-]{2,63}$ ]] || die 'Логин: 3–64 латинских букв, цифр, точка, дефис или подчёркивание.'
   tag="$(latest_tag)"; [[ -n "$tag" ]] || die 'Стабильный релиз MIRA-TV не найден.'; admin_password="$(generated_admin_password)"
   log "Установка ${PROGRAM_NAME} ${tag#v}"; git clone --depth 1 --branch "$tag" "$REPO_URL" "$INSTALL_DIR"
-  write_env "$domain" "$email" "$admin" "$admin_password"; start_stack; install -m 0755 "${INSTALL_DIR}/mira-tv.sh" "$LAUNCHER_PATH"; persist_env
+  write_env "$domain" "$email" "$admin" "$admin_password" "${tag#v}"; start_stack; install -m 0755 "${INSTALL_DIR}/mira-tv.sh" "$LAUNCHER_PATH"; persist_env
   printf '\nMIRA-TV установлен.\nURL: https://%s\nАдминистратор: %s\nПароль: %s\n\n' "$domain" "$admin" "$admin_password"
   info "Рабочий каталог: ${INSTALL_DIR}"; info "Открыть меню: mira-tv"
 }

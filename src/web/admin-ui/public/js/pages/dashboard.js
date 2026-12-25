@@ -3,7 +3,7 @@ import { api } from '../core/api.js';
 import { state } from '../core/state.js';
 import { formatDate } from '../core/presentation.js';
 
-const RANGE_LABELS = Object.freeze({ '1h':'1 час', '24h':'24 часа', '7d':'7 дней', '30d':'30 дней' });
+const RANGE_LABELS = Object.freeze({ '1h': '1 час', '24h': '24 часа', '7d': '7 дней', '30d': '30 дней' });
 let activeRange = '1h';
 let selectedScreenId = null;
 let refreshTimer = null;
@@ -19,7 +19,7 @@ function metricNumber(value) {
 
 function numberText(value, digits = 0) {
   const number = metricNumber(value);
-  return number === null ? '—' : number.toLocaleString('ru-RU', { maximumFractionDigits:digits, minimumFractionDigits:digits });
+  return number === null ? '—' : number.toLocaleString('ru-RU', { maximumFractionDigits: digits, minimumFractionDigits: digits });
 }
 
 function uptimeText(hours) {
@@ -60,10 +60,10 @@ function svgNode(name, attributes = {}) {
 
 
 const RANGE_DURATION_MS = Object.freeze({
-  '1h':60 * 60 * 1000,
-  '24h':24 * 60 * 60 * 1000,
-  '7d':7 * 24 * 60 * 60 * 1000,
-  '30d':30 * 24 * 60 * 60 * 1000
+  '1h': 60 * 60 * 1000,
+  '24h': 24 * 60 * 60 * 1000,
+  '7d': 7 * 24 * 60 * 60 * 1000,
+  '30d': 30 * 24 * 60 * 60 * 1000
 });
 
 function niceAxisStep(raw) {
@@ -74,7 +74,7 @@ function niceAxisStep(raw) {
 }
 
 function valueScale(numeric, config) {
-  if (config.key === 'player_load_percent') return { minimum:0, maximum:100, step:25, intervals:4 };
+  if (config.key === 'player_load_percent') return { minimum: 0, maximum: 100, step: 25, intervals: 4 };
   const lowest = Math.min(...numeric);
   const highest = Math.max(...numeric);
   const padding = Math.max((highest - lowest) * 0.14, Math.abs(highest) * 0.035, 0.5);
@@ -92,9 +92,9 @@ function axisValue(value, step) {
 function axisTime(timestamp) {
   const date = new Date(timestamp);
   if (activeRange === '7d' || activeRange === '30d') {
-    return date.toLocaleDateString('ru-RU', { day:'2-digit', month:'2-digit' });
+    return date.toLocaleDateString('ru-RU', { day: '2-digit', month: '2-digit' });
   }
-  return date.toLocaleTimeString('ru-RU', { hour:'2-digit', minute:'2-digit' });
+  return date.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 }
 
 // The same time and value geometry is used by all three telemetry graphs.
@@ -112,18 +112,18 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
   const positionX = (at) => left + Math.max(0, Math.min(1, (at - start) / duration)) * plotWidth;
   const positionY = (value) => top + plotHeight * (1 - (value - scale.minimum) / range);
   const svg = svgNode('svg', {
-    viewBox:'0 0 ' + width + ' ' + height,
-    role:'img',
-    'aria-label':config.aria
+    viewBox: '0 0 ' + width + ' ' + height,
+    role: 'img',
+    'aria-label': config.aria
   });
   svg.classList.add('dashboard-sparkline');
 
   for (let index = 0; index <= scale.intervals; index += 1) {
     const y = top + plotHeight * index / scale.intervals;
     const value = scale.maximum - index * scale.step;
-    const grid = svgNode('line', { x1:left, y1:y, x2:width-right, y2:y });
+    const grid = svgNode('line', { x1: left, y1: y, x2: width - right, y2: y });
     grid.classList.add('dashboard-chart-gridline');
-    const tick = svgNode('text', { x:left-7, y:y+3.5, 'text-anchor':'end' });
+    const tick = svgNode('text', { x: left - 7, y: y + 3.5, 'text-anchor': 'end' });
     tick.classList.add('dashboard-chart-axis-label');
     tick.textContent = axisValue(value, scale.step);
     svg.append(grid, tick);
@@ -131,8 +131,8 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
   for (let index = 0; index <= 4; index += 1) {
     const x = left + plotWidth * index / 4;
     const tick = svgNode('text', {
-      x, y:height-8,
-      'text-anchor':index === 0 ? 'start' : index === 4 ? 'end' : 'middle'
+      x, y: height - 8,
+      'text-anchor': index === 0 ? 'start' : index === 4 ? 'end' : 'middle'
     });
     tick.classList.add('dashboard-chart-axis-label');
     tick.textContent = axisTime(start + duration * index / 4);
@@ -145,7 +145,7 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
     const time = Date.parse(point?.at);
     const value = metricNumber(point?.[config.key]);
     if (!Number.isFinite(time) || value === null || time < start || time > end) return null;
-    return { time, value, x:positionX(time), y:positionY(value) };
+    return { time, value, x: positionX(time), y: positionY(value) };
   });
 
   let segment = [];
@@ -153,20 +153,24 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
   const finishSegment = () => {
     if (segment.length > 1) {
       const path = svgNode('path', {
-        d:segment.map((point, index) =>
+        d: segment.map((point, index) =>
           (index ? 'L' : 'M') + point.x.toFixed(2) + ',' + point.y.toFixed(2)).join(' ')
       });
       path.classList.add('dashboard-chart-line');
       svg.append(path);
     } else if (segment.length === 1) {
-      const dot = svgNode('circle', { cx:segment[0].x, cy:segment[0].y, r:2.5 });
+      const dot = svgNode('circle', { cx: segment[0].x, cy: segment[0].y, r: 2.5 });
       dot.classList.add('dashboard-chart-point');
       svg.append(dot);
     }
     segment = [];
   };
   for (const point of sampled) {
-    if (!point) { finishSegment(); previous = null; continue; }
+    if (!point) {
+      finishSegment();
+      previous = null;
+      continue;
+    }
     if (previous && point.time - previous.time > maximumGap) finishSegment();
     segment.push(point);
     previous = point;
@@ -175,9 +179,9 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
 
   const valid = sampled.filter(Boolean);
   if (valid.length) {
-    const crosshair = svgNode('line', { x1:0, x2:0, y1:top, y2:top+plotHeight, visibility:'hidden' });
+    const crosshair = svgNode('line', { x1: 0, x2: 0, y1: top, y2: top + plotHeight, visibility: 'hidden' });
     crosshair.classList.add('dashboard-chart-crosshair');
-    const dot = svgNode('circle', { cx:0, cy:0, r:4, visibility:'hidden' });
+    const dot = svgNode('circle', { cx: 0, cy: 0, r: 4, visibility: 'hidden' });
     dot.classList.add('dashboard-chart-hover-circle');
     svg.append(crosshair, dot);
     const tooltip = document.createElement('div');
@@ -196,10 +200,13 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
       const bounds = svg.getBoundingClientRect();
       if (!bounds.width) return;
       const cursorX = (event.clientX - bounds.left) / bounds.width * width;
-      if (cursorX < left || cursorX > width-right) { hide(); return; }
+      if (cursorX < left || cursorX > width - right) {
+        hide();
+        return;
+      }
       let closest = valid[0];
       for (const candidate of valid) {
-        if (Math.abs(candidate.x-cursorX) < Math.abs(closest.x-cursorX)) closest = candidate;
+        if (Math.abs(candidate.x - cursorX) < Math.abs(closest.x - cursorX)) closest = candidate;
       }
       if (lastPoint === closest) return;
       lastPoint = closest;
@@ -210,13 +217,13 @@ function drawSeriesChart(host, points, config, numeric, endAt, telemetry) {
       dot.setAttribute('cy', String(closest.y));
       dot.setAttribute('visibility', 'visible');
       tooltip.textContent = new Date(closest.time).toLocaleString('ru-RU', {
-        day:'2-digit', month:'2-digit', hour:'2-digit', minute:'2-digit'
+        day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit'
       }) + ' · ' + config.format(closest.value);
       tooltip.style.left = Math.max(22, Math.min(78, closest.x / width * 100)) + '%';
       tooltip.hidden = false;
     };
-    svg.addEventListener('pointermove', move, { passive:true });
-    svg.addEventListener('pointerdown', move, { passive:true });
+    svg.addEventListener('pointermove', move, { passive: true });
+    svg.addEventListener('pointerdown', move, { passive: true });
     svg.addEventListener('pointerleave', hide);
   }
   host.prepend(svg);
@@ -282,12 +289,12 @@ function drawChart(card, points, config, selectedTv, telemetry, generatedAt) {
 
 function drawAllCharts(points, selectedTv, telemetry, generatedAt) {
   const configs = [
-    { id:'fps', key:'fps_avg', format:(value)=>numberText(value, 1) + ' FPS',
-      aria:'FPS Player с числовой шкалой и осью времени' },
-    { id:'load', key:'player_load_percent', format:(value)=>numberText(value, 1) + '%',
-      aria:'Нагрузка главного потока Player в процентах, со шкалой от 0 до 100' },
-    { id:'memory', key:'memory_mb', format:(value)=>numberText(value, 0) + ' МБ',
-      aria:'Память JavaScript Player с числовой шкалой в мегабайтах' }
+    { id: 'fps', key: 'fps_avg', format: (value) => numberText(value, 1) + ' FPS',
+      aria: 'FPS Player с числовой шкалой и осью времени' },
+    { id: 'load', key: 'player_load_percent', format: (value) => numberText(value, 1) + '%',
+      aria: 'Нагрузка главного потока Player в процентах, со шкалой от 0 до 100' },
+    { id: 'memory', key: 'memory_mb', format: (value) => numberText(value, 0) + ' МБ',
+      aria: 'Память JavaScript Player с числовой шкалой в мегабайтах' }
   ];
   const hasTelemetry = [...configs.map((config) => config.key), 'uptime_hours'].some((key) =>
     points.some((point) => metricNumber(point?.[key]) !== null)
@@ -426,7 +433,7 @@ function syncRangeButtons() {
 }
 
 async function loadDashboard() {
-  const query = new URLSearchParams({ range:activeRange });
+  const query = new URLSearchParams({ range: activeRange });
   if (selectedScreenId) query.set('screen_id', String(selectedScreenId));
   const data = await api.get(`${API.overview}?${query.toString()}`);
   if (disposed) return;
@@ -449,7 +456,7 @@ function scheduleRefresh() {
   const seconds = Math.max(15, Number(state.site?.dashboard_refresh_seconds) || 60);
   refreshTimer = setTimeout(async () => {
     refreshTimer = null;
-    if (document.visibilityState !== 'hidden') await loadDashboard().catch(() => undefined);
+    if (document.visibilityState !== 'hidden') await loadDashboard().catch (() => undefined);
     scheduleRefresh();
   }, seconds * 1000);
 }
@@ -489,7 +496,7 @@ export function initialiseDashboard() {
   };
   controls.forEach((button) => button.addEventListener('click', onRange));
   select?.addEventListener('change', onTvChange);
-  window.addEventListener('resize', onResize, { passive:true });
+  window.addEventListener('resize', onResize, { passive: true });
   syncRangeButtons();
   void loadDashboard();
   scheduleRefresh();

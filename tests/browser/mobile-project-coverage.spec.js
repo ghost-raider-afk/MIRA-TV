@@ -6,41 +6,41 @@ async function login(page) {
   await page.getByLabel('Пароль').fill(process.env.E2E_ADMIN_PASSWORD || 'Browser-CI-Password1!');
   await Promise.all([
     page.waitForURL((url) => url.pathname === '/'),
-    page.getByRole('button', { name:/войти/i }).click()
+    page.getByRole('button', { name: /войти/i }).click()
   ]);
 }
 
 async function noOverflow(page, route, width) {
   const geometry = await page.evaluate(() => ({
-    viewport:document.documentElement.clientWidth,
-    html:document.documentElement.scrollWidth,
-    body:document.body.scrollWidth,
-    offenders:[...document.querySelectorAll('main *')]
+    viewport: document.documentElement.clientWidth,
+    html: document.documentElement.scrollWidth,
+    body: document.body.scrollWidth,
+    offenders: [...document.querySelectorAll('main *')]
       .filter((node) => {
         const rect = node.getBoundingClientRect();
         return rect.width > 1 && rect.right > document.documentElement.clientWidth + 1;
       })
       .slice(0, 8)
-      .map((node) => ({ tag:node.tagName, className:String(node.className).slice(0, 80),
-        right:Math.round(node.getBoundingClientRect().right) }))
+      .map((node) => ({ tag: node.tagName, className: String(node.className).slice(0, 80),
+        right: Math.round(node.getBoundingClientRect().right) }))
   }));
   const details = ' / ' + JSON.stringify(geometry.offenders);
   expect(geometry.html, route + ' overflows at ' + width + details).toBeLessThanOrEqual(geometry.viewport + 1);
   expect(geometry.body, route + ' body overflows at ' + width).toBeLessThanOrEqual(geometry.viewport + 1);
 }
 
-for (const width of [320,360,430,768]) {
+for (const width of [320, 360, 390, 430, 768]) {
   test('administrator routes fit the viewport at ' + width + 'px', async ({ page }) => {
     test.setTimeout(100_000);
-    await page.setViewportSize({ width, height:844 });
+    await page.setViewportSize({ width, height: 844 });
     await login(page);
     const locationResponse = await page.request.post('/api/locations', {
-      data:{ name:'Responsive '+width+' '+Date.now(), address:'Mobile test', active:true }
+      data: { name: 'Responsive ' + width + ' ' + Date.now(), address: 'Mobile test', active: true }
     });
     expect(locationResponse.status()).toBe(201);
     const location = await locationResponse.json();
     try {
-      const screenResponse = await page.request.post(`/api/locations/${location.id}/screens`, { data:{} });
+      const screenResponse = await page.request.post(`/api/locations/${location.id}/screens`, { data: {} });
       expect(screenResponse.status()).toBe(201);
       const screen = await screenResponse.json();
       const routes = [
@@ -59,6 +59,12 @@ for (const width of [320,360,430,768]) {
           await expect(page.locator('.app-header')).toBeVisible();
         }
         await noOverflow(page, route, width);
+        if (width === 360 && route === '/') {
+          await expect(page.locator('.ui-rail-button')).toHaveCount(5);
+          await page.locator('.ui-rail-button[aria-label="Каталог"]').click();
+          await expect(page).toHaveURL(/\/catalog$/);
+          await noOverflow(page, '/catalog via mobile rail', width);
+        }
         if (route === '/connect-tv') {
           await expect(page.locator('.connect-tv-progress em').last()).toBeInViewport();
         }
@@ -70,13 +76,13 @@ for (const width of [320,360,430,768]) {
       await noOverflow(page, '/screen-editor redirect', width);
       expect(errors).toEqual([]);
     } finally {
-      await page.request.delete(`/api/locations/${location.id}`).catch(() => undefined);
+      await page.request.delete(`/api/locations/${location.id}`).catch (() => undefined);
     }
   });
 }
 
 test('catalog dialogs and user controls remain usable at phone width', async ({ page }) => {
-  await page.setViewportSize({ width:320, height:700 });
+  await page.setViewportSize({ width: 320, height: 700 });
   await login(page);
   await page.goto('/catalog');
   await page.locator('#new-product').click();

@@ -23,7 +23,7 @@ test('Apply on TV bumps render revision and requests soft reprovision instead of
   assert.match(source, /crypto\.randomUUID\(\)/);
   assert.match(source, /realtime\?\.requestReprovision\?\.\(screenId, revision\.revision, commandId\)/);
   assert.match(source, /router\.get\('\/bindings\/:screenId\/apply\/:commandId'/);
-  assert.doesNotMatch(source, /notifyScreen\(screenId, revision\.revision, \{ forceRender:true \}\)/);
+  assert.doesNotMatch(source, /notifyScreen\(screenId, revision\.revision, \{ forceRender:\s*true \}\)/);
 });
 
 test('soft reprovision preserves binding while clearing only Player shell state', async () => {
@@ -32,11 +32,11 @@ test('soft reprovision preserves binding while clearing only Player shell state'
     readFile(new URL('../src/web/admin-ui/public/js/player/player-recovery.js', import.meta.url), 'utf8'),
     readFile(new URL('../src/realtime/player-realtime.js', import.meta.url), 'utf8')
   ]);
-  assert.match(server, /force_reprovision:state\.commandId/);
+  assert.match(server, /force_reprovision:\s*state\.commandId/);
   assert.match(server, /message\?\.type === 'reprovision\.ack'/);
   assert.match(server, /reprovision\?\.acknowledgedAt && !reprovision\.completedAt/);
   assert.match(client, /location\.replace\(recoveryUrl\(reprovision\)\)/);
-  assert.match(client, /type:'reprovision\.ack'/);
+  assert.match(client, /type:\s*'reprovision\.ack'/);
   assert.match(recovery, /registration\.unregister\(\)/);
   assert.match(recovery, /name\.startsWith\('mira-tv-player-shell-'\)/);
   assert.doesNotMatch(recovery, /localStorage\.clear|indexedDB\.deleteDatabase|mira-tv\.device-key/);
@@ -52,6 +52,6 @@ test('recovered Player requests a full five-component state while retaining LKG 
   assert.match(stateSync, /async function fetchDelta\(forceFullSnapshot = false\)/);
   assert.match(stateSync, /schema_version: forceFullSnapshot \? 0 : active\?\.schema_version \|\| 0/);
   assert.match(stateSync, /hashes: forceFullSnapshot \? \{\} : active\?\.hashes \|\| \{\}/);
-  assert.match(stateSync, /fetchDelta\(reason === 'reprovision'\)/);
+  assert.match(stateSync, /fetchDelta\(needsFullSnapshot \|\| reason === 'reprovision'\)/);
   assert.doesNotMatch(recovery, /clearLastKnownGood|clearAssetManifests|indexedDB\.deleteDatabase/);
 });

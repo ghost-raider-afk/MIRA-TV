@@ -5,7 +5,7 @@ import { productInput } from '../src/contracts/input.js';
 import { migrateCatalogProductAddress } from '../src/db/migrations/catalog-product-address.js';
 
 test('catalog product address is optional structured data', () => {
-  const product = productInput({ name:'Товар', producer:'Завод', address:'  Хабаровский край  ', price_primary:'100' });
+  const product = productInput({ name: 'Товар', producer: 'Завод', address: '  Хабаровский край  ', price_primary: '100' });
   assert.equal(product.address, 'Хабаровский край');
   assert.equal(product.price_secondary, '150');
 });

@@ -57,11 +57,17 @@ async function initialisePage(name) {
         import('./pages/scene.js'),
         import('./pages/scene-tv-apply.js')
       ]);
-      const disposeScene = initialiseSceneEditor();
+      const sceneLifecycle = initialiseSceneEditor();
       const disposeTvApply = initialiseSceneTvApply();
-      return () => {
-        disposeTvApply?.();
-        disposeScene?.();
+      return {
+        canLeave: () => sceneLifecycle?.canLeave?.(),
+        dispose() {
+          try {
+            disposeTvApply?.();
+          } finally {
+            sceneLifecycle?.dispose?.();
+          }
+        }
       };
     }
     case 'catalog': {

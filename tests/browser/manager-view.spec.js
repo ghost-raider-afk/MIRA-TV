@@ -106,10 +106,10 @@ test('manager uses the common sign-in and can inspect every saved active screen 
     await expect(adminPage.locator('#manager-settings-message')).toContainText('Активные сессии завершены');
 
     await login(managerPage, managerUsername, managerPassword, '/manager');
-    const defaultAccess=await managerPage.request.get('/api/manager/access');
+    const defaultAccess = await managerPage.request.get('/api/manager/access');
     expect(defaultAccess.ok()).toBeTruthy();
     expect(await defaultAccess.json()).toMatchObject({
-      all_locations:false, catalog_enabled:false, location_ids:[]
+      all_locations: false, catalog_enabled: false, location_ids: []
     });
     expect(await (await managerPage.request.get('/api/manager/overview')).json()).toEqual([]);
     expect((await managerPage.request.get('/api/manager/catalog')).status()).toBe(403);
@@ -117,7 +117,7 @@ test('manager uses the common sign-in and can inspect every saved active screen 
 
     await managerRow.getByText('Все торговые точки').click();
     await managerRow.getByText('Показывать каталог продукции и тары').click();
-    await managerRow.getByRole('button', { name:'Сохранить доступ' }).click();
+    await managerRow.getByRole('button', { name: 'Сохранить доступ' }).click();
     await expect(adminPage.locator('#manager-settings-message')).toContainText('сохранён');
     await managerPage.reload();
 
@@ -162,8 +162,8 @@ test('manager uses the common sign-in and can inspect every saved active screen 
 
     await managerPage.locator(`[data-manager-screen-id="${published.id}"]`).click();
     const fullscreen = managerPage.locator('#manager-fullscreen');
-    const previous = managerPage.getByRole('button', { name:'Предыдущий телевизор' });
-    const next = managerPage.getByRole('button', { name:'Следующий телевизор' });
+    const previous = managerPage.getByRole('button', { name: 'Предыдущий телевизор' });
+    const next = managerPage.getByRole('button', { name: 'Следующий телевизор' });
     await expect(fullscreen).not.toHaveClass(/is-hidden/);
     await expect(managerPage.locator('#manager-fullscreen-stage svg.menu-table-svg')).toHaveCount(1, { timeout: 5000 });
     await expect(managerPage.locator('#manager-fullscreen-title')).toHaveText(published.name);
@@ -171,17 +171,17 @@ test('manager uses the common sign-in and can inspect every saved active screen 
     await expect(next).toBeVisible();
     // Check actual fullscreen controls at each viewport size without resizing
     // a fullscreen browser window (Chromium rejects Browser.setWindowBounds).
-    const checkArrowGeometry=async (width) => {
+    const checkArrowGeometry = async (width) => {
       for (const [button, glyph] of [[previous, '‹'], [next, '›']]) {
         await expect(button.locator('span')).toHaveText(glyph);
-        const geometry=await button.evaluate((control) => {
-          const body=control.getBoundingClientRect();
-          const label=control.querySelector('span').getBoundingClientRect();
+        const geometry = await button.evaluate((control) => {
+          const body = control.getBoundingClientRect();
+          const label = control.querySelector('span').getBoundingClientRect();
           return {
-            width:body.width,height:body.height,
-            size:getComputedStyle(control).fontSize,
-            offsetX:((label.left+label.right)-(body.left+body.right))/2,
-            offsetY:((label.top+label.bottom)-(body.top+body.bottom))/2
+            width: body.width, height: body.height,
+            size: getComputedStyle(control).fontSize,
+            offsetX: ((label.left + label.right) - (body.left + body.right)) / 2,
+            offsetY: ((label.top + label.bottom) - (body.top + body.bottom)) / 2
           };
         });
         expect(geometry.width).toBe(width <= 900 ? 52 : 64);
@@ -205,19 +205,19 @@ test('manager uses the common sign-in and can inspect every saved active screen 
     await expect(managerPage.locator('#manager-fullscreen-title')).toHaveText(draft.name);
     expect(screenshotRequests).toBe(0);
     await managerPage.locator('#manager-fullscreen-close').click();
-    await managerPage.setViewportSize({ width:390, height:844 });
+    await managerPage.setViewportSize({ width: 390, height: 844 });
     await managerPage.locator(`[data-manager-screen-id="${published.id}"]`).click();
     await expect(fullscreen).not.toHaveClass(/is-hidden/);
     await checkArrowGeometry(390);
     await managerPage.locator('#manager-fullscreen-close').click();
-    await locationGroup.getByRole('button', { name:/свернуть/i }).click();
+    await locationGroup.getByRole('button', { name: /свернуть/i }).click();
     await expect(locationGroup.locator('[data-manager-screen-id]')).toHaveCount(0);
     await expect(managerPage.locator('.manager-screen-stage img')).toHaveCount(0);
 
-    await managerPage.setViewportSize({ width:390, height:844 });
+    await managerPage.setViewportSize({ width: 390, height: 844 });
     await locationGroup.locator('.manager-location-toggle').click();
     await expect(locationGroup.locator('[data-manager-screen-id]')).toHaveCount(2);
-    const horizontalOverflow=await managerPage.evaluate(
+    const horizontalOverflow = await managerPage.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth + 1
     );
     expect(horizontalOverflow).toBe(false);
@@ -238,7 +238,7 @@ test('manager uses the common sign-in and can inspect every saved active screen 
         stale.screen.resolution = '640×480';
         markOldStarted();
         await oldGate;
-        await route.fulfill({ response:original, json:stale });
+        await route.fulfill({ response: original, json: stale });
       } else {
         await route.continue();
       }
@@ -263,34 +263,34 @@ test('manager uses the common sign-in and can inspect every saved active screen 
     await managerPage.unroute(contextPattern);
 
     // The existing access UI must let an admin select exact points, not only all/none.
-    const otherLocationResponse=await adminPage.request.post('/api/locations', {
-      data:{ name:`Excluded Manager Point ${stamp}`, address:'Hidden to manager',active:true }
+    const otherLocationResponse = await adminPage.request.post('/api/locations', {
+      data: { name: `Excluded Manager Point ${stamp}`, address: 'Hidden to manager', active: true }
     });
     expect(otherLocationResponse.status()).toBe(201);
-    const excludedLocation=await otherLocationResponse.json();
-    excludedLocationId=excludedLocation.id;
-    const excludedScreen=await createScreen(adminPage,excludedLocationId);
+    const excludedLocation = await otherLocationResponse.json();
+    excludedLocationId = excludedLocation.id;
+    const excludedScreen = await createScreen(adminPage, excludedLocationId);
     screenIds.push(excludedScreen.id);
 
     await adminPage.goto('/settings');
-    const permissions=adminPage.locator(`[data-manager-username="${managerUsername}"]`);
+    const permissions = adminPage.locator(`[data-manager-username="${managerUsername}"]`);
     await expect(permissions.getByText('Какие торговые точки показывать менеджеру')).toBeVisible();
-    await permissions.getByRole('checkbox',{ name:'Все торговые точки',exact:true }).uncheck();
-    const assigned=permissions.locator('.manager-access-locations label').filter({ hasText:location.name });
-    const excluded=permissions.locator('.manager-access-locations label').filter({ hasText:excludedLocation.name });
+    await permissions.getByRole('checkbox', { name: 'Все торговые точки', exact: true }).uncheck();
+    const assigned = permissions.locator('.manager-access-locations label').filter({ hasText: location.name });
+    const excluded = permissions.locator('.manager-access-locations label').filter({ hasText: excludedLocation.name });
     await assigned.locator('input[type="checkbox"]').check();
     await excluded.locator('input[type="checkbox"]').uncheck();
     await expect(permissions.locator('.manager-access-location-summary')).toContainText('Выбрано 1 из');
-    await permissions.getByRole('button',{ name:'Сохранить доступ' }).click();
-    const granted=await managerPage.request.get('/api/manager/access');
-    expect(await granted.json()).toMatchObject({ all_locations:false,location_ids:[Number(locationId)] });
+    await permissions.getByRole('button', { name: 'Сохранить доступ' }).click();
+    const granted = await managerPage.request.get('/api/manager/access');
+    expect(await granted.json()).toMatchObject({ all_locations: false, location_ids: [Number(locationId)] });
     await managerPage.reload();
-    await expect(managerPage.locator('.manager-location').filter({ hasText:location.name })).toHaveCount(1);
-    await expect(managerPage.locator('.manager-location').filter({ hasText:excludedLocation.name })).toHaveCount(0);
+    await expect(managerPage.locator('.manager-location').filter({ hasText: location.name })).toHaveCount(1);
+    await expect(managerPage.locator('.manager-location').filter({ hasText: excludedLocation.name })).toHaveCount(0);
     expect((await managerPage.request.get(`/api/manager/screens/${excludedScreen.id}/context`)).status()).toBe(404);
 
-    const restrict=await adminPage.request.put(`/api/admin/managers/${managerUsername}/access`,{
-      data:{ all_locations:false,catalog_enabled:false,location_ids:[] }
+    const restrict = await adminPage.request.put(`/api/admin/managers/${managerUsername}/access`, {
+      data: { all_locations: false, catalog_enabled: false, location_ids: [] }
     });
     expect(restrict.ok()).toBeTruthy();
     await managerPage.reload();
@@ -303,10 +303,10 @@ test('manager uses the common sign-in and can inspect every saved active screen 
   } finally {
     await managerContext.close();
     if (adminPage.isClosed() === false) {
-      await adminPage.request.delete(`/api/admin/managers/${encodeURIComponent(managerUsername)}`).catch(() => undefined);
-      for (const id of screenIds) await adminPage.request.delete(`/api/screens/${id}`).catch(() => undefined);
-      if (locationId) await adminPage.request.delete(`/api/locations/${locationId}`).catch(() => undefined);
-      if (excludedLocationId) await adminPage.request.delete(`/api/locations/${excludedLocationId}`).catch(() => undefined);
+      await adminPage.request.delete(`/api/admin/managers/${encodeURIComponent(managerUsername)}`).catch (() => undefined);
+      for (const id of screenIds) await adminPage.request.delete(`/api/screens/${id}`).catch (() => undefined);
+      if (locationId) await adminPage.request.delete(`/api/locations/${locationId}`).catch (() => undefined);
+      if (excludedLocationId) await adminPage.request.delete(`/api/locations/${excludedLocationId}`).catch (() => undefined);
     }
     await adminContext.close();
   }

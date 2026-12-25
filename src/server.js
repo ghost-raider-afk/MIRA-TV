@@ -42,7 +42,7 @@ const miraFontDir = '/usr/share/fonts/truetype/dejavu';
 
 async function initialiseStore(store, config) {
   await store.init();
-  await migrateLegacyBackgroundAssets(config.siteAssetsRoot).catch((error) => {
+  await migrateLegacyBackgroundAssets(config.siteAssetsRoot).catch ((error) => {
     logger.warn('Legacy monitor backgrounds could not be migrated', { error });
   });
   const bootstrapAdmin = config.bootstrapAdmin
@@ -160,7 +160,7 @@ function mountPublicRoutes(app, { store, config, realtime, weatherService }) {
   app.use('/fonts', express.static(miraFontDir, { etag: true, maxAge: '30d', immutable: true }));
   app.get('/api/public/config', async (_request, response) => {
     const site = siteSettingsResponse(await store.getSiteSettings(), config);
-    response.json({ app_name: site.app_name, logo_url: site.logo_url, favicon_url: site.favicon_url, accent_color: site.accent_color, signin_logo_size: site.signin_logo_size });
+    response.json({ app_name: site.app_name, logo_url: site.logo_url, favicon_url: site.favicon_url, accent_color: site.accent_color, signin_logo_size: site.signin_logo_size, signin_seasonal_enabled: site.signin_seasonal_enabled === true, signin_seasonal_text: site.signin_seasonal_text ?? '' });
   });
   const rotateDeviceSession = createDeviceSessionRotationMiddleware({ store, config });
   app.use(['/api/device/session', '/api/device/metrics', '/api/device/player-delta'], rotateDeviceSession);
@@ -217,8 +217,14 @@ function mountFrontend(app, requirePageSession, requirePageRole) {
     index: false, etag: true, maxAge: 0,
     setHeaders(response, filename) {
       const extension = path.extname(filename).toLowerCase();
-      if (extension === '.html') { response.setHeader('Cache-Control', 'no-store'); return; }
-      if (extension === '.js' || extension === '.css') { response.setHeader('Cache-Control', 'no-cache, must-revalidate'); return; }
+      if (extension === '.html') {
+        response.setHeader('Cache-Control', 'no-store');
+        return;
+      }
+      if (extension === '.js' || extension === '.css') {
+        response.setHeader('Cache-Control', 'no-cache, must-revalidate');
+        return;
+      }
       response.setHeader('Cache-Control', 'public, max-age=3600, must-revalidate');
     }
   }));
@@ -229,13 +235,13 @@ export async function createApp(config = loadConfig(), { store: suppliedStore } 
   await initialiseStore(store, config);
   await recoverRuntimeState(store, config);
   const realtime = createPlayerRealtime({ store });
-  const requestNotifications = createRequestNotificationHub(store.pool);
+  const resolveSession = createSessionResolver(store, config);
+  const requestNotifications = createRequestNotificationHub(store.pool, { resolveSession });
   const weatherService = createWeatherService({ store, config, logger });
   const app = express();
   configureSecurity(app, config);
   mountPublicRoutes(app, { store, config, realtime, weatherService });
   app.use('/api/auth', protectStateChangingRequest, createAuthRouter({ store, config }));
-  const resolveSession = createSessionResolver(store, config);
   const { requireApiSession, requirePageSession, requireApiRole, requirePageRole } = createSessionMiddleware(resolveSession);
   const dependencies = { store, config, realtime, weatherService, requestNotifications };
   mountProtectedApi(app, dependencies, requireApiSession, requireApiRole);

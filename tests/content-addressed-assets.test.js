@@ -44,10 +44,10 @@ test('background and scene image uploads deduplicate into one global content ass
     const files = (await readdir(path.join(root, 'content'))).filter((name) => name.startsWith('asset-'));
     assert.equal(files.length, 1);
 
-    const settings = menuSettingsInput({ background_image_url:background.publicUrl }, { allowBackgroundImage:true });
+    const settings = menuSettingsInput({ background_image_url: background.publicUrl }, { allowBackgroundImage: true });
     assert.equal(settings.background_image_url, background.publicUrl);
   } finally {
-    await rm(root, { recursive:true, force:true });
+    await rm(root, { recursive: true, force: true });
   }
 });
 
@@ -59,12 +59,12 @@ test('shared content asset is never force-deleted by a failed background save cl
     const asset = await createScreenBackground(PNG, cfg);
     const store = { async isContentAssetReferenced(url) { return url === asset.publicUrl; } };
 
-    assert.equal(await deleteContentAsset(asset.publicUrl, { store, config:cfg }), false);
+    assert.equal(await deleteContentAsset(asset.publicUrl, { store, config: cfg }), false);
     await access(path.join(root, 'content', path.basename(asset.publicUrl)));
 
     const routes = await readFile(new URL('../src/api/screens/routes.js', import.meta.url), 'utf8');
     assert.doesNotMatch(routes, /deleteScreenBackground\(asset\.publicUrl, \{ store, config, force: true \}\)/);
   } finally {
-    await rm(root, { recursive:true, force:true });
+    await rm(root, { recursive: true, force: true });
   }
 });

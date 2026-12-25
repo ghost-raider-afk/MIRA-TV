@@ -16,14 +16,31 @@ export function initialiseSignIn() {
   const submit = element('signin-submit');
   if (!(form instanceof HTMLFormElement) || !(submit instanceof HTMLButtonElement)) return;
 
+  let interacting = false;
+  let redirecting = false;
+  const markInteraction = () => { interacting = true; };
+  form.addEventListener('input', markInteraction, { once: true });
+  form.addEventListener('pointerdown', markInteraction, { once: true });
+  form.addEventListener('keydown', markInteraction, { once: true });
+  const canStartSeasonal = () => !interacting && !redirecting && form.isConnected && !document.hidden && !window.matchMedia('(prefers-reduced-motion: reduce)').matches && !element('username').value && !element('password').value;
+
   void api.get(API.publicConfig)
-    .then(applyPresentation)
-    .catch(() => undefined)
+    .then((site) => {
+      applyPresentation(site);
+      if (site?.signin_seasonal_enabled === true && canStartSeasonal()) {
+        void import('./signin/seasonal/index.js').then(({ mountSeasonalSignIn }) => mountSeasonalSignIn(form, canStartSeasonal, site.signin_seasonal_text)).catch (() => undefined);
+      }
+    })
+    .catch (() => undefined)
     .finally(revealPresentation);
 
-  void api.get(API.session).then((session) => window.location.replace(homeForSession(session))).catch(() => undefined);
+  void api.get(API.session).then((session) => {
+    redirecting = true;
+    window.location.replace(homeForSession(session));
+  }).catch (() => undefined);
   form.addEventListener('submit', async (event) => {
     event.preventDefault();
+    interacting = true;
     setPending(submit, true, 'Выполняется вход…');
     try {
       await api.post(API.login, {
@@ -32,6 +49,7 @@ export function initialiseSignIn() {
       });
       const session = await api.get(API.session);
       try { window.sessionStorage.setItem('mira-login-greeting', session.username); } catch { /* Storage may be blocked. */ }
+      redirecting = true;
       window.location.replace(homeForSession(session));
     } catch (error) {
       setMessage('signin-message', error.message);

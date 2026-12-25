@@ -6,23 +6,24 @@ import {
   createActivationCredentials,
   deterministicDeviceSessionToken,
   deviceSessionCookie,
+  deviceSessionExpiresAt,
   deviceSessionTokenFromRequest,
   remoteAddress,
   tokenHash,
   userAgent
 } from '../../services/device-session-service.js';
 import {
-  PLAYER_STATE_SCHEMA_VERSION,
+  PLAYER_COMPONENTS,
   buildPlayerState,
   deltaPlayerContext,
   fullPlayerContext,
-  playerRuntimeHash
+  playerContextEtag,
+  unchangedPlayerContext
 } from '../../services/player-context-service.js';
 import { hasWeatherCoordinates } from '../../services/weather-service.js';
 import { sceneWeatherSettings } from '../../contracts/scene.js';
 import { themeWeatherSettings } from '../../contracts/menu-theme.js';
 
-const PLAYER_COMPONENTS = new Set(['screen', 'menu', 'scene', 'content_manifest', 'runtime']);
 const LOG_LEVELS = new Set(['info', 'warn', 'error']);
 
 function activationId(value) {
@@ -70,7 +71,7 @@ function knownPlayerState(value) {
   const hashes = {};
   if (value.hashes && typeof value.hashes === 'object' && !Array.isArray(value.hashes)) {
     for (const [name, hash] of Object.entries(value.hashes)) {
-      if (PLAYER_COMPONENTS.has(name) && typeof hash === 'string' && /^[A-Za-z0-9_-]{20,128}$/.test(hash)) hashes[name] = hash;
+      if (PLAYER_COMPONENTS.includes(name) && typeof hash === 'string' && /^[A-Za-z0-9_-]{20,128}$/.test(hash)) hashes[name] = hash;
     }
   }
   return { schema_version: Number.isSafeInteger(schemaVersion) ? schemaVersion : 0, hashes };
@@ -183,7 +184,7 @@ async function resolveAuthorizedActivation(store, config, id, secret) {
       authorizedBy: activation.approved_by
     });
     const sessionId = crypto.randomUUID();
-    const expiresAt = new Date(Date.now() + config.deviceSessionTtlDays * 86_400_000).toISOString();
+    const expiresAt = deviceSessionExpiresAt(config);
     await tx.createDeviceSession({ id: sessionId, deviceId: device.id, tokenHash: rawTokenHash, expiresAt });
     const consumed = await tx.markDeviceActivationConsumed(activation.id, device.id, sessionId);
     if (!consumed) throw new Error('Не удалось завершить авторизацию телевизора.');
@@ -333,12 +334,15 @@ export function createDevicePublicRouter({ store, config, realtime, weatherServi
     if (!session) return response.status(401).json({ error: 'Телевизор не авторизован.' });
     const currentRevision = await renderRevision(store, session.screen_id);
     if (!currentRevision) return response.status(401).json({ error: 'Монитор недоступен.' });
-    const etag = `"${PLAYER_STATE_SCHEMA_VERSION}:${currentRevision}"`;
+    const etag = playerContextEtag(session.screen_id, currentRevision);
     response.setHeader('Cache-Control', 'private, no-cache');
-    response.setHeader('ETag', etag);
-    if (request.get('if-none-match') === etag) return response.status(304).end();
+    if (request.get('if-none-match') === etag) {
+      response.setHeader('ETag', etag);
+      return response.status(304).end();
+    }
     const state = await buildPlayerState(store, session, config, { renderRevision: currentRevision });
     if (!state) return response.status(401).json({ error: 'Монитор недоступен.' });
+    response.setHeader('ETag', playerContextEtag(session.screen_id, state.render_revision));
     return response.json(fullPlayerContext(state));
   });
 
@@ -348,19 +352,10 @@ export function createDevicePublicRouter({ store, config, realtime, weatherServi
     const known = knownPlayerState(request.body);
     const currentRevision = await renderRevision(store, session.screen_id);
     if (!currentRevision) return response.status(401).json({ error: 'Монитор недоступен.' });
-    const runtimeHash = playerRuntimeHash(config, currentRevision);
     response.setHeader('Cache-Control', 'private, no-store');
-    // Fast path: no screen revision change means no draft/catalog reads and no full hashing.
-    if (known.schema_version === PLAYER_STATE_SCHEMA_VERSION && known.hashes.runtime === runtimeHash) {
-      return response.json({
-        schema_version: PLAYER_STATE_SCHEMA_VERSION,
-        revision: `${PLAYER_STATE_SCHEMA_VERSION}:${currentRevision}`,
-        render_revision: currentRevision,
-        hashes: known.hashes,
-        changed: {},
-        unchanged: true
-      });
-    }
+    // Fast path: complete, screen-scoped validators avoid draft/catalog reads and full hashing.
+    const unchanged = unchangedPlayerContext(config, session.screen_id, currentRevision, known);
+    if (unchanged) return response.json(unchanged);
     const state = await buildPlayerState(store, session, config, { renderRevision: currentRevision });
     if (!state) return response.status(401).json({ error: 'Монитор недоступен.' });
     return response.json(deltaPlayerContext(state, known));
@@ -382,9 +377,10 @@ export function createDevicePublicRouter({ store, config, realtime, weatherServi
     const session = await resolveDeviceSession(store, config, request, response);
     if (!session) return response.status(401).json({ error: 'Телевизор не авторизован.' });
     const draft = await store.getScreenDraft(session.screen_id);
+    const themeSettings = themeWeatherSettings(draft?.settings?.theme, draft?.scene);
     const settings = request.query.source === 'theme'
-      ? themeWeatherSettings(draft?.settings?.theme, draft?.scene)
-      : sceneWeatherSettings(draft?.scene, session.screen_id);
+      ? themeSettings
+      : sceneWeatherSettings(draft?.scene, session.screen_id, themeSettings);
     if (!settings?.enabled || !hasWeatherCoordinates(settings)) return response.status(204).end();
     const snapshot = await weatherService.getSnapshot(settings);
     response.setHeader('Cache-Control', 'private, no-store');

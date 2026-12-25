@@ -7,6 +7,9 @@ import { constructorThemeTemplateInput } from '../../contracts/theme-template.js
 import { ValidationError } from '../../shared/errors.js';
 import { createScreenBackground, deleteScreenBackground } from '../../services/screen-background-service.js';
 import { createSceneAssetStream, deleteSceneAsset } from '../../services/scene-assets-service.js';
+import { assertNewAssetReferences } from '../../services/asset-cleanup.js';
+import { withRenderReferenceWrite, withRenderReferenceTransaction } from '../../services/render-reference-write.js';
+import { markScreenAndLocationRenderChanged } from '../../services/screen-render-notifier.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
 function settingsOptions(config) {
@@ -17,18 +20,18 @@ function notifyRevisions(realtime, revisions) {
   for (const item of revisions || []) realtime?.notifyScreen(item.screen_id, item.revision);
 }
 
-async function cloneScreen(tx, sourceId, targetLocationId, config, updatedBy) {
+async function cloneScreen(tx, sourceId, targetLocationId, config) {
   const source = await tx.getScreen(sourceId);
   if (!source) throw notFound();
   const draft = await tx.getScreenDraft(source.id);
   const created = await tx.createScreen({ location_id: targetLocationId, resolution: source.resolution, status: 'draft', active: source.active !== false });
+  if (!created) throw notFound();
   const saved = await tx.saveScreenDraft(created.id, {
     rows: structuredClone(draft.rows || []),
     settings: menuSettingsInput(draft.settings || {}, settingsOptions(config)),
     scene: structuredClone(draft.scene || { version: 1, elements: [] })
   }, 1);
   if (!saved) throw conflict('Не удалось создать независимую копию монитора.');
-  await tx.markScreenRenderChanged([created.id], ['screen', 'menu', 'scene'], 'screen.cloned', updatedBy);
   return tx.getScreen(created.id);
 }
 
@@ -126,8 +129,8 @@ function sceneElementByType(scene, type, index = 0) {
 function bulkThemeElement(value, expectedType, config) {
   if (!value) return null;
   const element = sceneInput(
-    { version:1, elements:[value] },
-    { maxWidth:config.screenMaxWidth, maxHeight:config.screenMaxHeight }
+    { version: 1, elements: [value] },
+    { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight }
   ).elements[0];
   if (element?.type !== expectedType) throw new ValidationError(`Элемент темы должен иметь тип «${expectedType}».`);
   return element;
@@ -144,92 +147,104 @@ function themeOverridePatch(theme, value) {
 
 export function createScreensRouter({ store, config, realtime }) {
   const router = express.Router();
+  const referenceTransaction = (run) => withRenderReferenceTransaction(store, run);
 
   router.get('/screens', async (_request, response) => response.json(await store.listScreens()));
-  router.get('/screens/menu-themes', (_request, response) => response.json({ schema_version:MENU_THEME_SCHEMA_VERSION, presets:menuThemeCatalog() }));
+  router.get('/screens/menu-themes', (_request, response) => response.json({ schema_version: MENU_THEME_SCHEMA_VERSION, presets: menuThemeCatalog() }));
 
-  router.get('/screens/menu-themes/custom', async (_request,response) => {
-    const templates=await store.listMenuThemeTemplates();
-    response.json(templates.map(({id,name,created_by,updated_by,created_at,updated_at})=>({id,name,created_by,updated_by,created_at,updated_at})));
+  router.get('/screens/menu-themes/custom', async (_request, response) => {
+    const templates = await store.listMenuThemeTemplates();
+    response.json(templates.map(({ id, name, created_by, updated_by, created_at, updated_at }) => ({ id, name, created_by, updated_by, created_at, updated_at })));
   });
 
-  router.get('/screens/menu-themes/custom/:templateId', async (request,response) => {
-    const template=await store.getMenuThemeTemplate(positiveId(request.params.templateId,'templateId'));
-    if(!template) throw notFound();
+  router.get('/screens/menu-themes/custom/:templateId', async (request, response) => {
+    const template = await store.getMenuThemeTemplate(positiveId(request.params.templateId, 'templateId'));
+    if (!template) throw notFound();
     response.json(template);
   });
 
-  router.post('/screens/menu-themes/custom', async (request,response) => {
-    const input=constructorThemeTemplateInput(request.body,{maxWidth:config.screenMaxWidth,maxHeight:config.screenMaxHeight,maxBytes:config.menuDraftMaxBytes});
+  router.post('/screens/menu-themes/custom', async (request, response) => {
+    const input = constructorThemeTemplateInput(request.body, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight, maxBytes: config.menuDraftMaxBytes });
     let saved;
-    try { saved=await store.createMenuThemeTemplate({...input,username:request.session.sub}); }
-    catch(error) {
-      if(error?.code==='23505') throw new ValidationError('Пользовательская тема с таким названием уже существует.');
+    try {
+      saved = await withRenderReferenceWrite(async () => {
+        await assertNewAssetReferences(config, null, input);
+        return store.createMenuThemeTemplate({ ...input, username: request.session.sub });
+      });
+    }
+    catch (error) {
+      if (error?.code === '23505') throw new ValidationError('Пользовательская тема с таким названием уже существует.');
       throw error;
     }
-    await activity(store,request,{action:'menu_theme_template.created',entity_type:'menu_theme_template',entity_id:saved.id,message:`Сохранена пользовательская тема «${saved.name}».`});
+    await activity(store, request, { action: 'menu_theme_template.created', entity_type: 'menu_theme_template', entity_id: saved.id, message: `Сохранена пользовательская тема «${saved.name}».` });
     response.status(201).json(saved);
   });
 
-  router.put('/screens/menu-themes/custom/:templateId', async (request,response) => {
-    const id=positiveId(request.params.templateId,'templateId');
-    const previous=await store.getMenuThemeTemplate(id);
-    if(!previous) throw notFound();
-    const input=constructorThemeTemplateInput(request.body,{maxWidth:config.screenMaxWidth,maxHeight:config.screenMaxHeight,maxBytes:config.menuDraftMaxBytes});
-    let saved;
-    try { saved=await store.updateMenuThemeTemplate(id,{...input,username:request.session.sub}); }
-    catch(error) {
-      if(error?.code==='23505') throw new ValidationError('Пользовательская тема с таким названием уже существует.');
+  router.put('/screens/menu-themes/custom/:templateId', async (request, response) => {
+    const id = positiveId(request.params.templateId, 'templateId');
+    const input = constructorThemeTemplateInput(request.body, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight, maxBytes: config.menuDraftMaxBytes });
+    let previous, saved;
+    try {
+      saved = await withRenderReferenceWrite(async () => {
+        previous = await store.getMenuThemeTemplate(id);
+        if (!previous) throw notFound();
+        await assertNewAssetReferences(config, previous, input);
+        return store.updateMenuThemeTemplate(id, { ...input, username: request.session.sub });
+      });
+    }
+    catch (error) {
+      if (error?.code === '23505') throw new ValidationError('Пользовательская тема с таким названием уже существует.');
       throw error;
     }
-    const previousBackground=String(previous.settings?.background_image_url || '');
-    if(previousBackground && previousBackground!==saved.settings?.background_image_url) await deleteScreenBackground(previousBackground,{store,config});
-    const nextAssets=new Set(sceneAssetUrls(saved.scene));
-    await Promise.all(sceneAssetUrls(previous.scene).filter((url)=>!nextAssets.has(url)).map((url)=>deleteSceneAsset(url,{store,config})));
-    await activity(store,request,{action:'menu_theme_template.updated',entity_type:'menu_theme_template',entity_id:saved.id,message:`Обновлена пользовательская тема «${saved.name}».`});
+    const previousBackground = String(previous.settings?.background_image_url || '');
+    if (previousBackground && previousBackground !== saved.settings?.background_image_url) await deleteScreenBackground(previousBackground, { store, config });
+    const nextAssets = new Set(sceneAssetUrls(saved.scene));
+    await Promise.all(sceneAssetUrls(previous.scene).filter((url) => !nextAssets.has(url)).map((url) => deleteSceneAsset(url, { store, config })));
+    await activity(store, request, { action: 'menu_theme_template.updated', entity_type: 'menu_theme_template', entity_id: saved.id, message: `Обновлена пользовательская тема «${saved.name}».` });
     response.json(saved);
   });
 
-  router.delete('/screens/menu-themes/custom/:templateId', async (request,response) => {
-    const id=positiveId(request.params.templateId,'templateId');
-    const removed=await store.deleteMenuThemeTemplate(id);
-    if(!removed) throw notFound();
-    const background=String(removed.settings?.background_image_url || '');
-    if(background) await deleteScreenBackground(background,{store,config});
-    await Promise.all(sceneAssetUrls(removed.scene).map((url)=>deleteSceneAsset(url,{store,config})));
-    await activity(store,request,{action:'menu_theme_template.deleted',entity_type:'menu_theme_template',entity_id:id,message:`Удалена пользовательская тема «${removed.name}».`});
+  router.delete('/screens/menu-themes/custom/:templateId', async (request, response) => {
+    const id = positiveId(request.params.templateId, 'templateId');
+    const removed = await withRenderReferenceWrite(() => store.deleteMenuThemeTemplate(id));
+    if (!removed) throw notFound();
+    const background = String(removed.settings?.background_image_url || '');
+    if (background) await deleteScreenBackground(background, { store, config });
+    await Promise.all(sceneAssetUrls(removed.scene).map((url) => deleteSceneAsset(url, { store, config })));
+    await activity(store, request, { action: 'menu_theme_template.deleted', entity_type: 'menu_theme_template', entity_id: id, message: `Удалена пользовательская тема «${removed.name}».` });
     response.status(204).end();
   });
 
-  router.post('/screens/menu-themes/custom/:templateId/apply', async (request,response) => {
-    const template=await store.getMenuThemeTemplate(positiveId(request.params.templateId,'templateId'));
-    if(!template) throw notFound();
-    const input=constructorThemeTemplateInput({name:template.name,settings:template.settings,scene:template.scene},{maxWidth:config.screenMaxWidth,maxHeight:config.screenMaxHeight,maxBytes:config.menuDraftMaxBytes});
-    const values=Array.isArray(request.body?.target_screen_ids) ? request.body.target_screen_ids : [];
-    if(values.length<1 || values.length>100) throw new ValidationError('Выберите от 1 до 100 мониторов.');
-    const targetIds=[...new Set(values.map((value)=>positiveId(value,'target_screen_ids')))].sort((a,b)=>a-b);
-    const result=await store.transaction(async (tx)=>{
-      const applied=[],droppedBackgrounds=[],droppedAssets=[];
-      for(const screenId of targetIds) {
-        if(!await tx.lockScreen(screenId)) throw notFound();
-        const draft=await tx.getScreenDraft(screenId);
-        const previousBackground=String(draft.settings?.background_image_url || '');
-        const previousAssets=new Set(sceneAssetUrls(draft.scene));
-        const saved=await tx.saveScreenDraft(screenId,{rows:draft.rows || [],settings:structuredClone(input.settings),scene:structuredClone(input.scene)},Number(draft.revision || 0));
-        if(!saved) throw conflict('Один из выбранных мониторов был изменён параллельно. Повторите применение.');
-        if(previousBackground && previousBackground!==saved.settings?.background_image_url) droppedBackgrounds.push(previousBackground);
-        const nextAssets=new Set(sceneAssetUrls(saved.scene));
-        droppedAssets.push(...[...previousAssets].filter((url)=>!nextAssets.has(url)));
+  router.post('/screens/menu-themes/custom/:templateId/apply', async (request, response) => {
+    const template = await store.getMenuThemeTemplate(positiveId(request.params.templateId, 'templateId'));
+    if (!template) throw notFound();
+    const input = constructorThemeTemplateInput({ name: template.name, settings: template.settings, scene: template.scene }, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight, maxBytes: config.menuDraftMaxBytes });
+    const values = Array.isArray(request.body?.target_screen_ids) ? request.body.target_screen_ids : [];
+    if (values.length < 1 || values.length > 100) throw new ValidationError('Выберите от 1 до 100 мониторов.');
+    const targetIds = [...new Set(values.map((value) => positiveId(value, 'target_screen_ids')))].sort((a, b) => a - b);
+    const result = await referenceTransaction(async (tx) => {
+      const applied = [], droppedBackgrounds = [], droppedAssets = [];
+      for (const screenId of targetIds) {
+        if (!await tx.lockScreen(screenId)) throw notFound();
+        const draft = await tx.getScreenDraft(screenId);
+        const previousBackground = String(draft.settings?.background_image_url || '');
+        const previousAssets = new Set(sceneAssetUrls(draft.scene));
+        await assertNewAssetReferences(config, draft, input);
+        const saved = await tx.saveScreenDraft(screenId, { rows: draft.rows || [], settings: structuredClone(input.settings), scene: structuredClone(input.scene) }, Number(draft.revision || 0));
+        if (!saved) throw conflict('Один из выбранных мониторов был изменён параллельно. Повторите применение.');
+        if (previousBackground && previousBackground !== saved.settings?.background_image_url) droppedBackgrounds.push(previousBackground);
+        const nextAssets = new Set(sceneAssetUrls(saved.scene));
+        droppedAssets.push(...[...previousAssets].filter((url) => !nextAssets.has(url)));
         applied.push(screenId);
       }
-      const revisions=await tx.markScreenRenderChanged(applied,['menu','scene'],'menu_theme_template.applied',request.session.sub);
-      return {applied,revisions,droppedBackgrounds,droppedAssets};
+      const revisions = await tx.markScreenRenderChanged(applied, ['menu', 'scene'], 'menu_theme_template.applied', request.session.sub);
+      return { applied, revisions, droppedBackgrounds, droppedAssets };
     });
-    await Promise.all([...new Set(result.droppedBackgrounds)].map((url)=>deleteScreenBackground(url,{store,config})));
-    await Promise.all([...new Set(result.droppedAssets)].map((url)=>deleteSceneAsset(url,{store,config})));
-    await activity(store,request,{action:'menu_theme_template.applied',entity_type:'menu_theme_template',entity_id:template.id,message:`Пользовательская тема «${template.name}» применена к мониторам: ${result.applied.join(', ')}.`});
-    notifyRevisions(realtime,result.revisions);
-    response.json({applied_screen_ids:result.applied,applied_screens:result.revisions.map((item)=>({screen_id:item.screen_id,revision:item.revision}))});
+    await Promise.all([...new Set(result.droppedBackgrounds)].map((url) => deleteScreenBackground(url, { store, config })));
+    await Promise.all([...new Set(result.droppedAssets)].map((url) => deleteSceneAsset(url, { store, config })));
+    await activity(store, request, { action: 'menu_theme_template.applied', entity_type: 'menu_theme_template', entity_id: template.id, message: `Пользовательская тема «${template.name}» применена к мониторам: ${result.applied.join(', ')}.` });
+    notifyRevisions(realtime, result.revisions);
+    response.json({ applied_screen_ids: result.applied, applied_screens: result.revisions.map((item) => ({ screen_id: item.screen_id, revision: item.revision })) });
   });
   router.get('/screens/:id', async (request, response) => {
     const screen = await store.getScreen(positiveId(request.params.id, 'id'));
@@ -298,13 +313,13 @@ export function createScreensRouter({ store, config, realtime }) {
     const overridePatch = kind === 'theme' ? themeOverridePatch(sourceTheme, request.body?.override_settings) : {};
     if (kind === 'theme') {
       const bindingScene = {
-        version:1,
-        elements:[sourceLogo,sourceWeather].filter(Boolean)
+        version: 1,
+        elements: [sourceLogo, sourceWeather].filter(Boolean)
       };
       validateMenuThemeBindings(sourceTheme, bindingScene);
     }
 
-    const result = await store.transaction(async (tx) => {
+    const result = await referenceTransaction(async (tx) => {
       const appliedScreenIds = [];
       const droppedBackgrounds = [];
       const droppedSceneAssets = [];
@@ -343,13 +358,13 @@ export function createScreensRouter({ store, config, realtime }) {
           const mappedWeather = sourceWeather ? sceneElementByType(nextScene, 'weather', 0) : null;
           const mappedTheme = menuThemeInput({
             ...sourceTheme,
-            brand:{ ...sourceTheme.brand, logo_element_id:mappedLogo?.id || '' },
-            utility_slot:{ ...sourceTheme.utility_slot, weather_element_id:mappedWeather?.id || '' }
+            brand: { ...sourceTheme.brand, logo_element_id: mappedLogo?.id || '' },
+            utility_slot: { ...sourceTheme.utility_slot, weather_element_id: mappedWeather?.id || '' }
           });
           nextSettings = menuSettingsInput({
             ...nextSettings,
             ...overridePatch,
-            theme:mappedTheme
+            theme: mappedTheme
           }, settingsOptions(config));
           validateMenuThemeBindings(nextSettings.theme, nextScene);
           if (previousBackground && previousBackground !== nextSettings.background_image_url) droppedBackgrounds.push(previousBackground);
@@ -362,6 +377,7 @@ export function createScreensRouter({ store, config, realtime }) {
           droppedSceneAssets.push(...[...previousAssets].filter((url) => !nextAssets.has(url)));
         }
 
+        await assertNewAssetReferences(config, draft, { settings: nextSettings, scene: nextScene });
         const saved = await tx.saveScreenDraft(targetId, {
           rows: draft.rows || [],
           settings: nextSettings,
@@ -373,7 +389,7 @@ export function createScreensRouter({ store, config, realtime }) {
 
       const revisions = await tx.markScreenRenderChanged(
         appliedScreenIds,
-        kind === 'theme' ? ['menu','scene'] : [kind === 'background' ? 'menu' : 'scene'],
+        kind === 'theme' ? ['menu', 'scene'] : [kind === 'background' ? 'menu' : 'scene'],
         'screen.scene_settings.applied',
         request.session.sub
       );
@@ -403,7 +419,7 @@ export function createScreensRouter({ store, config, realtime }) {
   router.put('/screens/:id/draft', async (request, response) => {
     const id = positiveId(request.params.id, 'id');
     const expectedRevision = positiveId(request.body?.revision, 'revision');
-    const result = await store.transaction(async (tx) => {
+    const result = await referenceTransaction(async (tx) => {
       if (!await tx.lockScreen(id)) throw notFound();
       const current = await tx.getScreen(id);
       if (!current) throw notFound();
@@ -412,6 +428,7 @@ export function createScreensRouter({ store, config, realtime }) {
       const draft = await menuDraftInput(request.body, tx, config.menuDraftMaxBytes, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
       draft.settings = menuSettingsInput(draft.settings, settingsOptions(config));
       validateMenuThemeBindings(draft.settings.theme, draft.scene);
+      await assertNewAssetReferences(config, currentDraft, draft);
       let screenData = { location_id: current.location_id, name: current.name, resolution: current.resolution, status: current.status, active: current.active };
       if (request.body?.screen && typeof request.body.screen === 'object' && !Array.isArray(request.body.screen)) {
         const siteSettings = await tx.getSiteSettings();
@@ -424,17 +441,17 @@ export function createScreensRouter({ store, config, realtime }) {
       if (!saved) throw conflict('Меню уже было изменено в другом окне. Обновите редактор и повторите изменения.', { expected_revision: expectedRevision });
 
       const changedComponents = changedDraftComponents(current, currentDraft, updatedScreen, saved);
-      const revisions = changedComponents.length
-        ? await tx.markScreenRenderChanged([id], changedComponents, 'screen.state.saved', request.session.sub)
-        : [];
+      const revisions = await markScreenAndLocationRenderChanged(
+        tx, current, updatedScreen, changedComponents, 'screen.state.saved', request.session.sub
+      );
       const nextSceneAssets = new Set(sceneAssetUrls(saved.scene));
       const droppedSceneAssets = [...previousSceneAssets].filter((url) => !nextSceneAssets.has(url));
-      return { screen: await tx.getScreen(id), draft:saved, revisions, droppedSceneAssets };
+      return { screen: await tx.getScreen(id), draft: saved, revisions, droppedSceneAssets };
     });
     await Promise.all((result.droppedSceneAssets || []).map((url) => deleteSceneAsset(url, { store, config })));
     await activity(store, request, { action: 'screen.state.saved', entity_type: 'screen', entity_id: id, message: `Сохранено состояние монитора «${result.screen.name}».` });
     notifyRevisions(realtime, result.revisions);
-    response.json({ screen:result.screen, draft:result.draft });
+    response.json({ screen: result.screen, draft: result.draft });
   });
 
   router.put('/screens/:id', async (request, response) => {
@@ -481,13 +498,14 @@ export function createScreensRouter({ store, config, realtime }) {
     const asset = await createScreenBackground(request.body, config);
     let previousUrl = '';
     try {
-      const result = await store.transaction(async (tx) => {
+      const result = await referenceTransaction(async (tx) => {
         if (!await tx.lockScreen(id)) throw notFound();
         const screen = await tx.getScreen(id);
         if (!screen) throw notFound();
         const draft = await tx.getScreenDraft(id);
         previousUrl = draft.settings?.background_image_url || '';
         const settings = menuSettingsInput({ ...draft.settings, background_image_url: asset.publicUrl }, settingsOptions(config));
+        await assertNewAssetReferences(config, draft, { settings, scene: draft.scene });
         const saved = await tx.saveScreenDraft(id, { rows: draft.rows || [], settings, scene: draft.scene || { version: 1, elements: [] } }, expectedRevision);
         if (!saved) throw conflict('Состояние уже изменено в другом окне. Обновите редактор.');
         const revisions = await tx.markScreenRenderChanged([id], ['menu'], 'screen.background.updated', request.session.sub);
@@ -507,7 +525,7 @@ export function createScreensRouter({ store, config, realtime }) {
     const id = positiveId(request.params.id, 'id');
     const expectedRevision = draftRevisionHeader(request);
     let previousUrl = '';
-    const result = await store.transaction(async (tx) => {
+    const result = await referenceTransaction(async (tx) => {
       if (!await tx.lockScreen(id)) throw notFound();
       const screen = await tx.getScreen(id);
       if (!screen) throw notFound();
@@ -528,16 +546,24 @@ export function createScreensRouter({ store, config, realtime }) {
   router.post('/locations/:id/screens', async (request, response) => {
     const locationId = positiveId(request.params.id, 'id');
     const sourceId = request.body?.source_screen_id ? positiveId(request.body.source_screen_id, 'source_screen_id') : null;
-    const screen = await store.transaction(async (tx) => {
+    const { screen, revisions } = await referenceTransaction(async (tx) => {
       const location = await tx.getLocation(locationId);
       if (!location) throw notFound();
-      if (sourceId) return cloneScreen(tx, sourceId, locationId, config, request.session.sub);
-      const siteSettings = await tx.getSiteSettings();
-      const created = await tx.createScreen({ location_id: locationId, resolution: siteSettings.default_screen_resolution, status: 'draft', active: true });
-      if (created) await tx.markScreenRenderChanged([created.id], ['screen', 'menu'], 'screen.created', request.session.sub);
-      return created;
+      let created;
+      if (sourceId) {
+        created = await cloneScreen(tx, sourceId, locationId, config);
+      } else {
+        const siteSettings = await tx.getSiteSettings();
+        created = await tx.createScreen({ location_id: locationId, resolution: siteSettings.default_screen_resolution, status: 'draft', active: true });
+      }
+      if (!created) throw notFound();
+      const revisions = await markScreenAndLocationRenderChanged(
+        tx, null, created, sourceId ? ['screen', 'menu', 'scene'] : ['screen', 'menu'],
+        sourceId ? 'screen.cloned' : 'screen.created', request.session.sub
+      );
+      return { screen: created, revisions };
     });
-    if (!screen) throw notFound();
+    notifyRevisions(realtime, revisions);
     await activity(store, request, { action: 'screen.created', entity_type: 'screen', entity_id: screen.id, message: `Создан монитор «${screen.name}».` });
     response.status(201).json(screen);
   });

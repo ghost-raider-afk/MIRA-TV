@@ -45,5 +45,5 @@ async function loadTrash() {
 }
 
 export function initialiseTrash() {
-  void loadTrash().catch((error) => setMessage('trash-message', error.message));
+  void loadTrash().catch ((error) => setMessage('trash-message', error.message));
 }

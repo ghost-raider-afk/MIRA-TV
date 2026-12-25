@@ -13,10 +13,11 @@ test('Player state v7 contains only static scene components plus Local-first man
     read('src/api/weather/routes.js')
   ]);
   assert.match(context, /PLAYER_STATE_SCHEMA_VERSION = 7/);
-  assert.match(context, /scene:canonicalScene/);
-  assert.match(context, /content_manifest:contentManifest/);
-  assert.doesNotMatch(context, /scene_video|scene_playlist|animation:/);
-  assert.match(device, /new Set\(\['screen', 'menu', 'scene', 'content_manifest', 'runtime'\]\)/);
+  assert.match(context, /scene:\s*canonicalScene/);
+  assert.match(context, /content_manifest:\s*contentManifest/);
+  assert.doesNotMatch(context, /scene_video|scene_playlist|animation\s*:/);
+  assert.match(context, /PLAYER_COMPONENTS = Object\.freeze\(\['screen', 'menu', 'scene', 'content_manifest', 'runtime'\]\)/);
+  assert.match(device, /PLAYER_COMPONENTS\.includes\(name\)/);
   assert.match(sync, /'screen', 'menu', 'scene', 'content_manifest', 'runtime'/);
   assert.doesNotMatch(sync, /scene_video|scene_playlist|'animation'/);
   assert.match(weather, /sceneWeatherSettings\(draft\?\.scene/);

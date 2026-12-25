@@ -56,7 +56,7 @@ test('admin retires a legacy root-scoped Player worker before shared runtime mod
         legacyShell: names.includes('mira-tv-player-shell-v999'),
         playerData: names.includes('mira-tv-player-data-v18')
       };
-    }), { timeout: 8000 }).toEqual({ legacyShell:false, playerData:true });
+    }), { timeout: 8000 }).toEqual({ legacyShell: false, playerData: true });
 
     await expect.poll(() => page.evaluate(() => {
       const controller = navigator.serviceWorker.controller;

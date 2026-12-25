@@ -201,7 +201,7 @@ export function createAppRouter({ mountPage, syncShell }) {
     const requestOptions = { ...options };
     const run = () => performNavigation(targetHref, requestOptions);
     const result = navigationQueue.then(run, run);
-    navigationQueue = result.catch(() => false);
+    navigationQueue = result.catch (() => false);
     return result;
   }
 
@@ -220,7 +220,7 @@ export function createAppRouter({ mountPage, syncShell }) {
     const run = () => {
       PREFETCH_ROUTE_PATHS.forEach((path) => {
         if (path === canonicalRoutePath(window.location.pathname)) return;
-        void loadView(canonicalUrl(path)).catch(() => undefined);
+        void loadView(canonicalUrl(path)).catch (() => undefined);
       });
     };
     if ('requestIdleCallback' in window) window.requestIdleCallback(run, { timeout: 1500 });
@@ -246,7 +246,7 @@ export function createAppRouter({ mountPage, syncShell }) {
     async stop() {
       document.removeEventListener('click', onDocumentClick);
       window.removeEventListener('popstate', onPopState);
-      await navigationQueue.catch(() => undefined);
+      await navigationQueue.catch (() => undefined);
       await disposeCurrentPage();
       if (activeRouter === router) activeRouter = null;
       started = false;

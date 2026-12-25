@@ -39,22 +39,22 @@ async function mockCompletedApply(page, revision) {
   await page.route('**/api/device-admin/bindings/2/apply', async (route) => {
     applyRequests += 1;
     await route.fulfill({
-      status:202,
-      contentType:'application/json',
-      body:JSON.stringify({ screen_id:2, revision, command_id:commandId, status:'delivered' })
+      status: 202,
+      contentType: 'application/json',
+      body: JSON.stringify({ screen_id: 2, revision, command_id: commandId, status: 'delivered' })
     });
   });
   await page.route(`**/api/device-admin/bindings/2/apply/${commandId}`, async (route) => {
     statusRequests += 1;
     await route.fulfill({
-      status:200,
-      contentType:'application/json',
-      body:JSON.stringify({ screen_id:2, revision, command_id:commandId, status:'completed' })
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({ screen_id: 2, revision, command_id: commandId, status: 'completed' })
     });
   });
   return {
-    applyRequests:() => applyRequests,
-    statusRequests:() => statusRequests
+    applyRequests: () => applyRequests,
+    statusRequests: () => statusRequests
   };
 }
 
@@ -76,7 +76,7 @@ test('Scene Editor enables Apply to TV after its monitor list loads asynchronous
 
 test('Apply to TV saves the dirty Scene Editor state and then soft-reprovisions it', async ({ page }) => {
   const requests = await mockCompletedApply(page, 42);
-  await mountApplyUi(page, { dirty:true, ready:true });
+  await mountApplyUi(page, { dirty: true, ready: true });
 
   const apply = page.locator('#scene-editor-apply-tv');
   await expect(apply).toBeEnabled();
@@ -90,7 +90,7 @@ test('Apply to TV saves the dirty Scene Editor state and then soft-reprovisions 
 
 test('Apply to TV soft-reprovisions an already saved Scene Editor state without resaving', async ({ page }) => {
   const requests = await mockCompletedApply(page, 43);
-  await mountApplyUi(page, { dirty:false, ready:true });
+  await mountApplyUi(page, { dirty: false, ready: true });
 
   await page.locator('#scene-editor-apply-tv').click();
 

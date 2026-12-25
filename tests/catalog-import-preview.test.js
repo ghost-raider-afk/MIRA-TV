@@ -72,8 +72,14 @@ test('catalog import apply validates again inside one transaction and skips unch
       transactions += 1;
       return run({
         async listProducts() { return [EXISTING, second]; },
-        async updateProduct(id, product) { calls.push(['update', id, product.name]); return { id, ...product }; },
-        async createProduct(product) { calls.push(['create', product.name]); return { id: 9, ...product }; }
+        async updateProduct(id, product) {
+          calls.push(['update', id, product.name]);
+          return { id, ...product };
+        },
+        async createProduct(product) {
+          calls.push(['create', product.name]);
+          return { id: 9, ...product };
+        }
       });
     }
   };
@@ -115,7 +121,7 @@ test('catalog import duplicate identifies the exact row and product name', async
 
 
 test('legacy CSV without address preserves an existing structured address', async () => {
-  const existing = { ...EXISTING, address:'Хабаровский край, Комсомольск-на-Амуре' };
+  const existing = { ...EXISTING, address: 'Хабаровский край, Комсомольск-на-Амуре' };
   const store = { async listProducts() { return [existing]; } };
   const csv = [
     'ID;Название;Производитель;Крепость;Цена 1 л;Алкогольная;Цвет напитка;Фильтрация;Активна',
@@ -129,7 +135,7 @@ test('legacy CSV without address preserves an existing structured address', asyn
 });
 
 test('CSV with an explicit blank address can clear the address', async () => {
-  const existing = { ...EXISTING, address:'Старый адрес' };
+  const existing = { ...EXISTING, address: 'Старый адрес' };
   const store = { async listProducts() { return [existing]; } };
   const csv = [
     'ID;Название;Производитель;Адрес;Крепость;Цена 1 л;Алкогольная;Цвет напитка;Фильтрация;Активна',

@@ -76,8 +76,14 @@ test('product CSV import updates existing IDs, creates blank IDs and uses one tr
       transactions += 1;
       return run({
         async listProducts() { return [PRODUCT]; },
-        async updateProduct(id, product) { calls.push(['update', id, product.name]); return { id, ...product }; },
-        async createProduct(product) { calls.push(['create', product.name]); return { id: 8, ...product }; }
+        async updateProduct(id, product) {
+          calls.push(['update', id, product.name]);
+          return { id, ...product };
+        },
+        async createProduct(product) {
+          calls.push(['create', product.name]);
+          return { id: 8, ...product };
+        }
       });
     }
   };

@@ -15,35 +15,35 @@ function metadataValue(event, key) {
   return event?.metadata && typeof event.metadata === 'object' ? event.metadata[key] : undefined;
 }
 
-const CRM_ACTIONS=Object.freeze({
-  review:'Рассмотрение заявки',complete:'Ручное завершение заявки',
-  save_product:'Сохранение товара',rework:'Возврат на доработку',
-  rejected:'Отклонение заявки',created:'Создание заявки',
-  approve:'Завершение заявки',handled:'Завершение обращения',
-  returned:'Возврат на доработку',approved:'Согласование',
-  reject:'Отклонение заявки'
+const CRM_ACTIONS = Object.freeze({
+  review: 'Рассмотрение заявки', complete: 'Ручное завершение заявки',
+  save_product: 'Сохранение товара', rework: 'Возврат на доработку',
+  rejected: 'Отклонение заявки', created: 'Создание заявки',
+  approve: 'Завершение заявки', handled: 'Завершение обращения',
+  returned: 'Возврат на доработку', approved: 'Согласование',
+  reject: 'Отклонение заявки'
 });
 function eventActionLabel(event) {
-  const action=String(event.action || '');
+  const action = String(event.action || '');
   if (action.startsWith('crm.request.') || action.startsWith('catalog.proposal.')) {
-    const operation=action.split('.').pop();
+    const operation = action.split('.').pop();
     return CRM_ACTIONS[operation] || 'Работа с заявкой';
   }
   return action;
 }
 function eventMessage(event) {
-  const action=String(event.action || '');
+  const action = String(event.action || '');
   if (!action.startsWith('crm.request.')) return event.message;
-  const old=String(event.message || '');
+  const old = String(event.message || '');
   // Old journal records did not preserve line decisions. Do not infer them.
   if (/^Обработка заявки №\d+: [a-z_]+\.$/.test(old)) {
-    const id=old.match(/№(\d+)/)?.[1] || '';
-    const type=action.split('.').pop();
-    const actor=event.actor_username ? ' пользователем '+event.actor_username : '';
-    const phrase=type==='complete'?'завершена вручную администратором':
-      type==='review'?'рассмотрена':type==='save_product'?'добавлен товар в каталог по заявке':
-      type==='rework'?'возвращена на доработку':type==='rejected'?'отклонена':'обработана';
-    return 'Заявка №'+id+' '+phrase+actor+'.';
+    const id = old.match(/№(\d+)/)?.[1] || '';
+    const type = action.split('.').pop();
+    const actor = event.actor_username ? ' пользователем ' + event.actor_username : '';
+    const phrase = type === 'complete' ? 'завершена вручную администратором' :
+      type === 'review' ? 'рассмотрена' : type === 'save_product' ? 'добавлен товар в каталог по заявке' :
+      type === 'rework' ? 'возвращена на доработку' : type === 'rejected' ? 'отклонена' : 'обработана';
+    return 'Заявка №' + id + ' ' + phrase + actor + '.';
   }
   return old;
 }
@@ -102,10 +102,10 @@ function eventCard(event) {
 
 function eventDay(event) {
   const date = new Date(event?.created_at || 0);
-  if (!Number.isFinite(date.getTime())) return { key:'unknown', label:'Без даты' };
-  const key = [date.getFullYear(),String(date.getMonth()+1).padStart(2,'0'),String(date.getDate()).padStart(2,'0')].join('-');
-  const label = new Intl.DateTimeFormat('ru-RU',{ day:'2-digit',month:'long',year:'numeric' }).format(date);
-  return { key,label };
+  if (!Number.isFinite(date.getTime())) return { key: 'unknown', label: 'Без даты' };
+  const key = [date.getFullYear(), String(date.getMonth() + 1).padStart(2, '0'), String(date.getDate()).padStart(2, '0')].join('-');
+  const label = new Intl.DateTimeFormat('ru-RU', { day: '2-digit', month: 'long', year: 'numeric' }).format(date);
+  return { key, label };
 }
 
 function groupedEvents(items) {
@@ -114,7 +114,7 @@ function groupedEvents(items) {
     const day = eventDay(item);
     let group = groups[groups.length - 1];
     if (!group || group.key !== day.key) {
-      group = { ...day, items:[] };
+      group = { ...day, items: [] };
       groups.push(group);
     }
     group.items.push(item);
@@ -132,11 +132,11 @@ function eventDaySection(group) {
   title.textContent = group.label;
   const count = document.createElement('span');
   count.textContent = `${group.items.length} ${group.items.length === 1 ? 'событие' : 'событий'}`;
-  head.append(title,count);
+  head.append(title, count);
   const body = document.createElement('div');
   body.className = 'event-journal-day-list';
   body.replaceChildren(...group.items.map(eventCard));
-  section.append(head,body);
+  section.append(head, body);
   return section;
 }
 

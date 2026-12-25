@@ -103,7 +103,10 @@ function stopCamera() {
   scanFrame = 0;
   for (const track of mediaStream?.getTracks?.() || []) track.stop();
   mediaStream = null;
-  if (video) { video.pause(); video.srcObject = null; }
+  if (video) {
+    video.pause();
+    video.srcObject = null;
+  }
   scanner?.classList.add('is-hidden');
   document.documentElement.classList.remove('connect-tv-scanner-open');
 }
@@ -190,8 +193,17 @@ function optionButton({ title, subtitle = '', selected = false, occupied = false
   const button = document.createElement('button');
   button.type = 'button'; button.className = `connect-tv-option${selected ? ' is-selected' : ''}${occupied ? ' is-occupied' : ''}`;
   const strong = document.createElement('strong'); strong.textContent = title; button.append(strong);
-  if (subtitle) { const span = document.createElement('span'); span.textContent = subtitle; button.append(span); }
-  if (occupied) { const state = document.createElement('em'); state.className = 'connect-tv-option-state'; state.textContent = 'ТВ подключён'; button.append(state); }
+  if (subtitle) {
+    const span = document.createElement('span');
+    span.textContent = subtitle;
+    button.append(span);
+  }
+  if (occupied) {
+    const state = document.createElement('em');
+    state.className = 'connect-tv-option-state';
+    state.textContent = 'ТВ подключён';
+    button.append(state);
+  }
   button.addEventListener('click', onClick); return button;
 }
 
@@ -341,12 +353,19 @@ async function ensureJsQr(timeoutMs = 5000) {
 async function waitForVideoFrame(timeoutMs = 5000) {
   if (video.readyState >= HTMLMediaElement.HAVE_CURRENT_DATA && video.videoWidth && video.videoHeight) return;
   await new Promise((resolve, reject) => {
-    const timeout = setTimeout(() => { cleanup(); reject(new Error('video-not-ready')); }, timeoutMs);
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error('video-not-ready'));
+    }, timeoutMs);
     const ready = () => {
       if (!video.videoWidth || !video.videoHeight) return;
       cleanup(); resolve();
     };
-    const cleanup = () => { clearTimeout(timeout); video.removeEventListener('loadedmetadata', ready); video.removeEventListener('loadeddata', ready); };
+    const cleanup = () => {
+      clearTimeout(timeout);
+      video.removeEventListener('loadedmetadata', ready);
+      video.removeEventListener('loadeddata', ready);
+    };
     video.addEventListener('loadedmetadata', ready); video.addEventListener('loadeddata', ready); ready();
   });
 }
@@ -392,7 +411,10 @@ async function startScanner() {
   if (!window.isSecureContext && !['localhost', '127.0.0.1'].includes(location.hostname)) {
     setMessage('Камера iPhone/Safari доступна только в HTTPS secure context. Откройте MIRA-TV по HTTPS.', true); return;
   }
-  if (!navigator.mediaDevices?.getUserMedia) { setMessage('Этот браузер не предоставляет getUserMedia для камеры.', true); return; }
+  if (!navigator.mediaDevices?.getUserMedia) {
+    setMessage('Этот браузер не предоставляет getUserMedia для камеры.', true);
+    return;
+  }
   scanner?.classList.remove('is-hidden'); document.documentElement.classList.add('connect-tv-scanner-open'); scannerStatus.textContent = 'Запрашиваем доступ к камере…';
   try {
     mediaStream = await openCamera();
@@ -440,7 +462,10 @@ async function authorize() {
     successText.textContent = `${result.screen.location_name} → ${result.screen.name}. ${result.replaces_existing ? 'Предыдущий ТВ будет отвязан. ' : ''}Телевизор автоматически откроет MIRA-TV.`;
     success.classList.remove('is-hidden'); document.querySelector('.connect-tv-flow')?.classList.add('is-hidden'); setMessage(''); activationId = null;
     success.scrollIntoView({ behavior: 'smooth', block: 'center' });
-  } catch (error) { setMessage(error.message || 'Не удалось подключить телевизор.', true); authorizeButton.disabled = false; }
+  } catch (error) {
+    setMessage(error.message || 'Не удалось подключить телевизор.', true);
+    authorizeButton.disabled = false;
+  }
 }
 
 export function initialiseConnectTv() {
@@ -452,13 +477,27 @@ export function initialiseConnectTv() {
   resetTargetPresentation();
   setProgress('scan');
   if (requestedScreenId) void prepareRequestedScreen();
-  void ensureJsQr().catch((error) => console.warn('MIRA-TV local QR decoder preload failed', error));
+  void ensureJsQr().catch ((error) => console.warn('MIRA-TV local QR decoder preload failed', error));
   scanButton?.addEventListener('click', () => void startScanner());
   scannerClose?.addEventListener('click', stopCamera);
-  scannerCode?.addEventListener('click', () => { stopCamera(); codePanel?.classList.remove('is-hidden'); codeInput?.focus(); });
-  codeToggle?.addEventListener('click', () => { codePanel?.classList.toggle('is-hidden'); if (!codePanel?.classList.contains('is-hidden')) codeInput?.focus(); });
+  scannerCode?.addEventListener('click', () => {
+    stopCamera();
+    codePanel?.classList.remove('is-hidden');
+    codeInput?.focus();
+  });
+  codeToggle?.addEventListener('click', () => {
+    codePanel?.classList.toggle('is-hidden');
+    if (!codePanel?.classList.contains('is-hidden')) codeInput?.focus();
+  });
   codeInput?.addEventListener('input', normalizeReserveCode);
-  codeButton?.addEventListener('click', () => { const code = normalizeReserveCode(); if (code.length !== 6) { setMessage('Введите все 6 цифр резервного кода.', true); return; } void resolveActivation({ reserve_code: code }); });
+  codeButton?.addEventListener('click', () => {
+    const code = normalizeReserveCode();
+    if (code.length !== 6) {
+    setMessage('Введите все 6 цифр резервного кода.', true);
+    return;
+  }
+    void resolveActivation({ reserve_code: code });
+  });
   authorizeButton?.addEventListener('click', () => void authorize());
 
   const onPageHide = () => stopCamera();

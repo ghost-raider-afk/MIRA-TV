@@ -11,7 +11,7 @@ test('Dashboard exposes per-TV telemetry ranges', async () => {
     read('src/web/admin-ui/public/js/pages/dashboard.js'),
     read('src/api/overview/routes.js')
   ]);
-  for (const range of ['1h','24h','7d','30d']) {
+  for (const range of ['1h', '24h', '7d', '30d']) {
     assert.ok(html.includes('data-dashboard-range="' + range + '"'));
     assert.ok(routes.includes("'" + range + "'") || routes.includes('"' + range + '"'));
   }

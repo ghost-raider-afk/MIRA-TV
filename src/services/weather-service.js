@@ -1,23 +1,16 @@
 import { sceneWeatherSettings } from '../contracts/scene.js';
+import { themeWeatherSettings } from '../contracts/menu-theme.js';
+import { hasWeatherCoordinates } from '../web/admin-ui/public/js/themes/weather-ownership.js';
 import { cityTimezone, fetchJson, weatherCoordinates, weatherSourceKey } from './weather/providers/common.js';
 import { fetchMetNo } from './weather/providers/met-no.js';
 import { fetchOpenMeteo } from './weather/providers/open-meteo.js';
 
 const PROVIDERS = Object.freeze({
-  'met-no': Object.freeze({ label:'MET Norway', fetch:fetchMetNo }),
-  'open-meteo': Object.freeze({ label:'Open-Meteo', fetch:fetchOpenMeteo })
+  'met-no': Object.freeze({ label: 'MET Norway', fetch: fetchMetNo }),
+  'open-meteo': Object.freeze({ label: 'Open-Meteo', fetch: fetchOpenMeteo })
 });
 
-function finite(value, min, max) {
-  if (value === null || value === undefined || value === '') return null;
-  const number = Number(value);
-  return Number.isFinite(number) && number >= min && number <= max ? number : null;
-}
-
-export function hasWeatherCoordinates(settings) {
-  return finite(settings?.latitude, -90, 90) !== null
-    && finite(settings?.longitude, -180, 180) !== null;
-}
+export { hasWeatherCoordinates };
 
 export async function searchWeatherLocations(query, config) {
   const name = String(query || '').trim();
@@ -27,21 +20,21 @@ export async function searchWeatherLocations(query, config) {
   url.searchParams.set('count', '8');
   url.searchParams.set('language', 'ru');
   url.searchParams.set('format', 'json');
-  const body = await fetchJson(url, { timeoutMs:config.weatherFetchTimeoutMs });
+  const body = await fetchJson(url, { timeoutMs: config.weatherFetchTimeoutMs });
   return (Array.isArray(body?.results) ? body.results : []).map((item) => ({
-    name:item.name || '',
-    admin1:item.admin1 || '',
-    country:item.country || '',
-    latitude:Number(item.latitude),
-    longitude:Number(item.longitude),
-    timezone:item.timezone || 'auto'
+    name: item.name || '',
+    admin1: item.admin1 || '',
+    country: item.country || '',
+    latitude: Number(item.latitude),
+    longitude: Number(item.longitude),
+    timezone: item.timezone || 'auto'
   })).filter((item) => Number.isFinite(item.latitude) && Number.isFinite(item.longitude));
 }
 
 function providerOrder(config) {
   const requested = Array.isArray(config.weatherProviderOrder) ? config.weatherProviderOrder : [];
   const valid = requested.filter((provider, index) => PROVIDERS[provider] && requested.indexOf(provider) === index);
-  return valid.length ? valid : ['met-no','open-meteo'];
+  return valid.length ? valid : ['met-no', 'open-meteo'];
 }
 
 function refreshIntervalMs(settings, config) {
@@ -67,11 +60,11 @@ function decorate(record, settings, { stale = false } = {}) {
   if (!record?.snapshot) return null;
   return Object.freeze({
     ...record.snapshot,
-    location_name:String(settings?.location_name || record.location_name || '').trim(),
-    timezone:cityTimezone(settings?.timezone, record.timezone || record.snapshot.timezone || 'UTC'),
-    provider:record.provider,
-    provider_updated_at:record.fetched_at,
-    fetched_at:record.fetched_at,
+    location_name: String(settings?.location_name || record.location_name || '').trim(),
+    timezone: cityTimezone(settings?.timezone, record.timezone || record.snapshot.timezone || 'UTC'),
+    provider: record.provider,
+    provider_updated_at: record.fetched_at,
+    fetched_at: record.fetched_at,
     stale
   });
 }
@@ -82,6 +75,7 @@ export class WeatherService {
     this.config = config;
     this.logger = logger;
     this.inFlight = new Map();
+    this.collectorTask = null;
     this.timer = null;
   }
 
@@ -89,13 +83,13 @@ export class WeatherService {
     if (typeof this.store?.recordActivity !== 'function') return;
     try {
       await this.store.recordActivity({
-        actor_username:'system',
+        actor_username: 'system',
         action,
-        entity_type:provider ? 'weather_provider' : 'weather_system',
-        entity_id:provider,
+        entity_type: provider ? 'weather_provider' : 'weather_system',
+        entity_id: provider,
         message,
         severity,
-        category:'weather',
+        category: 'weather',
         details,
         metadata
       });
@@ -113,18 +107,18 @@ export class WeatherService {
     const label = PROVIDERS[provider]?.label || provider;
     if (status === 'failed') {
       await this.event({
-        action:'weather.provider.failed',
-        severity:'warning',
+        action: 'weather.provider.failed',
+        severity: 'warning',
         provider,
-        message:`${label} недоступен. MIRA-TV переключается на резервный источник.`,
-        details:error
+        message: `${label} недоступен. MIRA-TV переключается на резервный источник.`,
+        details: error
       });
     } else if (status === 'healthy' && transition?.previous?.status === 'failed') {
       await this.event({
-        action:'weather.provider.recovered',
-        severity:'info',
+        action: 'weather.provider.recovered',
+        severity: 'info',
         provider,
-        message:`${label} снова доступен.`
+        message: `${label} снова доступен.`
       });
     }
     return transition.current;
@@ -133,24 +127,24 @@ export class WeatherService {
   async setSystemState(status, details = '') {
     if (typeof this.store?.setWeatherProviderStatus !== 'function') return;
     const transition = await this.store.setWeatherProviderStatus({
-      provider:'weather-system',
+      provider: 'weather-system',
       status,
-      error:details,
-      cooldownUntil:null
+      error: details,
+      cooldownUntil: null
     });
     if (transition?.previous?.status === status) return;
     if (status === 'failed') {
       await this.event({
-        action:'weather.system.failed',
-        severity:'error',
-        message:'Все погодные источники недоступны. Используются последние сохранённые данные.',
+        action: 'weather.system.failed',
+        severity: 'error',
+        message: 'Все погодные источники недоступны. Используются последние сохранённые данные.',
         details
       });
     } else if (status === 'healthy' && transition?.previous?.status === 'failed') {
       await this.event({
-        action:'weather.system.recovered',
-        severity:'info',
-        message:'Получение свежих погодных данных восстановлено.'
+        action: 'weather.system.recovered',
+        severity: 'info',
+        message: 'Получение свежих погодных данных восстановлено.'
       });
     }
   }
@@ -190,18 +184,18 @@ export class WeatherService {
         const { provider, snapshot } = await this.fetchFromProviders(settings);
         const now = new Date();
         const saved = await this.store.upsertWeatherSnapshotRecord({
-          source_key:key,
-          location_name:String(settings?.location_name || '').trim(),
+          source_key: key,
+          location_name: String(settings?.location_name || '').trim(),
           ...weatherCoordinates(settings),
-          timezone:cityTimezone(settings?.timezone, snapshot.timezone || 'UTC'),
+          timezone: cityTimezone(settings?.timezone, snapshot.timezone || 'UTC'),
           provider,
           snapshot,
-          fetched_at:now.toISOString(),
-          fresh_until:new Date(now.getTime() + refreshIntervalMs(settings, this.config)).toISOString()
+          fetched_at: now.toISOString(),
+          fresh_until: new Date(now.getTime() + refreshIntervalMs(settings, this.config)).toISOString()
         });
         return decorate(saved, settings);
       } catch (error) {
-        if (existing?.snapshot) return decorate(existing, settings, { stale:true });
+        if (existing?.snapshot) return decorate(existing, settings, { stale: true });
         throw error;
       }
     })().finally(() => this.inFlight.delete(key));
@@ -215,25 +209,45 @@ export class WeatherService {
     const stored = await this.store.getWeatherSnapshotRecord(key);
     if (!force && fresh(stored, settings, this.config)) return decorate(stored, settings);
     if (!force && stored?.snapshot) {
-      void this.refresh(settings, stored).catch((error) => {
+      void this.refresh(settings, stored).catch ((error) => {
         this.logger.warn?.('Weather background refresh failed', { error });
       });
-      return decorate(stored, settings, { stale:true });
+      return decorate(stored, settings, { stale: true });
     }
     return this.refresh(settings, stored);
   }
 
-  async refreshConfiguredSources() {
+  refreshConfiguredSources() {
+    if (this.collectorTask) return this.collectorTask;
+    const task = this.collectConfiguredSources().finally(() => { this.collectorTask = null; });
+    this.collectorTask = task;
+    return task;
+  }
+
+  async collectConfiguredSources() {
     if (typeof this.store?.listWeatherSceneDocuments !== 'function') return;
     const documents = await this.store.listWeatherSceneDocuments();
     const unique = new Map();
-    for (const document of documents) {
-      const settings = sceneWeatherSettings(document.scene, document.screen_id);
-      if (!settings?.enabled || !hasWeatherCoordinates(settings)) continue;
+    const add = (settings) => {
+      if (!settings?.enabled || !hasWeatherCoordinates(settings)) return;
       const key = weatherSourceKey(settings);
       const current = unique.get(key);
       if (!current || Number(settings.refresh_minutes || 15) < Number(current.refresh_minutes || 15)) {
         unique.set(key, settings);
+      }
+    };
+    for (const document of documents) {
+      let themeSettings = null;
+      try {
+        if (document.settings?.theme) themeSettings = themeWeatherSettings(document.settings.theme, document.scene);
+        add(themeSettings);
+      } catch (error) {
+        this.logger.warn?.('Weather theme configuration invalid', { screen_id: document.screen_id, error });
+      }
+      try {
+        add(sceneWeatherSettings(document.scene, document.screen_id, themeSettings));
+      } catch (error) {
+        this.logger.warn?.('Weather scene configuration invalid', { screen_id: document.screen_id, error });
       }
     }
     for (const settings of unique.values()) {
@@ -242,7 +256,7 @@ export class WeatherService {
         if (!fresh(record, settings, this.config)) await this.refresh(settings, record);
       } catch (error) {
         this.logger.warn?.('Weather collector refresh failed', {
-          location:settings.location_name,
+          location: settings.location_name,
           error
         });
       }
@@ -251,11 +265,13 @@ export class WeatherService {
 
   start() {
     if (this.timer) return;
-    void this.refreshConfiguredSources();
-    this.timer = setInterval(
-      () => void this.refreshConfiguredSources(),
-      this.config.weatherCollectorIntervalSeconds * 1000
-    );
+    const collect = () => {
+      void this.refreshConfiguredSources().catch ((error) => {
+        this.logger.warn?.('Weather collector could not load configured sources', { error });
+      });
+    };
+    collect();
+    this.timer = setInterval(collect, this.config.weatherCollectorIntervalSeconds * 1000);
     this.timer.unref?.();
   }
 

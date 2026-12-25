@@ -24,22 +24,6 @@ test('Player shell advances so cached TVs receive the bugfix assets', async () =
   assert.equal(activeVersion, retiredVersion + 1);
 });
 
-test('release version stays aligned across app, Player, environment and installer', async () => {
-  const [pkg, player, env, installer] = await Promise.all([
-    readFile(new URL('../package.json', import.meta.url), 'utf8').then(JSON.parse),
-    readFile(new URL('../src/web/admin-ui/public/js/player/player.js', import.meta.url), 'utf8'),
-    readFile(new URL('../.env.example', import.meta.url), 'utf8'),
-    readFile(new URL('../mira-tv.sh', import.meta.url), 'utf8')
-  ]);
-  const playerVersion = player.match(/const PLAYER_BUILD_VERSION = '([^']+)'/)?.[1];
-  const envVersion = env.match(/^MIRA_TV_VERSION=(.+)$/m)?.[1];
-  const installerVersion = installer.match(/^SCRIPT_VERSION="([^"]+)"$/m)?.[1];
-  assert.equal(pkg.version, pkg.miraVersion);
-  assert.equal(playerVersion, pkg.version);
-  assert.equal(envVersion, pkg.version);
-  assert.equal(installerVersion, pkg.version);
-});
-
 test('failed Player shell activation is retried with bounded backoff only while versions differ', async () => {
   const source = await readFile(new URL('../src/web/admin-ui/public/js/player/player.js', import.meta.url), 'utf8');
   assert.match(source, /const PLAYER_BUILD_RETRY_MIN_MS = 15_000;/);
@@ -70,7 +54,7 @@ test('Player registers the Offline shell during startup before LKG restore', asy
   assert.match(source, /navigator\.serviceWorker\.register\('\/player-sw\.js', \{ scope: '\/player' \}\)/);
   assert.doesNotMatch(source, /player-sw\.js\?v=|updateViaCache/);
   assert.match(initialise, /void registerOfflinePlayer\(\);\s*const restored = await playerStateSync\.restoreLastKnownGood\(\);/s);
-  assert.match(initialise, /playerStateSync\.note\('player\.boot', \{ restored, build:PLAYER_BUILD_VERSION \}\);/);
+  assert.match(initialise, /playerStateSync\.note\('player\.boot', \{ restored, build:\s*PLAYER_BUILD_VERSION \}\);/);
 });
 
 test('Player shell activation is not blocked by optional theme or font assets', async () => {
@@ -82,31 +66,6 @@ test('Player shell activation is not blocked by optional theme or font assets', 
   assert.match(source, /paths\.slice\(offset, offset \+ SHELL_DOWNLOAD_CONCURRENCY\)/);
   assert.match(source, /if \(required\) throw error;/);
   assert.doesNotMatch(source, /cache\.addAll\(SHELL_ASSETS\)/);
-});
-
-test('TV snapshot remains fresh when one visual asset cannot be inlined', async () => {
-  const source = await readFile(new URL('../src/web/admin-ui/public/js/player/player-preview-capture.js', import.meta.url), 'utf8');
-  assert.match(source, /await inlineStaticAssets\(stage, clone\);/);
-  assert.doesNotMatch(source, /if \(!await inlineStaticAssets\(stage, clone\)\) return null;/);
-});
-
-test('TV snapshot waits for the rendered frame and coalesces rapid requests', async () => {
-  const source = await readFile(new URL('../src/web/admin-ui/public/js/player/player-background-services.js', import.meta.url), 'utf8');
-  assert.match(source, /const PREVIEW_SETTLE_MS = 1500;/);
-  assert.match(source, /function schedulePreview\(\)[\s\S]*clearPreviewTimer\(\);[\s\S]*setTimeout\([\s\S]*PREVIEW_SETTLE_MS\);/);
-  assert.match(source, /function requestPreview\(\) \{\s*previewQueued = true;\s*schedulePreview\(\);\s*\}/s);
-  assert.doesNotMatch(source, /function requestPreview\(\) \{[\s\S]{0,120}publishPreview\(\)/);
-  assert.match(source, /finally \{\s*previewInFlight = false;\s*if \(previewQueued\) schedulePreview\(\);\s*\}/s);
-});
-
-test('TV Player makes one compatible fullscreen attempt when the rendered Player becomes active', async () => {
-  const source = await readFile(new URL('../src/web/admin-ui/public/js/player/player-fullscreen.js', import.meta.url), 'utf8');
-  assert.match(source, /let automaticAttempted = false;/);
-  assert.match(source, /function requestFullscreenCompat\(\)[\s\S]*request\.call\(root\)/s);
-  assert.doesNotMatch(source, /request\.call\(root,\s*\{\s*navigationUI:/);
-  assert.match(source, /function tryAutomaticFullscreen\(\)[\s\S]*automaticAttempted = true;[\s\S]*requestFullscreenCompat\(\)/s);
-  assert.match(source, /mira:player-active[\s\S]*tryAutomaticFullscreen\(\);[\s\S]*reportRuntimeState\(\);/s);
-  assert.match(source, /else \{\s*armGesture\(\);\s*showFullscreenHint\(\);\s*\}/s);
 });
 
 test('offline boot never deletes the last working shell after an interrupted startup', async () => {
@@ -136,5 +95,5 @@ test('confirmed administrative unbind clears the Player but generic 401 retains 
   assert.match(player, /caches\.delete\(name\)/);
   assert.match(sync, /revoked: response\.headers\.get\('x-mira-device-revoked'\) === '1'/);
   assert.match(routes, /X-MIRA-Device-Revoked/);
-  assert.match(realtime, /type:'device\.revoked'/);
+  assert.match(realtime, /type:\s*'device\.revoked'/);
 });

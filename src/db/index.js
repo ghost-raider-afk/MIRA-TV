@@ -21,6 +21,8 @@ import { migratePlayerMetrics } from './migrations/player-metrics.js';
 import { migrateDeviceIdentification } from './migrations/device-identification.js';
 import { migrateWeatherSnapshots } from './migrations/weather-snapshots.js';
 import { migrateSiteUiScale } from './migrations/site-ui-scale.js';
+import { migrateSiteSeasonalSignIn } from './migrations/site-seasonal-signin.js';
+import { migrateSiteSeasonalText } from './migrations/site-seasonal-text.js';
 import { migrateBakedScenes } from './migrations/baked-scenes.js';
 import { migrateMenuThemeTemplates } from './migrations/menu-theme-templates.js';
 import { migrateWebSessions } from './migrations/web-sessions.js';
@@ -106,13 +108,14 @@ const MIGRATIONS = Object.freeze([
   { name: '040-request-notifications', run: migrateRequestNotifications },
   { name: '041-player-connection-history', run: migratePlayerConnectionHistory },
   // 042/043 are reserved for the separate Telegram/MAX integration branch.
-  { name: '044-entity-lifecycle', run: migrateEntityLifecycle }
+  { name: '044-entity-lifecycle', run: migrateEntityLifecycle },
+  { name: '045-site-seasonal-signin', run: migrateSiteSeasonalSignIn },
+  { name: '046-site-seasonal-text', run: migrateSiteSeasonalText }
 ]);
 
 function createRepositories(queryable) {
   const locations = createLocationsRepository(queryable);
-  return Object.assign(
-    {},
+  const repositories = [
     createOverviewRepository(queryable),
     createUsersRepository(queryable),
     createSettingsRepository(queryable),
@@ -132,7 +135,18 @@ function createRepositories(queryable) {
     createScreenRenderJournalRepository(queryable),
     createWeatherRepository(queryable),
     createMenuThemeTemplatesRepository(queryable)
-  );
+  ];
+
+  const store = {};
+  for (const repository of repositories) {
+    for (const [name, method] of Object.entries(repository)) {
+      if (Object.hasOwn(store, name)) {
+        throw new Error(`Duplicate database repository method: ${name}`);
+      }
+      store[name] = method;
+    }
+  }
+  return store;
 }
 
 export class MiraTvStore {
@@ -156,7 +170,7 @@ export class MiraTvStore {
       await client.query('COMMIT');
       return result;
     } catch (error) {
-      await client.query('ROLLBACK').catch(() => undefined);
+      await client.query('ROLLBACK').catch (() => undefined);
       throw error;
     } finally {
       client.release();

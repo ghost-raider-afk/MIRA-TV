@@ -97,7 +97,7 @@ export function createUsersRepository(pool) {
          LEFT JOIN user_preferences p ON p.username=u.username
          WHERE u.role='manager' ORDER BY u.username`
       );
-      return rows.map((row) => ({ ...normaliseRow(row), location_ids:row.location_ids.map(Number) }));
+      return rows.map((row) => ({ ...normaliseRow(row), location_ids: row.location_ids.map(Number) }));
     },
 
     async getManagerAccess(username) {
@@ -107,23 +107,23 @@ export function createUsersRepository(pool) {
                           FROM manager_location_access l WHERE l.username=a.username), '{}'::bigint[]) AS location_ids
          FROM manager_access a WHERE a.username=$1`, [username]
       );
-      const row=rows[0];
-      return row ? { all_locations:row.all_locations,catalog_enabled:row.catalog_enabled,
-        location_ids:row.location_ids.map(Number) } : { all_locations:false,catalog_enabled:false,location_ids:[] };
+      const row = rows[0];
+      return row ? { all_locations: row.all_locations, catalog_enabled: row.catalog_enabled,
+        location_ids: row.location_ids.map(Number) } : { all_locations: false, catalog_enabled: false, location_ids: [] };
     },
 
-    async setManagerAccess(username, { all_locations,catalog_enabled,location_ids }) {
+    async setManagerAccess(username, { all_locations, catalog_enabled, location_ids }) {
       const { rows } = await pool.query(
         `INSERT INTO manager_access (username,all_locations,catalog_enabled)
          SELECT username,$2,$3 FROM web_users WHERE username=$1 AND role='manager'
          ON CONFLICT (username) DO UPDATE SET all_locations=EXCLUDED.all_locations,catalog_enabled=EXCLUDED.catalog_enabled
-         RETURNING username`, [username,all_locations,catalog_enabled]
+         RETURNING username`, [username, all_locations, catalog_enabled]
       );
       if (!rows.length) return null;
       await pool.query('DELETE FROM manager_location_access WHERE username=$1', [username]);
       if (!all_locations && location_ids.length) await pool.query(
         `INSERT INTO manager_location_access (username,location_id)
-         SELECT $1,id FROM locations WHERE id=ANY($2::bigint[])`, [username,location_ids]
+         SELECT $1,id FROM locations WHERE id=ANY($2::bigint[])`, [username, location_ids]
       );
       return this.getManagerAccess(username);
     },
@@ -142,7 +142,7 @@ export function createUsersRepository(pool) {
         'UPDATE user_preferences SET display_name=$2, updated_at=$3 WHERE username=$1',
         [username, displayName, now]
       );
-      return { ...normaliseRow(rows[0]), display_name:displayName };
+      return { ...normaliseRow(rows[0]), display_name: displayName };
     },
 
     async setManagerDisplayName(username, displayName) {

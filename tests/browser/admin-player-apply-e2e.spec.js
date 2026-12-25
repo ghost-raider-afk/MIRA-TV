@@ -92,57 +92,57 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
 
     const metricResponse = await tvPage.evaluate(async () => {
       const response = await fetch('/api/device/metrics', {
-        method:'POST',
-        credentials:'same-origin',
-        headers:{ 'content-type':'application/json' },
-        body:JSON.stringify({
-          sampled_at:new Date().toISOString(),
-          fps_avg:48.5,
-          player_load_percent:12.3,
-          js_heap_used_bytes:128974848,
-          device_memory_gb:4,
-          hardware_concurrency:4,
-          uptime_seconds:3600
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          sampled_at: new Date().toISOString(),
+          fps_avg: 48.5,
+          player_load_percent: 12.3,
+          js_heap_used_bytes: 128974848,
+          device_memory_gb: 4,
+          hardware_concurrency: 4,
+          uptime_seconds: 3600
         })
       });
-      return { ok:response.ok, status:response.status };
+      return { ok: response.ok, status: response.status };
     });
-    expect(metricResponse).toEqual({ ok:true, status:202 });
+    expect(metricResponse).toEqual({ ok: true, status: 202 });
 
     // Real PostgreSQL: multiple events share one insert; a retry must not
     // duplicate or overwrite any event already accepted.
     const bootId = 'batch-e2e-' + stamp;
-    const batch = [1,2,3].map(seq=>({
-      seq, level:'info', type:'test.batch', data:{original:seq}
+    const batch = [1, 2, 3].map(seq => ({
+      seq, level: 'info', type: 'test.batch', data: { original: seq }
     }));
-    for (const events of [batch, batch.map(event=>({...event,data:{original:999}}))]) {
+    for (const events of [batch, batch.map(event => ({ ...event, data: { original: 999 } }))]) {
       const uploaded = await tvPage.request.post('/api/device/player-logs', {
-        data:{boot_id:bootId,events}
+        data: { boot_id: bootId, events }
       });
       expect(uploaded.status()).toBe(202);
       expect((await uploaded.json()).accepted_through).toBe(3);
     }
-    const history=await adminPage.request.get(`/api/device-admin/bindings/${screenId}/diagnostics?hours=24`);
+    const history = await adminPage.request.get(`/api/device-admin/bindings/${screenId}/diagnostics?hours=24`);
     expect(history.ok()).toBe(true);
-    const saved=(await history.json()).events.filter(event=>event.boot_id===bootId)
-      .sort((a,b)=>a.seq-b.seq);
-    expect(saved.map(event=>[event.seq,event.metadata.original])).toEqual([[1,1],[2,2],[3,3]]);
+    const saved = (await history.json()).events.filter(event => event.boot_id === bootId)
+      .sort((a, b) => a.seq - b.seq);
+    expect(saved.map(event => [event.seq, event.metadata.original])).toEqual([[1, 1], [2, 2], [3, 3]]);
 
     const dashboardMetric = async () => {
       const response = await adminPage.request.get(`/api/overview?range=1h&screen_id=${screenId}`);
       const body = await response.json();
       return {
-        ok:response.ok(),
-        selected:Number(body?.selected_tv?.screen_id),
-        metricScreen:Number(body?.player_metrics?.screen_id),
-        points:Array.isArray(body?.player_metrics?.points) ? body.player_metrics.points.length : 0,
-        lastMetric:body?.selected_tv?.last_metric_at || null
+        ok: response.ok(),
+        selected: Number(body?.selected_tv?.screen_id),
+        metricScreen: Number(body?.player_metrics?.screen_id),
+        points: Array.isArray(body?.player_metrics?.points) ? body.player_metrics.points.length : 0,
+        lastMetric: body?.selected_tv?.last_metric_at || null
       };
     };
-    await expect.poll(dashboardMetric, { timeout:5000 }).toMatchObject({
-      ok:true,
-      selected:Number(screenId),
-      metricScreen:Number(screenId)
+    await expect.poll(dashboardMetric, { timeout: 5000 }).toMatchObject({
+      ok: true,
+      selected: Number(screenId),
+      metricScreen: Number(screenId)
     });
     const metricState = await dashboardMetric();
     expect(metricState.points).toBeGreaterThan(0);
@@ -152,18 +152,18 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
       const response = await adminPage.request.get('/api/device-admin/bindings?measure_ping=1');
       const binding = (await response.json()).find((item) => Number(item.screen_id) === Number(screenId));
       return {
-        ok:response.ok(),
-        online:binding?.online === true,
-        preview:binding?.preview_available === true,
-        previewUpdatedAt:String(binding?.preview_updated_at || ''),
-        ping:Number(binding?.ping_ms),
-        address:String(binding?.remote_address || '')
+        ok: response.ok(),
+        online: binding?.online === true,
+        preview: binding?.preview_available === true,
+        previewUpdatedAt: String(binding?.preview_updated_at || ''),
+        ping: Number(binding?.ping_ms),
+        address: String(binding?.remote_address || '')
       };
     };
-    await expect.poll(tvNetworkState, { timeout:10000 }).toMatchObject({
-      ok:true,
-      online:true,
-      preview:true
+    await expect.poll(tvNetworkState, { timeout: 10000 }).toMatchObject({
+      ok: true,
+      online: true,
+      preview: true
     });
     const measured = await tvNetworkState();
     expect(measured.previewUpdatedAt).not.toBe('');
@@ -179,15 +179,15 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
     await expect(tvCard).not.toContainText('Контент');
     await expect(tvCard).not.toContainText('IP-адрес');
 
-    await tvCard.getByRole('button', { name:/Управление/ }).click();
+    await tvCard.getByRole('button', { name: /Управление/ }).click();
     const managementDialog = adminPage.locator('.screen-tv-management-dialog');
     await expect(managementDialog).toBeVisible();
     await expect(managementDialog.locator('[data-tv-management-device]')).toContainText('IP-адрес');
-    await expect(managementDialog.locator('.screen-tv-meta-row', { hasText:'Ping' }).locator('strong')).toContainText('мс');
+    await expect(managementDialog.locator('.screen-tv-meta-row', { hasText: 'Ping' }).locator('strong')).toContainText('мс');
     await managementDialog.locator('[data-tv-management-cancel]').click();
 
     const previewImage = tvCard.locator('.screen-tv-face img');
-    await expect(previewImage).toHaveCount(1, { timeout:5000 });
+    await expect(previewImage).toHaveCount(1, { timeout: 5000 });
     await previewImage.evaluate((node) => { node.dataset.identityProbe = 'stable-preview-img'; });
     const previewSrc = await previewImage.getAttribute('src');
     const previewRevision = (await tvNetworkState()).previewUpdatedAt;
@@ -195,11 +195,11 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
     await expect(tvCard.locator('.screen-tv-face img[data-identity-probe="stable-preview-img"]')).toHaveCount(1);
     expect(await previewImage.getAttribute('src')).toBe(previewSrc);
     expect((await tvNetworkState()).previewUpdatedAt).toBe(previewRevision);
-    await expect(tvCard.locator('.screen-tv-face')).toHaveClass(/has-player-frame/, { timeout:5000 });
-    await expect.poll(tvNetworkState, { timeout:5000 }).toMatchObject({
-      ok:true,
-      online:true,
-      preview:true
+    await expect(tvCard.locator('.screen-tv-face')).toHaveClass(/has-player-frame/, { timeout: 5000 });
+    await expect.poll(tvNetworkState, { timeout: 5000 }).toMatchObject({
+      ok: true,
+      online: true,
+      preview: true
     });
 
     await tvCard.locator('.screen-tv-card').click();
@@ -207,11 +207,11 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
     await expect(previewDialog).toBeVisible();
     await expect(previewDialog).not.toContainText('IP-адрес');
     await expect(previewDialog.locator('.screen-tv-face img')).toHaveCount(1);
-    await expect(previewDialog.locator('.screen-tv-face')).toHaveClass(/has-player-frame/, { timeout:5000 });
-    await expect.poll(tvNetworkState, { timeout:5000 }).toMatchObject({
-      ok:true,
-      online:true,
-      preview:true
+    await expect(previewDialog.locator('.screen-tv-face')).toHaveClass(/has-player-frame/, { timeout: 5000 });
+    await expect.poll(tvNetworkState, { timeout: 5000 }).toMatchObject({
+      ok: true,
+      online: true,
+      preview: true
     });
     await adminPage.locator('.screen-tv-preview-close').click();
 
@@ -277,8 +277,8 @@ test('admin scene save reaches live Player delta and updates keyed generic DOM',
     await expect(tvPage.locator('[data-scene-element-id="live-e2e-text"][data-identity-probe="stable-scene-node"]')).toHaveCount(1);
     await expect(tvPage.locator('[data-player-menu-layer] svg.menu-table-svg[data-identity-probe="stable-menu"]')).toHaveCount(1);
   } finally {
-    if (screenId) await adminPage.request.delete(`/api/device-admin/bindings/${screenId}`).catch(() => undefined);
-    if (locationId) await adminPage.request.delete(`/api/locations/${locationId}`).catch(() => undefined);
+    if (screenId) await adminPage.request.delete(`/api/device-admin/bindings/${screenId}`).catch (() => undefined);
+    if (locationId) await adminPage.request.delete(`/api/locations/${locationId}`).catch (() => undefined);
     await tvContext.close();
     await adminContext.close();
   }

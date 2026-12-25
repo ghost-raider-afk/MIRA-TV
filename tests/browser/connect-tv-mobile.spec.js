@@ -35,7 +35,7 @@ test('mobile TV pairing is styled after SPA navigation and keeps one active step
   await expect(scanStep).toBeVisible();
   await expect(locationStep).toBeHidden();
   await expect(screenStep).toBeHidden();
-  const scanButton = page.getByRole('button', { name:'Сканировать QR-код' });
+  const scanButton = page.getByRole('button', { name: 'Сканировать QR-код' });
   await expect(scanButton).toBeVisible();
   await expect(scanButton.locator('svg.connect-tv-scan-icon')).toBeVisible();
   await expect(scanButton.locator('svg.connect-tv-scan-icon path')).toHaveCount(2);
@@ -134,7 +134,7 @@ test('TV network connect action keeps pairing locked to the selected TV screen',
     await expect(authorize).toBeEnabled();
     await expect(authorize).toHaveText(`Подключить к ${tvName}`);
   } finally {
-    if (screenId) await page.request.delete(`/api/screens/${screenId}`).catch(() => undefined);
-    if (locationId) await page.request.delete(`/api/locations/${locationId}`).catch(() => undefined);
+    if (screenId) await page.request.delete(`/api/screens/${screenId}`).catch (() => undefined);
+    if (locationId) await page.request.delete(`/api/locations/${locationId}`).catch (() => undefined);
   }
 });
