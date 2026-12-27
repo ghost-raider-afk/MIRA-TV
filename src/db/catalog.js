@@ -39,6 +39,32 @@ export function createCatalogRepository(pool) {
       const items = rows.slice(0, size).map(normaliseRow);
       return { items, next_cursor: rows.length > size ? items.at(-1).id : null };
     },
+    async listLocationPrices({ productId = null, locationId = null } = {}) {
+      const { rows } = await pool.query(
+        `SELECT product_id, location_id, price_primary FROM catalog_location_prices
+          WHERE ($1::bigint IS NULL OR product_id = $1) AND ($2::bigint IS NULL OR location_id = $2)`,
+        [productId, locationId]
+      );
+      return rows.map((row) => ({ ...row, product_id: Number(row.product_id), location_id: Number(row.location_id) }));
+    },
+    async setLocationPrice(productId, locationId, price, actor, before, locationName) {
+      if (before === price) return false;
+      if (price === null) {
+        await pool.query('DELETE FROM catalog_location_prices WHERE product_id=$1 AND location_id=$2', [productId, locationId]);
+      } else {
+        await pool.query(
+          `INSERT INTO catalog_location_prices (product_id, location_id, price_primary) VALUES ($1, $2, $3)
+            ON CONFLICT (product_id, location_id) DO UPDATE SET price_primary=EXCLUDED.price_primary`,
+          [productId, locationId, price]
+        );
+      }
+      const changes = { location_price: { location_id: locationId, location_name: locationName, before, after: price } };
+      await pool.query(
+        `INSERT INTO catalog_product_history (product_id, action, actor_username, changes)
+          VALUES ($1, 'location_price', $2, $3::jsonb)`, [productId, actor, JSON.stringify(changes)]
+      );
+      return true;
+    },
     async listProducts() {
       const { rows } = await pool.query('SELECT * FROM catalog_products WHERE deleted_at IS NULL ORDER BY name');
       return rows.map(normaliseRow);

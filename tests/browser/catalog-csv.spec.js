@@ -60,7 +60,7 @@ test('products can be previewed, corrected and applied as one round-trip CSV', a
   const download = await downloadPromise;
   const csv = await readFile(await download.path(), 'utf8');
   expect(csv).toContain('\uFEFFID;Название;Производитель;');
-  expect(csv).toContain('Цена 1,5 л (расчётная)');
+  expect(csv).not.toContain('Цена 1,5 л (расчётная)');
   expect(csv).toContain(originalName);
 
   const importCsv = `\uFEFFID;Название;Производитель;Характеристики;Крепость;Цена 1 л;Цена 1,5 л (расчётная);Алкогольная;Цвет напитка;Фильтрация;Активна\r\n${product.id};${updatedName};Browser CI;после импорта;4,5%;250;999999;да;светлый;фильтрованное;да\r\n;${newName};Новый;создано импортом;;ошибка;999999;нет;;;да\r\n`;
@@ -78,13 +78,13 @@ test('products can be previewed, corrected and applied as one round-trip CSV', a
   await expect(page.locator('#product-import-apply')).toBeDisabled();
 
   const changedRow = page.locator('#product-import-body tr').first();
-  await expect(changedRow.locator('.catalog-import-calculated')).toHaveText('375 расчётная');
+  await expect(changedRow.locator('.catalog-import-calculated')).toHaveCount(0);
 
   const newRow = page.locator('#product-import-body tr').nth(1);
   await newRow.locator('[data-import-field="price_primary"]').fill('100');
   await expect(preview.locator('[data-import-count="new"]')).toHaveText('1');
   await expect(preview.locator('[data-import-count="error"]')).toHaveText('0');
-  await expect(newRow.locator('.catalog-import-calculated')).toHaveText('150 расчётная');
+  await expect(newRow.locator('.catalog-import-calculated')).toHaveCount(0);
   await expect(page.locator('#product-import-apply')).toBeEnabled();
 
   await page.locator('#product-import-apply').click();

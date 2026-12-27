@@ -1,3 +1,4 @@
+import { productsAtLocation } from './location-price-service.js';
 import crypto from 'node:crypto';
 import { menuSettingsInput } from '../contracts/menu-settings.js';
 import { buildPlayerContentManifest } from './player-content-manifest-service.js';
@@ -95,11 +96,12 @@ async function buildPlayerStateAtRevision(store, session, config, currentRenderR
   if (!screen || screen.active === false) return null;
 
   const { productIds, packagingIds } = catalogIds(draft);
-  const [products, packaging] = await Promise.all([
+  const [globalProducts, packaging] = await Promise.all([
     store.listProductsByIds(productIds),
     store.listPackagingByIds(packagingIds)
   ]);
 
+  const products = await productsAtLocation(store, globalProducts, screen.location_id);
   const canonicalMenuSettings = menuSettingsInput(draft.settings || {}, {
     allowBackgroundImage: true,
     maxWidth: config.screenMaxWidth,
@@ -125,7 +127,7 @@ async function buildPlayerStateAtRevision(store, session, config, currentRenderR
     name, name === 'runtime' ? runtimeDigest(value, session.screen_id) : digest(value)
   ]));
   const revision = `${PLAYER_STATE_SCHEMA_VERSION}:${currentRenderRevision}`;
-  return { schema_version: PLAYER_STATE_SCHEMA_VERSION, revision, render_revision: currentRenderRevision, hashes, components };
+  return { schema_version: PLAYER_STATE_SCHEMA_VERSION, revision, render_revision: currentRenderRevision, draft_revision: draft.revision, hashes, components };
 }
 
 export function fullPlayerContext(state) {

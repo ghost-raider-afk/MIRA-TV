@@ -59,7 +59,10 @@ export function createManagerViewRouter({ store, config, weatherService }) {
     const access = await store.getManagerAccess(request.session.sub);
     if (!access.catalog_enabled) return response.status(403).json({ error: 'Доступ к каталогу отключён.' });
     const [products, packaging] = await Promise.all([store.listProducts(), store.listPackaging()]);
-    response.json({ products, packaging });
+    const locationPrices = store.listLocationPrices ? (await store.listLocationPrices()).filter((row) =>
+      access.all_locations || access.location_ids.includes(row.location_id)) : [];
+    response.json({ products: products.map((product) => ({ ...product,
+      location_prices: locationPrices.filter((row) => row.product_id === Number(product.id)) })), packaging });
   });
 
   router.get('/proposals', async (request, response) => {
@@ -211,7 +214,8 @@ export function createManagerViewRouter({ store, config, weatherService }) {
     if (!await savedVisibleScreen(store, id, request.session.sub)) return response.status(404).json({ error: 'Сохранённый телевизор не найден.' });
     const state = await buildPlayerState(store, { screen_id: id }, config);
     if (!state) return response.status(404).json({ error: 'Телевизор недоступен.' });
-    response.json(fullPlayerContext(state));
+    const context = fullPlayerContext(state);
+    response.json({ ...context, draft: { ...context.draft, revision: state.draft_revision } });
   });
 
   router.get('/screens/:id/weather', async (request, response) => {

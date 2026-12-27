@@ -83,7 +83,7 @@ test('catalog usage belongs to one repository and keeps the existing SQL contrac
   const query = async (sql, params = []) => {
     calls.push({ sql, params });
     if (sql.includes('jsonb_array_elements')) {
-      return { rows: [{ screen_id: '7', screen_name: 'TV 7', location_name: 'Location' }] };
+      return { rows: [{ screen_id: '7', location_id: '4', screen_name: 'TV 7', location_name: 'Location' }] };
     }
     return { rows: [] };
   };
@@ -92,7 +92,7 @@ test('catalog usage belongs to one repository and keeps the existing SQL contrac
   const screens = createScreensRepository(pool);
   assert.equal(Object.hasOwn(screens, 'screensUsingCatalog'), false);
   const store = new MiraTvStore({}, { pool });
-  const expected = [{ screen_id: 7, screen_name: 'TV 7', location_name: 'Location' }];
+  const expected = [{ screen_id: 7, location_id: 4, screen_name: 'TV 7', location_name: 'Location' }];
   assert.deepEqual(await store.screensUsingCatalog('product', 5), expected);
   assert.match(calls[0].sql, /jsonb_array_elements/);
   assert.deepEqual(calls[0].params, [[5], 'product_id', 'productId']);

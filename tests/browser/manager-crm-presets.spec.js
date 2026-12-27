@@ -66,19 +66,26 @@ test('presets #2-#5 keep catalog writes atomic and manual requests separate from
     const changed = catalog.find(item => item.id === productIds[0]);
     expect(changed).toMatchObject({ strength: '5%', filtration: 'unfiltered' });
 
-    // #3: informational only. Completing the request never adds a line to either TV.
+    // #3: insert in the exact requested place and on only the selected TV.
+    const empty = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
+    const published = await json(await a.request.put('/api/screens/' + screen1.id + '/draft', { data: {
+      revision: empty.draft.revision, rows: [{ id: 'target-section', kind: 'section', name: 'РАЗЛИВНОЕ', column: 'left' }],
+      settings: empty.draft.settings, scene: empty.draft.scene,
+      screen: { location_id: locationId, name: screen1.name, resolution: screen1.resolution, status: 'published', active: true }
+    } }));
+    const before2 = await json(await a.request.get('/api/screens/' + screen2.id + '/editor'));
     const addition = await json(await m.request.post('/api/manager/proposals/request', { data: {
       request_type: 'menu_add',
-      items: [{ product_id: productIds[1], location_id: locationId }]
+      items: [{ product_id: productIds[1], location_id: locationId, screen_id: screen1.id,
+        revision: published.draft.revision, column: 'left', after_row_id: 'target-section' }]
     } }), 201);
-    const before1 = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
-    const before2 = await json(await a.request.get('/api/screens/' + screen2.id + '/editor'));
     await json(await a.request.post('/api/admin/managers/proposals/' + addition.id + '/workflow', {
-      data: { action: 'complete' }
+      data: { action: 'review', decisions: [{ key: 1, decision: 'approved' }] }
     }));
     const afterAdd1 = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
     const afterAdd2 = await json(await a.request.get('/api/screens/' + screen2.id + '/editor'));
-    expect(afterAdd1.draft).toEqual(before1.draft);
+    expect(afterAdd1.draft.rows.map(row => row.kind)).toEqual(['section', 'item']);
+    expect(afterAdd1.draft.rows[1].product_id).toBe(productIds[1]);
     expect(afterAdd2.draft).toEqual(before2.draft);
 
     // #4: one new product is saved once; placement on screens happens manually afterward.
@@ -105,7 +112,7 @@ test('presets #2-#5 keep catalog writes atomic and manual requests separate from
     }));
     expect(completed.status).toBe('approved');
     const noAuto1 = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
-    expect(noAuto1.draft).toEqual(before1.draft);
+    expect(noAuto1.draft).toEqual(afterAdd1.draft);
 
     // #5: prepare existing canonical drafts as the normal editor does.
     const initial = { background_color: '#102030' };

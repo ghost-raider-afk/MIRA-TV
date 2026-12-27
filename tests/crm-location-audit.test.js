@@ -42,12 +42,13 @@ test('new requests snapshot point names, while historical names are enriched in 
   const store = {
     getProduct: async() => product,
     getLocation: async() => ({ id: 4, name: 'Магазин Центральный', active: true }),
-    listScreens: async() => [],
+    listScreens: async() => [{ id: 8, location_id: 4, name: 'ТВ', status: 'published', active: true }],
+    getScreenDraft: async() => ({ revision: 1, rows: [] }),
     transaction: async(fn) => fn(tx)
   };
   const request = await prepareWorkflowRequest(store, {
     managerUsername: 'manager', requestType: 'menu_add',
-    rawItems: [{ product_id: 5, location_id: 4 }],
+    rawItems: [{ product_id: 5, location_id: 4, screen_id: 8, column: 'left', revision: 1, after_row_id: null }],
     access: { catalog_enabled: true, all_locations: true, location_ids: [] }
   });
   assert.equal(request.items[0].location_name, 'Магазин Центральный');

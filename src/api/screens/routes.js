@@ -1,3 +1,4 @@
+import { productsAtLocation } from '../../services/location-price-service.js';
 import express from 'express';
 import { menuDraftInput, positiveId, screenInput } from '../../contracts/input.js';
 import { menuSettingsInput } from '../../contracts/menu-settings.js';
@@ -260,11 +261,12 @@ export function createScreensRouter({ store, config, realtime }) {
     const id = positiveId(request.params.id, 'id');
     const screen = await store.getScreen(id);
     if (!screen) throw notFound();
-    const [draft, products, packaging] = await Promise.all([
+    const [draft, globalProducts, packaging] = await Promise.all([
       store.getScreenDraft(id),
       store.listProducts(),
       store.listPackaging()
     ]);
+    const products = await productsAtLocation(store, globalProducts, screen.location_id);
     response.json({ screen, draft, products, packaging });
   });
 
@@ -425,16 +427,19 @@ export function createScreensRouter({ store, config, realtime }) {
       if (!current) throw notFound();
       const currentDraft = await tx.getScreenDraft(id);
       const previousSceneAssets = new Set(sceneAssetUrls(currentDraft?.scene));
-      const draft = await menuDraftInput(request.body, tx, config.menuDraftMaxBytes, { maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
-      draft.settings = menuSettingsInput(draft.settings, settingsOptions(config));
-      validateMenuThemeBindings(draft.settings.theme, draft.scene);
-      await assertNewAssetReferences(config, currentDraft, draft);
       let screenData = { location_id: current.location_id, name: current.name, resolution: current.resolution, status: current.status, active: current.active };
       if (request.body?.screen && typeof request.body.screen === 'object' && !Array.isArray(request.body.screen)) {
         const siteSettings = await tx.getSiteSettings();
         screenData = screenInput(request.body.screen, { defaultScreenResolution: siteSettings.default_screen_resolution, maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight });
         if (!await tx.getLocation(screenData.location_id)) throw notFound();
       }
+      const products = await productsAtLocation(tx, await tx.listProducts(), screenData.location_id);
+      const draft = await menuDraftInput(request.body, tx, config.menuDraftMaxBytes, {
+        maxWidth: config.screenMaxWidth, maxHeight: config.screenMaxHeight, resolvedProducts: products
+      });
+      draft.settings = menuSettingsInput(draft.settings, settingsOptions(config));
+      validateMenuThemeBindings(draft.settings.theme, draft.scene);
+      await assertNewAssetReferences(config, currentDraft, draft);
       const updatedScreen = await tx.updateScreen(id, screenData);
       if (!updatedScreen) throw notFound();
       const saved = await tx.saveScreenDraft(id, draft, expectedRevision);
@@ -446,12 +451,12 @@ export function createScreensRouter({ store, config, realtime }) {
       );
       const nextSceneAssets = new Set(sceneAssetUrls(saved.scene));
       const droppedSceneAssets = [...previousSceneAssets].filter((url) => !nextSceneAssets.has(url));
-      return { screen: await tx.getScreen(id), draft: saved, revisions, droppedSceneAssets };
+      return { screen: await tx.getScreen(id), draft: saved, products, revisions, droppedSceneAssets };
     });
     await Promise.all((result.droppedSceneAssets || []).map((url) => deleteSceneAsset(url, { store, config })));
     await activity(store, request, { action: 'screen.state.saved', entity_type: 'screen', entity_id: id, message: `Сохранено состояние монитора «${result.screen.name}».` });
     notifyRevisions(realtime, result.revisions);
-    response.json({ screen: result.screen, draft: result.draft });
+    response.json({ screen: result.screen, draft: result.draft, products: result.products });
   });
 
   router.put('/screens/:id', async (request, response) => {

@@ -67,7 +67,6 @@ function importStatusMarkup(row) {
 }
 
 function importRowMarkup(row) {
-  const secondary = row.normalized?.price_secondary || '—';
   return `<tr data-import-key="${escapeHtml(row.key)}" class="is-${row.status}${row.excluded ? ' is-excluded' : ''}">
     ${importStatusMarkup(row)}
     ${importTextCell(row, 'id', { max: 20, inputmode: 'numeric' })}
@@ -77,7 +76,6 @@ function importRowMarkup(row) {
     ${importTextCell(row, 'characteristics', { max: 180 })}
     ${importTextCell(row, 'strength', { max: 20 })}
     ${importTextCell(row, 'price_primary', { max: 16, inputmode: 'decimal' })}
-    <td class="catalog-import-calculated" aria-label="Цена 1,5 л, расчётная">${escapeHtml(secondary)} <small>расчётная</small></td>
     ${importSelectCell(row, 'alcoholic', [['false', 'нет'], ['true', 'да']])}
     ${importSelectCell(row, 'beverage_color', [['none', 'не указан'], ['light', 'светлый'], ['dark', 'тёмный'], ['white', 'белое'], ['semi_dark', 'полутёмное'], ['amber', 'янтарное'], ['red', 'красное']])}
     ${importSelectCell(row, 'filtration', [['none', 'не указана'], ['filtered', 'фильтрованное'], ['unfiltered', 'нефильтрованное']])}

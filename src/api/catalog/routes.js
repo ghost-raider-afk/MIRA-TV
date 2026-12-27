@@ -2,6 +2,7 @@ import express from 'express';
 import { packagingInput, positiveId, productInput } from '../../contracts/input.js';
 import { applyProductsImport, importProductsCsv, previewProductsImport, productsToCsv } from '../../services/catalog-csv-service.js';
 import { markCatalogScreensChanged, markCatalogEntityChanged, notifyCatalogRevisions } from '../../services/catalog-render-notifier.js';
+import { affectedProductScreens, changeLocationPrices, priceChangesInput } from '../../services/location-price-service.js';
 import { withRenderReferenceTransaction } from '../../services/render-reference-write.js';
 import { activity, conflict, notFound } from '../helpers.js';
 
@@ -24,24 +25,22 @@ function trackedProductImportStore(store, actor, revisions) {
   return {
     transaction(run) {
       return withProductActor(store, actor, async (tx) => {
-        const updatedIds = new Set();
+        const affectedRows = [];
         const result = await run(new Proxy(tx, {
           get(target, property, receiver) {
             const value = Reflect.get(target, property, receiver);
             if (property === 'updateProduct') {
               return async (id, product) => {
+                const before = await target.getProductForUpdate(id);
                 const updated = await value.call(target, id, product);
-                if (updated) updatedIds.add(Number(id));
+                if (updated) affectedRows.push(...await affectedProductScreens(target, before, updated));
                 return updated;
               };
             }
             return typeof value === 'function' ? value.bind(target) : value;
           }
         }));
-        if (updatedIds.size) {
-          const affected = await tx.screensUsingCatalogIds('product', [...updatedIds]);
-          revisions.push(...await markCatalogScreensChanged(tx, affected, 'catalog.products.imported', actor));
-        }
+        revisions.push(...await markCatalogScreensChanged(tx, affectedRows, 'catalog.products.imported', actor));
         return result;
       });
     }
@@ -52,6 +51,28 @@ export function createCatalogRouter({ store, realtime }) {
   const router = express.Router();
 
   router.get('/products', async (_request, response) => response.json(await store.listProducts()));
+  router.get('/products/:id/location-prices', async (request, response) => {
+    const id = positiveId(request.params.id, 'id');
+    const product = await store.getProduct(id);
+    if (!product) throw notFound();
+    const [locations, overrides] = await Promise.all([store.listLocations(), store.listLocationPrices({ productId: id })]);
+    response.json({ locations, overrides });
+  });
+  router.put('/products/:id/location-prices', async (request, response) => {
+    const id = positiveId(request.params.id, 'id');
+    const changes = priceChangesInput(request.body);
+    const revisions = await withProductActor(store, request.session.sub, async (tx) => {
+      const product = await tx.getProductForUpdate(id);
+      if (!product) throw notFound();
+      return changeLocationPrices(tx, product, changes, request.session.sub);
+    });
+    notifyCatalogRevisions(realtime, revisions);
+    await activity(store, request, {
+      action: 'catalog.location_price.updated', entity_type: 'catalog_product', entity_id: id,
+      message: 'Изменены индивидуальные цены продукции.'
+    });
+    response.json({ overrides: await store.listLocationPrices({ productId: id }) });
+  });
   router.get('/products/:id/history', async (request, response) => {
     const id = positiveId(request.params.id, 'id');
     if (!await store.getProduct(id)) throw notFound();
@@ -96,9 +117,12 @@ export function createCatalogRouter({ store, realtime }) {
     const id = positiveId(request.params.id, 'id');
     const input = productInput(request.body);
     const { product, revisions } = await catalogWrite(() => withProductActor(store, request.session.sub, async (tx) => {
+      const before = await tx.getProductForUpdate(id);
+      if (!before) throw notFound();
       const product = await tx.updateProduct(id, input);
       if (!product) throw notFound();
-      const revisions = await markCatalogEntityChanged(tx, 'product', id, 'catalog.product.updated', request.session.sub);
+      const affected = await affectedProductScreens(tx, before, product);
+      const revisions = await markCatalogScreensChanged(tx, affected, 'catalog.product.updated', request.session.sub);
       return { product, revisions };
     }), 'Продукция', input.name);
     notifyCatalogRevisions(realtime, revisions);

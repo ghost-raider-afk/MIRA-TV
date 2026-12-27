@@ -17,14 +17,14 @@ const PRODUCT = Object.freeze({
   active: true
 });
 
-test('product CSV export marks 1.5 l price as calculated and round-trips editable fields', () => {
+test('product CSV export omits calculated 1.5 l price and round-trips editable fields', () => {
   const csv = productsToCsv([PRODUCT]);
   assert.ok(csv.startsWith('\uFEFFID;Название;Производитель;Адрес;'));
   assert.match(csv, /Хабаровский край, Комсомольск-на-Амуре/);
-  assert.match(csv, /Цена 1,5 л \(расчётная\)/);
+  assert.doesNotMatch(csv, /Цена 1,5 л \(расчётная\)/);
   assert.match(csv, /"СНЕЖНЫЙ ЭЛЬ; особый"/);
   assert.match(csv, /"ООО ""Пивоварня"""/);
-  assert.match(csv, /;240;360;да;светлый;фильтрованное;да/);
+  assert.match(csv, /;240;да;светлый;фильтрованное;да/);
 
   const [entry] = productsFromCsv(csv);
   assert.equal(entry.id, 7);

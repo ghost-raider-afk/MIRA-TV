@@ -14,6 +14,8 @@ function fixture({ failRevision = false, failCommit = false, archived = false, d
     return {
       async setProductHistoryActor() {},
       async listProducts() { return [data.product]; },
+      async getProductForUpdate() { return data.product; },
+      async listLocationPrices() { return []; },
       async updateProduct(id, input) {
         calls.push(['product', tx]);
         data.product = { ...data.product, ...input, id };

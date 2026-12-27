@@ -34,9 +34,14 @@ function reviewedChange(item) {
 function readOnlyItem(item, type) {
   const row = el('div', 'crm-workflow-item');
   row.append(el('strong', '', itemName(item, type)));
-  if (type === 'menu_add') row.append(smallInfo(requestLocationLabel(item)));
+  if (type === 'menu_add') row.append(smallInfo(requestLocationLabel(item) + (item.screen_id ?
+    ' · ' + (item.screen_name || 'ТВ №' + item.screen_id) + ' · ' + (item.column === 'right' ? 'Правая' : 'Левая') +
+    ' · ' + (item.after_row_name ? 'После: ' + item.after_row_name : 'В начале колонки') : ' · Место не указано')));
   else if (type === 'menu_remove') row.append(smallInfo(requestLocationLabel(item) + ' · ТВ №' + item.screen_id));
-  else if (item.property) row.append(reviewedChange(item));
+  else if (item.property) {
+    if (type === 'price_change') row.append(smallInfo(requestLocationLabel(item) + (item.price_mode === 'inherit' ? ' · Возврат общей цены' : '')));
+    row.append(reviewedChange(item));
+  }
   return row;
 }
 function valueControl(property, value) {
@@ -94,7 +99,7 @@ async function previewCurrentScreen(screenId) {
 
 function lineReviewer(item, type, decisions) {
   const box = readOnlyItem(item, type);
-  if (type === 'menu_remove') {
+  if (['menu_remove', 'menu_add'].includes(type) && item.screen_id) {
     const view = el('button', 'button button-secondary', 'Посмотреть ТВ');
     view.type = 'button';
     view.addEventListener('click', () => { void previewCurrentScreen(item.screen_id); });
@@ -117,7 +122,7 @@ function lineReviewer(item, type, decisions) {
   comment.hidden = true;
   const correction = el('div', 'crm-workflow-correction');
   let corrected = null;
-  if (type !== 'menu_remove' && !frozen) {
+  if (!['menu_remove', 'menu_add'].includes(type) && item.price_mode !== 'inherit' && !frozen) {
     const toggle = el('label', 'crm-workflow-check');
     const check = el('input'); check.type = 'checkbox';
     toggle.append(check, el('span', '', 'Исправить значение вручную'));
@@ -208,7 +213,7 @@ export function openWorkflowApproval(proposal, { onDone }) {
   if (proposal.description) diff.append(smallInfo(proposal.description));
   const decisions = [];
   for (const item of proposal.items || []) {
-    if (['price_change', 'property_change', 'menu_remove'].includes(type))
+    if (['price_change', 'property_change', 'menu_remove', 'menu_add'].includes(type))
       diff.append(lineReviewer(item, type, decisions));
     else if (type === 'product_create') {
       const card = el('div', 'crm-workflow-item');
@@ -232,7 +237,7 @@ export function openWorkflowApproval(proposal, { onDone }) {
     } catch (e) { message(e.message); }
   };
   if (current) {
-    if (['price_change', 'property_change', 'menu_remove'].includes(type)) {
+    if (['price_change', 'property_change', 'menu_remove', 'menu_add'].includes(type)) {
       footer.append(button('Проверить и применить', async() => {
         const all = decisions.map((read) => read());
         if (all.some((line) => line.decision === 'pending')) return message('Рассмотрите все позиции заявки.');
@@ -256,7 +261,7 @@ export function openWorkflowApproval(proposal, { onDone }) {
           await submit('save_product', { product });
         }, 'primary'));
       }
-      if (type === 'menu_add' || (type === 'product_create' && proposal.catalog_product_id)) {
+      if (type === 'product_create' && proposal.catalog_product_id) {
         footer.append(button('Завершить', async() => {
           if (!window.confirm('Подтверждаете, что все действия выполнены вручную?')) return;
           await submit('complete');

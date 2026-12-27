@@ -65,6 +65,9 @@ export async function createCatalogChangeProposal(store, { managerUsername, enti
   const current = await currentEntity(store, type, entityId);
   if (!current) return null;
   const proposed = normaliseProposalPayload(type, proposedPayload);
+  if (type === 'product' && proposed.price_primary !== current.price_primary) {
+    throw Object.assign(new Error('Изменение цены оформляется через заявку с торговой точкой.'), { status: 400 });
+  }
   return store.createCatalogProposal({
     managerUsername,
     entityType: type,
@@ -144,6 +147,9 @@ export async function reviewCatalogChangeProposal(store, { proposalId, decision,
     }
 
     const payload = normaliseProposalPayload(proposal.entity_type, proposal.proposed_payload);
+    if (proposal.entity_type === 'product' && payload.price_primary !== current.price_primary) {
+      throw Object.assign(new Error('Старая заявка на общую цену: отклоните её и оформите заявку с торговой точкой.'), { status: 409 });
+    }
     if (proposal.entity_type === 'product' && typeof tx.setProductHistoryActor === 'function') {
       await tx.setProductHistoryActor(reviewerUsername);
     }

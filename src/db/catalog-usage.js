@@ -14,7 +14,7 @@ export function createCatalogUsageRepository(pool) {
     if (!ids.length) return [];
     const [snake, camel] = catalogFields(kind);
     const { rows } = await pool.query(
-      `SELECT DISTINCT d.screen_id, s.name AS screen_name, l.name AS location_name
+      `SELECT DISTINCT d.screen_id, s.name AS screen_name, s.location_id, l.name AS location_name
          FROM screen_drafts d
          JOIN screens s ON s.id = d.screen_id
          JOIN locations l ON l.id = s.location_id
@@ -28,6 +28,7 @@ export function createCatalogUsageRepository(pool) {
     );
     return rows.map((row) => ({
       screen_id: Number(row.screen_id),
+      location_id: Number(row.location_id),
       screen_name: row.screen_name,
       location_name: row.location_name
     }));

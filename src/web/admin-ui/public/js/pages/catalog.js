@@ -50,7 +50,7 @@ function renderCatalogProducts() {
   const rows = products.map((product) => {
     const row = recordRow(
       product.name,
-      [product.producer || 'Производитель не указан', product.address || 'Адрес не указан', product.characteristics || product.strength || 'Без характеристик', `1 л: ${price(product.price_primary)} · 1,5 л (расчётная): ${price(product.price_secondary)}`, product.archived_at ? 'в архиве' : product.active ? 'активна' : 'скрыта'].join(' · ')
+      [product.producer || 'Производитель не указан', product.address || 'Адрес не указан', product.characteristics || product.strength || 'Без характеристик', `1 л: ${price(product.price_primary)}`, product.archived_at ? 'в архиве' : product.active ? 'активна' : 'скрыта'].join(' · ')
     );
     row.classList.add('catalog-product-row');
     row.tabIndex = 0;

@@ -124,6 +124,7 @@ test('canonical TV preview, price request, administrator reply and permissions u
     await expect(create).toBeVisible();
     await create.locator('#crm-preset').selectOption('price_change');
     await create.locator('[name="product_id"]').first().selectOption(String(productId));
+    await create.locator('[name="price_location"][value="' + locationId + '"]').check();
     await create.locator('[name="value"]').first().fill('220');
     const pricePosted = managerPage.waitForResponse((response) =>
       response.url().endsWith('/api/manager/proposals/request') && response.request().method() === 'POST'
@@ -165,6 +166,7 @@ test('canonical TV preview, price request, administrator reply and permissions u
     await expect(create.locator('#crm-create-error')).toContainText('Выберите товар');
 
     await create.locator('.crm-form-row [name="product_id"]').selectOption(String(productId));
+    await create.locator('.crm-form-row [name="price_location"][value="' + locationId + '"]').check();
     await create.locator('#crm-add-row').click();
     await expect(create.locator('.crm-form-row [name="product_id"]').nth(1)).toHaveValue('');
     await create.locator('.crm-form-row').last().getByRole('button', { name: 'Убрать строку' }).click();
@@ -175,7 +177,7 @@ test('canonical TV preview, price request, administrator reply and permissions u
     const repeatedPrice = await repeatedPosted;
     expect(repeatedPrice.status()).toBe(201);
     expect(repeatedPrice.request().postDataJSON().items).toEqual([
-      { product_id: Number(productId), value: '225' }
+      { product_id: Number(productId), location_id: Number(locationId), price_mode: 'custom', value: '225' }
     ]);
     await expect(create).not.toBeVisible();
     const repeatedId = (await repeatedPrice.json()).id;
@@ -201,6 +203,7 @@ test('canonical TV preview, price request, administrator reply and permissions u
     await managerPage.locator('#manager-create-request').click();
     await expect(create).toBeVisible();
     await create.locator('.crm-form-row [name="product_id"]').selectOption(String(productId));
+    await create.locator('.crm-form-row [name="price_location"][value="' + locationId + '"]').check();
     await create.locator('.crm-form-row [name="value"]').fill('226');
     releaseStaleCatalog();
     await expect(managerDetail.locator('[data-crm-key="1"]')).toHaveCount(1);
@@ -270,8 +273,19 @@ test('canonical TV preview, price request, administrator reply and permissions u
 
     const catalog = await (await adminPage.request.get('/api/catalog/products')).json();
     const updated = catalog.find((item) => Number(item.id) === Number(productId));
-    expect(updated.price_primary).toBe('220');
-    expect(updated.price_secondary).toBe('330');
+    expect(updated.price_primary).toBe('200');
+    expect(updated.price_secondary).toBe('300');
+    const local = await (await adminPage.request.get('/api/catalog/products/' + productId + '/location-prices')).json();
+    expect(local.overrides).toContainEqual({ product_id: productId, location_id: locationId, price_primary: '220' });
+    const editor = await (await adminPage.request.get('/api/screens/' + screen.id + '/editor')).json();
+    expect(editor.products.find((item) => item.id === productId)).toMatchObject({ price_primary: '220', price_secondary: '330' });
+    const baseChanged = await adminPage.request.put('/api/catalog/products/' + productId, {
+      data: { ...updated, price_primary: '210' }
+    });
+    expect(baseChanged.status()).toBe(200);
+    const localAfterBase = await (await adminPage.request.get('/api/screens/' + screen.id + '/editor')).json();
+    expect(localAfterBase.products.find((item) => item.id === productId).price_primary).toBe('220');
+
     await managerPage.locator('#manager-refresh').click();
     await expectJournalStatus(priceRow, 'Завершена');
 
