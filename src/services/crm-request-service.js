@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { changeLocationPrices, getLocationPrice, locationPrice } from './location-price-service.js';
 import { withRenderReferenceTransaction } from './render-reference-write.js';
 import { productInput, normalisePrice } from '../contracts/input.js';
+import { isSelectableProductSection, menuSectionBounds, sortMenuSectionItems } from '../web/admin-ui/public/js/editor/menu-sections.js';
 
 const TYPES = new Set(['price_change', 'property_change', 'menu_add', 'product_create', 'menu_remove']);
 const EDITABLE = new Set(['name', 'producer', 'address', 'characteristics', 'strength', 'alcoholic', 'beverage_color', 'filtration', 'active']);
@@ -45,18 +46,13 @@ async function menuPlacement(store, access, input, productId, screens) {
   if (!screen || Number(screen.location_id) !== locationId || screen.active === false || screen.status !== 'published') {
     throw invalid('Выберите опубликованный ТВ выбранной точки.');
   }
-  const column = input?.column;
-  if (!['left', 'right'].includes(column)) throw invalid('Выберите колонку меню.');
-  if (input.after_row_id !== null && (typeof input.after_row_id !== 'string' || !input.after_row_id)) {
-    throw invalid('Выберите место добавления позиции.');
-  }
+  const sectionId = input?.section_id;
+  if (typeof sectionId !== 'string' || !sectionId) throw invalid('Выберите раздел меню.');
   const revision = positive(input?.revision, 'Версия меню');
   const draft = await store.getScreenDraft(screenId);
-  if (column === 'right' && draft.settings?.table_style !== 'readable') throw invalid('В этом меню доступна только левая колонка.');
-  if (Number(draft.revision) !== revision) throw invalid('Меню изменилось. Выберите место заново.', 409);
-  const anchor = input.after_row_id === null ? null : draft.rows.find((row) => row.id === input.after_row_id);
-  if (input.after_row_id !== null && (!anchor || ((anchor.column || 'left') !== column &&
-    !(anchor.kind === 'section' && anchor.column === 'full')))) throw invalid('Место добавления больше не доступно.', 409);
+  if (Number(draft.revision) !== revision) throw invalid('Меню изменилось. Выберите раздел заново.', 409);
+  const section = menuSectionBounds(draft.rows, sectionId)?.section;
+  if (!isSelectableProductSection(section)) throw invalid('Выбранный раздел продукции больше не доступен.', 409);
   for (const entry of screens.filter((screen) => Number(screen.location_id) === locationId)) {
     const current = Number(entry.id) === screenId ? draft : await store.getScreenDraft(entry.id);
     if ((current.rows || []).some((row) => row.kind === 'item' && Number(row.product_id) === productId)) {
@@ -65,7 +61,7 @@ async function menuPlacement(store, access, input, productId, screens) {
   }
   return {
     location_id: locationId, location_name: point.name, screen_id: screenId, screen_name: screen.name,
-    revision, column, after_row_id: input.after_row_id, after_row_name: anchor?.name || ''
+    revision, section_id: sectionId, section_name: section.name
   };
 }
 
@@ -234,8 +230,8 @@ async function applyMenuAdditions(tx, proposal, items, actor) {
   const groups = new Map();
   // Validate every placement against the unchanged drafts before writing any rows.
   for (const item of approved) {
-    if (!item.screen_id || !item.revision || !Object.hasOwn(item, 'after_row_id')) {
-      throw invalid('Верните заявку на доработку: необходимо указать место в меню.');
+    if (!item.screen_id || !item.revision || typeof item.section_id !== 'string' || !item.section_id) {
+      throw invalid('Верните заявку на доработку: необходимо указать раздел меню.');
     }
     await menuPlacement(tx, access, item, Number(item.product_id), screens);
     const product = await tx.getProduct(item.product_id);
@@ -257,21 +253,38 @@ async function applyMenuAdditions(tx, proposal, items, actor) {
       throw invalid('Меню изменилось после создания заявки.', 409);
     }
     const rows = [...draft.rows];
-    const inserted = new Map();
+    const readable = draft.settings?.table_style === 'readable';
+    const sections = new Set();
     for (const { item, product } of entries) {
+      const bounds = menuSectionBounds(rows, item.section_id);
+      if (!isSelectableProductSection(bounds?.section)) throw invalid('Выбранный раздел продукции больше не доступен.', 409);
+      const { section, index, end } = bounds;
+      const products = rows.slice(index + 1, end).filter((entry) => entry.kind === 'item');
+      // Keep trailing non-product rows in place and use the section's layout.
+      const last = products.at(-1);
+      const column = readable && (section.column === 'right' ||
+        (section.column === 'full' && products.some((entry) => entry.column === 'right'))) ? 'right' : 'left';
       const row = {
         id: randomUUID(), kind: 'item', product_id: Number(product.id), name: product.name,
         characteristics: '', price_primary: product.price_primary, price_secondary: product.price_secondary,
-        promotion: false, promotion_text: '', column: item.column, enabled: true
+        promotion: false, promotion_text: '', column, enabled: true
       };
-      const key = item.column + ':' + (item.after_row_id ?? '');
-      const previous = inserted.get(key) ?? item.after_row_id;
-      let index = previous === null ? rows.findIndex((entry) => (entry.column || 'left') === item.column || entry.column === 'full')
-        : rows.findIndex((entry) => entry.id === previous) + 1;
-      if (index < 0) index = rows.length;
-      rows.splice(index, 0, row);
-      inserted.set(key, row.id);
+      rows.splice(last ? rows.indexOf(last) + 1 : index + 1, 0, row);
+      sections.add(item.section_id);
       item.row_id = row.id;
+    }
+    const names = new Map();
+    for (const sectionId of sections) {
+      const { index, end } = menuSectionBounds(rows, sectionId);
+      for (const row of rows.slice(index + 1, end)) {
+        if (row.kind === 'item') names.set(Number(row.product_id), row.name);
+      }
+    }
+    for (const product of await tx.listProductsByIds([...names.keys()])) {
+      names.set(Number(product.id), product.name);
+    }
+    for (const sectionId of sections) {
+      sortMenuSectionItems(rows, sectionId, (id) => names.get(Number(id)), { readable });
     }
     const saved = await tx.saveScreenDraft(screenId, { rows, settings: draft.settings, scene: draft.scene }, Number(draft.revision));
     if (!saved) throw invalid('Меню изменилось после создания заявки.', 409);
@@ -486,6 +499,9 @@ export async function reviseWorkflowRequest(store, { proposalId, managerUsername
         Object.assign(next, await menuPlacement(tx, access, edit, productId, screens), {
           product_id: productId, name: product.name, producer: product.producer
         });
+        delete next.column;
+        delete next.after_row_id;
+        delete next.after_row_name;
       } else if (proposal.request_type === 'menu_remove') {
         const screenId = positive(edit.screen_id, 'ТВ');
         const screen = screens.find((v) => Number(v.id) === screenId);

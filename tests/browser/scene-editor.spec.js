@@ -594,6 +594,51 @@ test('Glass table modal updates canonical Preview live and never changes table g
   await expect(modal).toBeHidden();
 });
 
+test('readable mobile arrows move a new product between visible sections in one click each way', async({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await login(page);
+  const { screen, product } = await fixture(page);
+  const editor = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
+  const rows = [
+    { id: 'upper', kind: 'section', name: 'ВЕРХНИЙ', column: 'right' },
+    { id: 'upper-item', kind: 'item', product_id: product.id, column: 'right' },
+    { id: 'lower', kind: 'section', name: 'НИЖНИЙ', column: 'right' },
+    { id: 'left-header', kind: 'section', name: 'ЛЕВАЯ КОЛОНКА', column: 'left' },
+    ...Array.from({ length: 12 }, (_, index) => ({
+      id: 'left-item-' + index, kind: 'item', product_id: product.id, column: 'left'
+    }))
+  ];
+  const saved = await page.request.put(`/api/screens/${screen.id}/draft`, { data: {
+    revision: editor.draft.revision, rows, settings: { ...editor.draft.settings, table_style: 'readable' }, scene: editor.draft.scene
+  } });
+  expect(saved.ok()).toBeTruthy();
+  await page.goto(`/scene?screen=${screen.id}`);
+  await page.locator('[data-scene-mobile-table]').click();
+  const dialog = page.locator('.scene-table-editor-dialog');
+  await dialog.getByRole('button', { name: 'Правая колонка меню', exact: true }).click();
+  await dialog.getByRole('button', { name: '+ Продукт', exact: true }).click();
+  const newRow = dialog.locator('.scene-table-editor-row.is-selected');
+  const id = await newRow.getAttribute('data-source-row-ids');
+  expect(id).toBeTruthy();
+  await newRow.getByRole('combobox', { name: 'Продукция из общей базы' }).click();
+  await newRow.getByRole('option', { name: new RegExp(product.name) }).click();
+  const order = () => dialog.locator('.scene-table-editor-row').evaluateAll(nodes => nodes.map(node => node.dataset.sourceRowIds));
+  await dialog.getByRole('button', { name: 'Переместить выше', exact: true }).click();
+  await expect.poll(order).toEqual(['upper', 'upper-item', id, ...rows.slice(2).map(row => row.id)]);
+  await dialog.getByRole('button', { name: 'Переместить ниже', exact: true }).click();
+  await expect.poll(order).toEqual(['upper', 'upper-item', 'lower', id, ...rows.slice(3).map(row => row.id)]);
+  await dialog.getByRole('button', { name: 'Отменить изменение таблицы', exact: true }).click();
+  await expect.poll(order).toEqual(['upper', 'upper-item', id, ...rows.slice(2).map(row => row.id)]);
+  await dialog.locator('.scene-table-editor-close').click();
+  await Promise.all([
+    page.waitForResponse(r => r.url().endsWith(`/api/screens/${screen.id}/draft`) && r.request().method() === 'PUT' && r.ok()),
+    page.locator('#scene-editor-save').click()
+  ]);
+  const persisted = await (await page.request.get(`/api/screens/${screen.id}/editor`)).json();
+  expect(persisted.draft.rows.map(row => row.id)).toEqual(['upper', 'upper-item', id, ...rows.slice(2).map(row => row.id)]);
+  expect(persisted.draft.rows.find(row => row.id === id).column).toBe('right');
+});
+
 test('Scene editor stays a single-page touch workspace on mobile', async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await login(page);

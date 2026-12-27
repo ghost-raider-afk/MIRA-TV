@@ -25,6 +25,17 @@ export function requestLocationLabel(item) {
   return 'Торговая точка: ' + (name || 'Название точки недоступно');
 }
 
+export function requestSectionLabel(item) {
+  const parts = [requestLocationLabel(item)];
+  if (item.screen_id) parts.push(item.screen_name || 'ТВ №' + item.screen_id);
+  if (item.section_id) parts.push('Раздел: ' + (item.section_name || 'Название раздела недоступно'));
+  else if (Object.hasOwn(item, 'after_row_id')) {
+    parts.push(item.column === 'right' ? 'Правая' : 'Левая',
+      item.after_row_name ? 'После: ' + item.after_row_name : 'В начале колонки');
+  } else parts.push('Раздел не указан');
+  return parts.join(' · ');
+}
+
 export function requestLocationList(item) {
   const names = Array.isArray(item?.location_names) ? item.location_names : [];
   return (item?.location_ids || []).map((id, index) =>

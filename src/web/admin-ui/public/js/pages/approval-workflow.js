@@ -1,5 +1,5 @@
 import { API } from '../core/config.js';
-import { requestHistoryEvent, requestLocationLabel, requestLocationList } from '../core/requests.js';
+import { requestHistoryEvent, requestLocationLabel, requestLocationList, requestSectionLabel } from '../core/requests.js';
 import { api } from '../core/api.js';
 import { CATALOG_FIELD_LABELS, CATALOG_OPTIONS, catalogValueLabel, catalogPropertyLabel, catalogProductTitle } from '../core/catalog-presentation.js';
 
@@ -34,9 +34,7 @@ function reviewedChange(item) {
 function readOnlyItem(item, type) {
   const row = el('div', 'crm-workflow-item');
   row.append(el('strong', '', itemName(item, type)));
-  if (type === 'menu_add') row.append(smallInfo(requestLocationLabel(item) + (item.screen_id ?
-    ' · ' + (item.screen_name || 'ТВ №' + item.screen_id) + ' · ' + (item.column === 'right' ? 'Правая' : 'Левая') +
-    ' · ' + (item.after_row_name ? 'После: ' + item.after_row_name : 'В начале колонки') : ' · Место не указано')));
+  if (type === 'menu_add') row.append(smallInfo(requestSectionLabel(item)));
   else if (type === 'menu_remove') row.append(smallInfo(requestLocationLabel(item) + ' · ТВ №' + item.screen_id));
   else if (item.property) {
     if (type === 'price_change') row.append(smallInfo(requestLocationLabel(item) + (item.price_mode === 'inherit' ? ' · Возврат общей цены' : '')));

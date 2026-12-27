@@ -106,22 +106,32 @@ test('existing themed menus retain price-column appearance during migration', as
   assert.strictEqual(preserveSecondaryPrice(legacy), legacy);
 });
 
-test('CRM menu addition uses the requested television, column and anchor; stale or duplicate changes are rejected', async() => {
-  const { store, pool } = await harness();
+test('CRM menu addition sorts only the selected logical section by the current catalog names', async() => {
+  const { store, pool, revisions } = await harness();
   try {
     const draft = { revision: 5, rows: [
-      { id: 'left', kind: 'section', name: 'Чай', column: 'left' },
-      { id: 'right', kind: 'section', name: 'Другое', column: 'right' },
-      { id: 'after', kind: 'packaging', name: 'Тара', column: 'left' }
+      { id: 'target', kind: 'section', name: 'Чай', column: 'full', section_type: 'products' },
+      { id: 'z', kind: 'item', product_id: 2, name: 'А', column: 'left', promotion: true },
+      { id: 'a', kind: 'item', product_id: 3, name: 'Я', column: 'right' },
+      { id: 'pack', kind: 'packaging', name: 'Тара', column: 'right' },
+      { id: 'other', kind: 'section', name: 'Другое', column: 'right' },
+      { id: 'other-z', kind: 'item', product_id: 4, name: 'Яблоко', column: 'right' },
+      { id: 'other-a', kind: 'item', product_id: 5, name: 'Абрикос', column: 'right' },
+      { id: 'packaging', kind: 'section', name: 'Тара', section_type: 'packaging' },
+      { id: 'hidden', kind: 'section', name: 'Скрытый', enabled: false }
     ], settings: { table_style: 'readable' }, scene: { version: 1, elements: [{ id: 'logo' }] } };
     const screen1 = { id: 10, location_id: 1, active: true, status: 'published' };
     const screen2 = { id: 11, location_id: 1, active: true, status: 'published' };
-    const other = { revision: 3, rows: [], settings: {}, scene: {} };
+    const other = { revision: 3, rows: [{ id: 'target2', kind: 'section', name: 'Чай' }], settings: {}, scene: {} };
     const drafts = new Map([[10, draft], [11, other]]);
     store.listScreens = async() => [screen1, screen2];
     store.getScreen = async(id) => [screen1, screen2].find((screen) => screen.id === id);
     store.getScreenDraft = async(id) => drafts.get(id);
     store.lockScreen = async() => true;
+    store.listProductsByIds = async(ids) => {
+      assert.deepEqual(new Set(ids), new Set([1, 2, 3]));
+      return [product, { id: 2, name: 'Янтарный' }, { id: 3, name: 'Абрикос' }];
+    };
     store.saveScreenDraft = async(id, next, revision) => {
       assert.equal(drafts.get(id).revision, revision);
       const saved = { ...next, revision: revision + 1 };
@@ -129,22 +139,44 @@ test('CRM menu addition uses the requested television, column and anchor; stale 
       return saved;
     };
     await changeLocationPrices(store, product, [{ location_id: 1, price_primary: '180' }], 'admin');
-    const data = { product_id: 1, location_id: 1, screen_id: 10, revision: 5, column: 'left', after_row_id: 'left' };
+    revisions.length = 0;
+    const data = { product_id: 1, location_id: 1, screen_id: 10, revision: 5, section_id: 'target' };
     const submit = (item) => prepareWorkflowRequest(store, { managerUsername: 'manager', requestType: 'menu_add', rawItems: [item], access });
     await assert.rejects(submit({ ...data, revision: 4 }), /Меню изменилось/);
-    await assert.rejects(submit({ ...data, after_row_id: 'right' }), /Место добавления/);
+    await assert.rejects(submit({ ...data, section_id: '' }), /Выберите раздел/);
+    for (const section_id of ['z', 'missing', 'packaging', 'hidden']) {
+      await assert.rejects(submit({ ...data, section_id }), /раздел продукции больше не доступен/);
+    }
     const proposal = await submit(data);
+    assert.equal(proposal.items[0].section_name, 'Чай');
     assert.deepEqual(drafts.get(10), draft);
-    await reviewWorkflowRequest(store, { proposalId: proposal.id, reviewerUsername: 'admin',
+    // Historical requests without a section must not be silently placed.
+    const { section_id, ...legacy } = proposal.items[0];
+    proposal.items[0] = legacy;
+    await assert.rejects(reviewWorkflowRequest(store, { proposalId: proposal.id, reviewerUsername: 'admin',
+      decisions: [{ key: 1, decision: 'approved' }] }), /Верните заявку на доработку/);
+    assert.deepEqual(drafts.get(10), draft);
+    proposal.items[0] = { ...legacy, section_id };
+    // A changed revision must leave the entire menu untouched.
+    drafts.set(10, { ...draft, revision: 6 });
+    await assert.rejects(reviewWorkflowRequest(store, { proposalId: proposal.id, reviewerUsername: 'admin',
+      decisions: [{ key: 1, decision: 'approved' }] }), /Меню изменилось/);
+    assert.deepEqual(drafts.get(10).rows, draft.rows);
+    drafts.set(10, draft);
+    const result = await reviewWorkflowRequest(store, { proposalId: proposal.id, reviewerUsername: 'admin',
       decisions: [{ key: 1, decision: 'approved' }] });
     const updated = drafts.get(10);
-    assert.deepEqual(updated.rows.map(row => row.kind), ['section', 'item', 'section', 'packaging']);
-    assert.equal(updated.rows[1].product_id, 1);
-    assert.equal(updated.rows[1].price_primary, '180');
-    assert.equal(updated.rows[1].column, 'left');
+    assert.deepEqual(updated.rows.slice(1, 4).map(row => row.product_id), [3, 1, 2]);
+    assert.deepEqual(updated.rows.slice(1, 4).map(row => row.column), ['left', 'right', 'right']);
+    assert.equal(updated.rows[2].id, result.proposal.items[0].row_id);
+    assert.equal(updated.rows[2].price_primary, '180');
+    assert.equal(updated.rows[3].promotion, true);
+    assert.deepEqual(updated.rows[0], draft.rows[0]);
+    assert.deepEqual(updated.rows.slice(4), draft.rows.slice(3));
     assert.deepEqual(updated.settings, draft.settings);
     assert.deepEqual(updated.scene, draft.scene);
     assert.deepEqual(drafts.get(11), other);
-    await assert.rejects(submit({ ...data, screen_id: 11, revision: 3, after_row_id: null }), /уже размещён/);
+    assert.deepEqual(revisions, [[10]]);
+    await assert.rejects(submit({ ...data, screen_id: 11, revision: 3, section_id: 'target2' }), /уже размещён/);
   } finally { await pool.end(); }
 });

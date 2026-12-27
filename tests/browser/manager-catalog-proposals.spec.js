@@ -217,11 +217,13 @@ test('canonical TV preview, price request, administrator reply and permissions u
     expect(racedPrice.request().postDataJSON().items[0].product_id).toBe(Number(productId));
     expect((await managerPage.request.delete('/api/manager/proposals/' + (await racedPrice.json()).id)).status()).toBe(204);
 
-    // New menu requests must never silently target the first point, TV or menu row.
+    // New menu requests must never silently target the first point or section.
     await managerPage.locator('#manager-create-request').click();
     await create.locator('#crm-preset').selectOption('menu_add');
     await expect(create.locator('[name="product_id"]')).toHaveValue('');
     await expect(create.locator('[name="location_id"]')).toHaveValue('');
+    await expect(create.locator('[name="section_id"]')).toHaveValue('');
+    await expect(create.locator('[name="after_row_id"]')).toHaveCount(0);
     await create.locator('#crm-preset').selectOption('menu_remove');
     await expect(create.locator('[name="location_id"]')).toHaveValue('');
     await expect(create.locator('[name="screen_id"]')).toHaveValue('');

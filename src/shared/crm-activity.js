@@ -39,6 +39,7 @@ function describeItem(item) {
   const point = locations(item);
   if (point)lines.push(point);
   if (item?.screen_id)lines.push('Телевизор №' + item.screen_id);
+  if (item?.section_name) lines.push('Раздел: ' + item.section_name);
   if (item?.property) lines.push((FIELDS[item.property] || 'Характеристика') +
     ': было ' + value(item.property, item.before) + ' → станет ' + value(item.property, item.final_value ?? item.value));
   const decision = { approved: 'Согласовано', rework: 'Возвращено на доработку', rejected: 'Отклонено' }[item?.decision];

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { createEditorState, markEditorSaved } from '../../../src/web/admin-ui/public/js/editor/state.js';
-import { addRow, changeRowColumn, moveRow, removeRow, sortSectionItems, updateRow, updateSettings } from '../../../src/web/admin-ui/public/js/editor/commands.js';
+import { addRow, changeRowColumn, moveRow, moveRowByStep, rowStepIndex, removeRow, sortSectionItems, updateRow, updateSettings } from '../../../src/web/admin-ui/public/js/editor/commands.js';
 import { buildDisplayLines, buildRenderLayout, buildRenderModel, buildTableSvg, MENU_REFERENCE } from '../../../src/web/admin-ui/public/js/editor/renderer.js';
 import { normaliseEditorSettings } from '../../../src/web/admin-ui/public/js/editor/settings.js';
 
@@ -27,6 +27,53 @@ test('editor commands keep the first section pinned while its title stays editab
   markEditorSaved(state);
   assert.equal(state.dirty, false);
   assert.equal(Object.hasOwn(state, 'templateId'), false);
+});
+
+test('readable row arrows cross visible section boundaries in one step in both directions', () => {
+  for (const column of ['left', 'right']) {
+    const other = column === 'left' ? 'right' : 'left';
+    const rows = [
+      { id: 'first', kind: 'section', column, name: 'Первый' },
+      { id: 'first-item', kind: 'item', column },
+      { id: 'other', kind: 'section', column: other, name: 'Другая колонка' },
+      ...Array.from({ length: 12 }, (_, index) => ({ id: 'other-' + index, kind: 'item', column: other })),
+      { id: 'second', kind: 'section', column, name: 'Второй' },
+      { id: 'hidden', kind: 'item', column, enabled: false },
+      { id: 'new', kind: 'item', column },
+      { id: 'last', kind: 'item', column: other }
+    ];
+    const state = createEditorState({ rows, settings: { table_style: 'readable' } });
+    const ids = () => state.rows.map(row => row.id);
+    const original = ids();
+    assert.equal(moveRowByStep(state, 'new', -1), true);
+    assert.deepEqual(ids().slice(0, 4), ['first', 'first-item', 'new', 'other']);
+    assert.equal(state.rows.find(row => row.id === 'new').column, column);
+    assert.equal(moveRowByStep(state, 'new', 1), true);
+    assert.deepEqual(ids().slice(-5), ['other-11', 'second', 'new', 'hidden', 'last']);
+    assert.deepEqual(ids().filter(id => id !== 'new'), original.filter(id => id !== 'new'));
+    assert.equal(rowStepIndex(state, 'new', 1), -1);
+    assert.equal(rowStepIndex(state, 'first-item', -1), -1);
+  }
+});
+
+test('readable arrows skip the opposite column within a section while classic arrows keep linear order', () => {
+  const rows = [
+    { id: 'first', kind: 'section', column: 'full', name: 'Общий' },
+    { id: 'above', kind: 'item', column: 'right' },
+    ...Array.from({ length: 12 }, (_, index) => ({ id: 'left-' + index, kind: 'item', column: 'left' })),
+    { id: 'new', kind: 'item', column: 'right' },
+    { id: 'below', kind: 'item', column: 'right' }
+  ];
+  const readable = createEditorState({ rows, settings: { table_style: 'readable' } });
+  assert.equal(moveRowByStep(readable, 'new', -1), true);
+  assert.deepEqual(readable.rows.slice(0, 3).map(row => row.id), ['first', 'new', 'above']);
+  assert.equal(moveRowByStep(readable, 'new', 1), true);
+  assert.deepEqual(readable.rows.slice(0, 3).map(row => row.id), ['first', 'above', 'new']);
+  assert.equal(moveRowByStep(readable, 'new', 1), true);
+  assert.equal(readable.rows.at(-1).id, 'new');
+  const classic = createEditorState({ rows, settings: { table_style: 'legacy' } });
+  assert.equal(moveRowByStep(classic, 'new', -1), true);
+  assert.deepEqual(classic.rows.slice(-4).map(row => row.id), ['left-10', 'new', 'left-11', 'below']);
 });
 
 test('section alphabet sort is stable, Russian-aware and never crosses section boundaries', () => {

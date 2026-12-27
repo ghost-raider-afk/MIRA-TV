@@ -1,7 +1,8 @@
 import { API } from '../core/config.js';
+import { isSelectableProductSection } from '../editor/menu-sections.js';
 import { api } from '../core/api.js';
 import { showManagerInlineError } from '../core/manager-error-report.js';
-import { REQUEST_TOPICS, requestHistoryEvent, requestStatusBadge, requestLocationLabel, requestLocationList } from '../core/requests.js';
+import { REQUEST_TOPICS, requestHistoryEvent, requestStatusBadge, requestLocationLabel, requestLocationList, requestSectionLabel } from '../core/requests.js';
 import { CATALOG_FIELD_LABELS, CATALOG_OPTIONS, catalogValueLabel, catalogProductTitle, catalogChangeParts } from '../core/catalog-presentation.js';
 
 const FIELDS = Object.freeze(Object.fromEntries(
@@ -116,49 +117,41 @@ function readPlacement(container) {
   const value = (name) => container.querySelector('[name="' + name + '"]')?.value;
   const screenId = Number(value('screen_id'));
   const revision = Number(value('menu_revision'));
-  const anchor = value('after_row_id');
-  if (!screenId || !revision || !anchor) throw new Error('Выберите ТВ, колонку и место в меню.');
-  return { location_id: Number(value('location_id')), screen_id: screenId, column: value('column'),
-    revision, after_row_id: anchor === '__start__' ? null : anchor };
+  const sectionId = value('section_id');
+  if (!screenId || !revision || !sectionId) throw new Error('Выберите ТВ и раздел меню.');
+  return { location_id: Number(value('location_id')), screen_id: screenId, revision, section_id: sectionId };
 }
 
 function renderPlacementSelector(container, item, locations = managerLocations) {
   const location = locationChoice(item.location_id, locations);
   const screen = select('screen_id', []);
-  const column = select('column', [['left', 'Левая'], ['right', 'Правая']], item.column || 'left');
-  const anchor = select('after_row_id', []);
+  const section = select('section_id', []);
   const revision = input('menu_revision', '', 'hidden');
   let generation = 0;
-  let draft = null;
-  let initialAnchor = item.after_row_id === null ? '__start__' : item.after_row_id;
-  function showAnchors() {
-    anchor.replaceChildren(new Option('Выберите место', ''));
-    if (!draft) return;
-    anchor.add(new Option('В начале колонки', '__start__'));
-    for (const row of draft.rows || []) {
-      if (row.enabled === false || ((row.column || 'left') !== column.value && row.column !== 'full')) continue;
-      anchor.add(new Option('После: ' + (row.name || row.id), row.id));
-    }
-    if (initialAnchor && [...anchor.options].some((option) => option.value === initialAnchor)) anchor.value = initialAnchor;
-    initialAnchor = undefined;
-  }
+  let initialSection = item.section_id;
   async function loadDraft() {
     const token = ++generation;
-    draft = null;
     revision.value = '';
-    showAnchors();
+    section.replaceChildren(new Option(screen.value ? 'Загружаем разделы…' : 'Выберите раздел', ''));
     if (!screen.value) return;
-    const screenId = screen.value;
     try {
-      const context = await api.get(API.managerBase + '/screens/' + screenId + '/context');
+      const context = await api.get(API.managerBase + '/screens/' + screen.value + '/context');
       if (token !== generation) return;
-      draft = context.draft;
-      column.options[1].disabled = draft.settings?.table_style !== 'readable';
-      if (column.options[1].disabled) column.value = 'left';
+      const draft = context.draft;
+      const available = (draft.rows || []).filter(isSelectableProductSection);
+      section.replaceChildren(new Option(available.length ? 'Выберите раздел' : 'Нет доступных разделов продукции', ''));
+      for (const [index, row] of available.entries()) {
+        const name = row.name || 'Раздел';
+        const duplicate = available.filter((entry) => entry.name === row.name).length > 1;
+        const column = row.column === 'full' ? 'обе колонки' : row.column === 'right' ? 'правая' : 'левая';
+        const suffix = duplicate ? ' · №' + (index + 1) + (draft.settings?.table_style === 'readable' ? ' · ' + column : '') : '';
+        section.add(new Option(name + suffix, row.id));
+      }
+      if (initialSection && available.some((row) => row.id === initialSection)) section.value = initialSection;
+      initialSection = undefined;
       revision.value = String(draft.revision || '');
-      showAnchors();
     } catch {
-      if (token === generation) anchor.replaceChildren(new Option('Не удалось получить меню', ''));
+      if (token === generation) section.replaceChildren(new Option('Не удалось получить меню', ''));
     }
   }
   function loadScreens(initial = false) {
@@ -171,16 +164,15 @@ function renderPlacementSelector(container, item, locations = managerLocations) 
     void loadDraft();
   }
   location.addEventListener('change', () => {
-    initialAnchor = undefined;
+    initialSection = undefined;
     loadScreens();
   });
   screen.addEventListener('change', () => {
-    initialAnchor = undefined;
+    initialSection = undefined;
     void loadDraft();
   });
-  column.addEventListener('change', showAnchors);
   container.append(field('Торговая точка', location), field('Телевизор', screen),
-    field('Колонка', column), field('Место позиции', anchor), revision);
+    field('Раздел меню', section), revision);
   loadScreens(true);
 }
 
@@ -459,10 +451,7 @@ export async function renderManagerWorkflow(proposal, host, onRefresh) {
         node('span', 'crm-change-arrow', '→'), node('span', 'crm-change-after', parts.after));
       change.append(values);
       wrapper.append(change);
-    } else if (type === 'menu_add') wrapper.append(node('p', '', requestLocationLabel(item) +
-      (item.screen_id ? ' · ' + (item.screen_name || 'ТВ №' + item.screen_id) + ' · ' +
-        (item.column === 'right' ? 'Правая' : 'Левая') + ' · ' +
-        (item.after_row_name ? 'После: ' + item.after_row_name : 'В начале колонки') : ' · Место не указано')));
+    } else if (type === 'menu_add') wrapper.append(node('p', '', requestSectionLabel(item)));
     else if (type === 'menu_remove') wrapper.append(node('p', '', requestLocationLabel(item) + ' · ТВ №' + item.screen_id));
     else if (type === 'product_create') {
       for (const [key, value] of Object.entries(item.payload || {}).filter(([key]) => key !== 'price_secondary')) wrapper.append(node('p', '', (CATALOG_FIELD_LABELS[key] || 'Характеристика товара') + ': ' + catalogValueLabel(key, value)));

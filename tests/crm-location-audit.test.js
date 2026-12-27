@@ -43,15 +43,17 @@ test('new requests snapshot point names, while historical names are enriched in 
     getProduct: async() => product,
     getLocation: async() => ({ id: 4, name: 'Магазин Центральный', active: true }),
     listScreens: async() => [{ id: 8, location_id: 4, name: 'ТВ', status: 'published', active: true }],
-    getScreenDraft: async() => ({ revision: 1, rows: [] }),
+    getScreenDraft: async() => ({ revision: 1, rows: [{ id: 'section', kind: 'section', name: 'Напитки' }] }),
     transaction: async(fn) => fn(tx)
   };
   const request = await prepareWorkflowRequest(store, {
     managerUsername: 'manager', requestType: 'menu_add',
-    rawItems: [{ product_id: 5, location_id: 4, screen_id: 8, column: 'left', revision: 1, after_row_id: null }],
+    rawItems: [{ product_id: 5, location_id: 4, screen_id: 8, revision: 1, section_id: 'section' }],
     access: { catalog_enabled: true, all_locations: true, location_ids: [] }
   });
   assert.equal(request.items[0].location_name, 'Магазин Центральный');
+  assert.equal(request.items[0].section_name, 'Напитки');
+  assert.match(crmActivity({ proposal: { ...request, request_type: 'menu_add' }, action: 'created', actor: 'manager' }).details, /Раздел: Напитки/);
   const old = { id: 8, entity_type: 'request', items_json: [
     { key: 1, name: 'Лагер', producer: 'Завод', product_id: 5, location_id: 4 }
   ] };
