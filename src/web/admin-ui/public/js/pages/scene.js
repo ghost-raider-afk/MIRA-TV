@@ -1736,7 +1736,7 @@ export function initialiseSceneEditor() {
       if (Number.isFinite(value)) patchMenuSettings({ price_font_size_pt: clamp(Math.round(value), MENU_PRICE_FONT_SIZE.minPt, MENU_PRICE_FONT_SIZE.maxPt) });
     });
     typePanel.append(makeField('Шрифт', font), makeField('Масштаб, %', scale), makeField('Кегль цен, pt', priceSize));
-    if (state.settings?.theme?.preset_id === 'legacy' || !state.settings?.theme?.preset_id) {
+    if (state.settings?.table_style !== 'readable') {
       const secondaryPrice = document.createElement('input');
       secondaryPrice.type = 'checkbox';
       secondaryPrice.checked = state.settings.show_secondary_price === true;
@@ -2406,7 +2406,7 @@ export function initialiseSceneEditor() {
     try {
       const saved = await api.put(`${API.screens}/${operation.id}/draft`, submitted);
       if (!operation.isCurrent()) return;
-      currentBundle = { ...currentBundle, screen: saved.screen, draft: saved.draft };
+      currentBundle = { ...currentBundle, screen: saved.screen, draft: saved.draft, products: saved.products || currentBundle.products };
       state.screen = structuredClone(saved.screen);
       const editedDuringSave = ['rows', 'settings', 'scene'].some((key) =>
         JSON.stringify(state[key]) !== JSON.stringify(submitted[key]));

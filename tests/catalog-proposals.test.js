@@ -37,9 +37,9 @@ function proposal(overrides = {}) {
       producer: 'Завод',
       address: 'Адрес',
       characteristics: 'светлое',
-      strength: '4,5%',
-      price_primary: '220',
-      price_secondary: '330',
+      strength: '5%',
+      price_primary: '200',
+      price_secondary: '300',
       alcoholic: true,
       beverage_color: 'light',
       filtration: 'filtered',
@@ -105,15 +105,15 @@ test('manager proposal snapshots current catalog and normalises proposed product
     managerUsername: 'manager',
     entityType: 'product',
     entityId: 1,
-    proposedPayload: { ...current, price_primary: '220' }
+    proposedPayload: { ...current, strength: '5%' }
   });
 
   assert.equal(result.status, 'pending');
   assert.equal(created.managerUsername, 'manager');
   assert.equal(created.baseUpdatedAt, current.updated_at);
   assert.equal(created.basePayload.price_primary, '200');
-  assert.equal(created.proposedPayload.price_primary, '220');
-  assert.equal(created.proposedPayload.price_secondary, '330');
+  assert.equal(created.proposedPayload.price_primary, '200');
+  assert.equal(created.proposedPayload.price_secondary, '300');
 });
 
 test('administrator approval applies proposal through existing catalog update then marks it approved', async () => {
@@ -128,8 +128,9 @@ test('administrator approval applies proposal through existing catalog update th
   assert.equal(result.kind, 'approved');
   assert.equal(store.calls.updates, 1);
   assert.deepEqual(store.calls.locks, ['product']);
-  assert.equal(result.entity.price_primary, '220');
-  assert.equal(result.entity.price_secondary, '330');
+  assert.equal(result.entity.price_primary, '200');
+  assert.equal(result.entity.price_secondary, '300');
+  assert.equal(result.entity.strength, '5%');
   assert.deepEqual(result.revisions, [{ screen_id: 7, revision: 2 }]);
   assert.deepEqual(store.calls.revisions, [{ ids: [7], components: ['menu'], reason: 'catalog.proposal.approved', actor: 'admin' }]);
   assert.deepEqual(store.calls.resolves[0], {
@@ -238,4 +239,17 @@ test('card listing scopes manager, status and type with SQL parameters', async (
   assert.match(statement.sql, /p\.status = \$2/);
   assert.match(statement.sql, /p\.entity_type = \$3/);
   assert.deepEqual(statement.args, ['manager', 'pending', 'message']);
+});
+
+test('legacy catalog proposal cannot change global price', async () => {
+  const store = reviewStore();
+  await assert.rejects(createCatalogChangeProposal(store, {
+    managerUsername: 'manager', entityType: 'product', entityId: 1,
+    proposedPayload: { ...product(), price_primary: '220' }
+  }), /торговой точкой/);
+  const old = proposal();
+  old.proposed_payload.price_primary = '220';
+  await assert.rejects(reviewCatalogChangeProposal(reviewStore({ currentProposal: old }), {
+    proposalId: 10, decision: 'approve', reviewerUsername: 'admin'
+  }), /Старая заявка/);
 });

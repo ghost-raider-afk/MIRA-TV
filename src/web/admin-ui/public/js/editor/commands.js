@@ -1,4 +1,5 @@
 import { markEditorChanged } from './state.js';
+import { menuSectionBounds, sortMenuSectionItems } from './menu-sections.js';
 
 function rowIndex(state, rowId) {
   return state.rows.findIndex((row) => row.id === rowId);
@@ -42,6 +43,50 @@ export function moveRow(state, rowId, toIndex) {
   return true;
 }
 
+// A product in the readable layout moves by one visible position in its
+// own column, not by one entry in the interleaved storage array.
+export function rowStepIndex(state, rowId, direction) {
+  const index = rowIndex(state, rowId);
+  if (index < 0 || ![-1, 1].includes(direction)) return -1;
+  const minimum = hasPinnedFirstSection(state) ? 1 : 0;
+  if (index < minimum) return -1;
+  const row = state.rows[index];
+  const within = (position) => position >= minimum && position < state.rows.length;
+  if (state.settings?.table_style !== 'readable' || row.kind === 'section' || row.enabled === false) {
+    return within(index + direction) ? index + direction : -1;
+  }
+  const column = row.column === 'right' ? 'right' : 'left';
+  const visibleInColumn = (entry) => entry.enabled !== false &&
+    (entry.kind === 'section' && entry.column === 'full' ||
+      (entry.column === 'right' ? 'right' : 'left') === column);
+  function visibleIndex(from, step) {
+    for (let position = from + step; position >= 0 && position < state.rows.length; position += step) {
+      if (visibleInColumn(state.rows[position])) return position;
+    }
+    return -1;
+  }
+  const target = visibleIndex(index, direction);
+  if (!within(target)) return -1;
+  if (direction === -1 && state.rows[target].kind === 'section') {
+    // When crossing a header upwards, go to the last position in the
+    // preceding visible section, not into a hidden opposite-column section.
+    const previous = visibleIndex(target, -1);
+    if (previous < 0) return -1;
+    let sectionIndex = previous;
+    while (sectionIndex >= 0 && state.rows[sectionIndex].kind !== 'section') sectionIndex -= 1;
+    if (sectionIndex >= 0) {
+      const { end } = menuSectionBounds(state.rows, state.rows[sectionIndex].id);
+      return within(end) ? end : -1;
+    }
+  }
+  return target;
+}
+
+export function moveRowByStep(state, rowId, direction) {
+  const target = rowStepIndex(state, rowId, direction);
+  return target < 0 ? false : moveRow(state, rowId, target);
+}
+
 export function changeRowColumn(state, rowId, column) {
   const index = rowIndex(state, rowId);
   if (index === -1 || !['left', 'right', 'full'].includes(column)) return false;
@@ -55,47 +100,11 @@ export function changeRowColumn(state, rowId, column) {
 }
 
 export function sortSectionItems(state, sectionId, productNameById) {
-  const sectionIndex = rowIndex(state, sectionId);
-  if (sectionIndex === -1 || state.rows[sectionIndex]?.kind !== 'section') return false;
-  if (typeof productNameById !== 'function') throw new TypeError('Для сортировки раздела требуется функция получения названия продукции.');
-
-  // Logical sections are contiguous in the stored menu, regardless of visual column.
-  let end = sectionIndex + 1;
-  while (end < state.rows.length && state.rows[end]?.kind !== 'section') end += 1;
-
-  const items = [];
-  for (let index = sectionIndex + 1; index < end; index += 1) {
-    const row = state.rows[index];
-    if (row?.kind !== 'item') continue;
-    items.push({ index, row, name: String(productNameById(row.product_id) || '') });
-  }
-  if (items.length < 2) return true;
-
-  const readable = state.settings?.table_style === 'readable';
-  // In two-column display the reading order is left top-to-bottom, then right.
-  // Keep the number of positions in each column while also sorting the linear
-  // stored list. Products may change columns within the same logical section.
-  const slots = readable
-    ? [...items].sort((a, b) => Number(a.row.column === 'right') - Number(b.row.column === 'right') || a.index - b.index)
-    : items;
-  const collator = new Intl.Collator('ru', { usage: 'sort', sensitivity: 'base' });
-  const sorted = slots.map((entry, order) => ({ ...entry, order }))
-    .sort((a, b) => collator.compare(a.name, b.name) || a.order - b.order);
-  const leftCount = readable ? items.filter((entry) => entry.row.column !== 'right').length : items.length;
-  // The stored order must also be alphabetical: switching to the classic layout
-  // cannot reveal an unsorted logical list hidden by the two-column projection.
-  const nextItems = sorted.map(({ row }, index) => readable
-    ? { ...row, column: index < leftCount ? 'left' : 'right' }
-    : row);
-  const changed = items.some(({ row }, index) =>
-    row.id !== nextItems[index].id ||
-    (readable && (row.column === 'right' ? 'right' : 'left') !== nextItems[index].column));
-  if (!changed) return true;
-
-  items.forEach(({ index }, position) => {
-    state.rows[index] = nextItems[position];
+  const changed = sortMenuSectionItems(state.rows, sectionId, productNameById, {
+    readable: state.settings?.table_style === 'readable'
   });
-  markEditorChanged(state);
+  if (changed === null) return false;
+  if (changed) markEditorChanged(state);
   return true;
 }
 

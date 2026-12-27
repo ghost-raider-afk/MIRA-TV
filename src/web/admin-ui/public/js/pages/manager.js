@@ -595,7 +595,6 @@ function openProposal(entityType, record) {
   if (entityType === 'product') {
     fields.append(
       textField('Название', 'name', record.name, { maxLength: 120 }),
-      textField('Цена за 1 л', 'price_primary', record.price_primary, { maxLength: 16 }),
       textField('Производитель', 'producer', record.producer, { maxLength: 120 }),
       textField('Адрес', 'address', record.address, { maxLength: 180 }),
       textField('Характеристики', 'characteristics', record.characteristics, { maxLength: 180 }),
@@ -625,7 +624,7 @@ function proposalPayload() {
   if (proposalTarget.entityType === 'product') {
     return {
       name: value('name'),
-      price_primary: value('price_primary'),
+      price_primary: proposalTarget.record.price_primary,
       producer: value('producer'),
       address: value('address'),
       characteristics: value('characteristics'),

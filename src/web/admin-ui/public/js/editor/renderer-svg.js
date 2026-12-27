@@ -110,7 +110,7 @@ function promotionMarkup(line, x, box, scale, typography, textBaseline, settings
 function sectionMarkup(line, box, horizontal, palette, scale, typography, themeId = 'legacy', styleId = 'legacy', settings = {}) {
   const fontScale = TV1_REFERENCE_SCALE * scale;
   const readable = styleId === 'readable';
-  const singlePrice = readable || (themeId === 'legacy' && settings?.show_secondary_price !== true);
+  const singlePrice = readable || settings?.show_secondary_price !== true;
   const title = String(line.name || 'Меню');
   const baseline = box.top + (readable ? 41.5 : 35) * fontScale;
   const titleX = horizontal.left + 19 * horizontal.scaleX;
@@ -226,7 +226,7 @@ function itemMarkup(line, box, horizontal, palette, scale, typography, settings,
     secondaryCentsColor = palette.accentText;
   }
   const numberMarkup = showSequence ? `<text x="${numberX}" y="${priceBaseline}" class="item-sequence" ${textAttributes({ size:18 * fontScale, weight:500, fill:palette.primaryText, anchor:'middle', fontFamily:itemFont?.family }, itemFont)}>${escapeXml(line.sequence || '')}</text>` : '';
-  const singlePrice = readable || (themeId === 'legacy' && settings?.show_secondary_price !== true);
+  const singlePrice = readable || settings?.show_secondary_price !== true;
   const pricesMarkup = singlePrice
     ? priceMarkup(line.pricePrimary, readable ? horizontal.primaryPriceX : horizontal.secondaryPriceX, priceBaseline, scale, primaryPriceColor, priceFont, priceFontSizePt, 'price', primaryCentsColor)
     : `${priceMarkup(line.pricePrimary, horizontal.primaryPriceX, priceBaseline, scale, primaryPriceColor, priceFont, priceFontSizePt, 'price', primaryCentsColor)}${priceMarkup(line.priceSecondary, horizontal.secondaryPriceX, priceBaseline, scale, secondaryPriceColor, priceFont, priceFontSizePt, 'price', secondaryCentsColor)}`;
@@ -279,7 +279,7 @@ export function buildTableSvg(model, lines, layout = buildMenuRenderLayout(model
   }).join('\n');
   const lastBottom = vertical.boxes.length ? Math.max(...vertical.boxes.map((box) => box?.bottom || 0)) : model.viewport.height;
   const firstTop = vertical.boxes.length ? Math.min(...vertical.boxes.map((box) => box?.top ?? model.viewport.height)) : 0;
-  const priceColumns = themeId !== 'legacy' && themeStyle.price_column_borders !== false
+  const priceColumns = themeId !== 'legacy' && themeStyle.price_column_borders !== false && model.settings.show_secondary_price === true && layout.styleId !== 'readable'
     ? `<g class="theme-price-columns" opacity=".38"><line x1="${horizontal.primaryPriceX - 118 * horizontal.scaleX}" y1="${firstTop}" x2="${horizontal.primaryPriceX - 118 * horizontal.scaleX}" y2="${lastBottom}" stroke="#74736F" stroke-width="1"/><line x1="${horizontal.secondaryPriceX - 118 * horizontal.scaleX}" y1="${firstTop}" x2="${horizontal.secondaryPriceX - 118 * horizontal.scaleX}" y2="${lastBottom}" stroke="#74736F" stroke-width="1"/></g>`
     : '';
   const tableSurfaces = `<g class="menu-table-surfaces ${readable ? 'readable-table-surfaces' : 'classic-table-surface'}">${layout.columns.map((column) => `<rect x="${column.left}" y="${layout.frame.y}" width="${column.tableWidth}" height="${layout.frame.height}" rx="10" fill="#090C10" fill-opacity="${TABLE_SURFACE_OPACITY}" stroke="#FFFFFF" stroke-opacity=".12" stroke-width="1"/>`).join('')}</g>`;

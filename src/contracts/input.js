@@ -63,7 +63,7 @@ export function normalisePrice(value, field, { required = true } = {}) {
   return decimal ? `${Number.parseInt(whole, 10)}.${decimal.padEnd(2, '0')}` : String(Number.parseInt(whole, 10));
 }
 
-function priceForOneAndHalf(value) {
+export function priceForOneAndHalf(value) {
   const [whole, decimal = ''] = value.split('.');
   const cents = Number.parseInt(whole, 10) * 100 + Number.parseInt(decimal.padEnd(2, '0'), 10);
   const result = Math.round((cents * 3) / 2);
@@ -112,9 +112,9 @@ function menuSectionType(row) {
   return value;
 }
 
-export async function menuDraftInput(body, store, maxBytes, { maxWidth = 1920, maxHeight = 1080 } = {}) {
+export async function menuDraftInput(body, store, maxBytes, { maxWidth = 1920, maxHeight = 1080, resolvedProducts = null } = {}) {
   if (!Array.isArray(body.rows)) throw new ValidationError('Меню должно содержать список строк.');
-  const products = new Map((await store.listProducts()).map((item) => [item.id, item]));
+  const products = new Map((resolvedProducts ?? await store.listProducts()).map((item) => [item.id, item]));
   const packaging = new Map((await store.listPackaging()).map((item) => [item.id, item]));
   const usedIds = new Set();
   const rows = body.rows.map((row, index) => {

@@ -101,7 +101,7 @@ test('legacy logo binding is consumed only as a migration fallback without mutat
 });
 
 function themedTableSvg(presetId, { promotion = false } = {}) {
-  const runtime = resolveMenuThemeRuntime({ theme: theme(presetId) }, { version: 1, elements: [] });
+  const runtime = resolveMenuThemeRuntime({ theme: theme(presetId), show_secondary_price: true }, { version: 1, elements: [] });
   const model = buildRenderModel({
     settings: runtime.settings,
     rows: [

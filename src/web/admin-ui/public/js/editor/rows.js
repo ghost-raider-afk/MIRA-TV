@@ -1,4 +1,4 @@
-import { addRow, changeRowColumn, moveRow, removeRow, selectRow, sortSectionItems, updateRow } from './commands.js';
+import { addRow, changeRowColumn, moveRow, moveRowByStep, removeRow, rowStepIndex, selectRow, sortSectionItems, updateRow } from './commands.js';
 import { MENU_REFERENCE } from './renderer-model.js';
 
 let openChoice = null;
@@ -407,17 +407,16 @@ function selectedRowActions(editorState, row, options) {
   actions.className = 'editor-preview-inspector-actions';
   const index = editorState.rows.findIndex((item) => item.id === row.id);
   const pinned = index === 0 && editorState.rows[0]?.kind === 'section';
-  const minimum = editorState.rows[0]?.kind === 'section' ? 1 : 0;
 
-  const up = button('↑', 'Переместить выше', () => structuralChange(options, () => moveRow(editorState, row.id, index - 1)));
-  const down = button('↓', 'Переместить ниже', () => structuralChange(options, () => moveRow(editorState, row.id, index + 1)));
+  const up = button('↑', 'Переместить выше', () => structuralChange(options, () => moveRowByStep(editorState, row.id, -1)));
+  const down = button('↓', 'Переместить ниже', () => structuralChange(options, () => moveRowByStep(editorState, row.id, 1)));
   const visibility = button(row.enabled === false ? 'Показать' : 'Скрыть', row.enabled === false ? 'Показать строку' : 'Скрыть строку', () => {
     structuralChange(options, () => updateRow(editorState, row.id, { enabled: row.enabled === false }));
   });
   const remove = button('Удалить', 'Удалить строку', () => structuralChange(options, () => removeRow(editorState, row.id)), 'danger');
 
-  up.disabled = pinned || index <= minimum;
-  down.disabled = pinned || index >= editorState.rows.length - 1;
+  up.disabled = rowStepIndex(editorState, row.id, -1) < 0;
+  down.disabled = rowStepIndex(editorState, row.id, 1) < 0;
   visibility.disabled = pinned;
   remove.disabled = pinned;
   actions.append(up, down, visibility, remove);

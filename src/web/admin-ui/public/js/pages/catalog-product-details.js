@@ -6,13 +6,13 @@ import { state } from '../core/state.js';
 const FIELD_NAMES = Object.freeze({
   name: 'Название', producer: 'Производитель', address: 'Адрес',
   characteristics: 'Характеристики', strength: 'Крепость',
-  price_primary: 'Цена 1 л', price_secondary: 'Цена 1,5 л (расчётная)',
+  price_primary: 'Цена 1 л',
   alcoholic: 'Алкогольная', beverage_color: 'Цвет напитка', filtration: 'Фильтрация',
   active: 'Доступность', archived_at: 'Архив', deleted_at: 'Корзина'
 });
 const ACTION_NAMES = Object.freeze({
   legacy: 'Создан до начала ведения журнала',
-  created: 'Товар создан', updated: 'Изменения товара',
+  created: 'Товар создан', updated: 'Изменения товара', location_price: 'Цена торговой точки',
   archived: 'Перенесён в архив', unarchived: 'Возвращён из архива',
   deleted: 'Перенесён в корзину', restored: 'Восстановлен из корзины'
 });
@@ -48,6 +48,7 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
   const subtitle = element('product-detail-subtitle');
   const info = element('product-detail-info');
   const history = element('product-detail-history');
+  const prices = element('product-detail-prices');
   const usage = element('product-detail-usage');
   const loadMore = element('product-history-more');
   const archive = element('product-detail-archive');
@@ -76,7 +77,6 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
       detailRow('Характеристики', product.characteristics),
       detailRow('Крепость', product.strength),
       detailRow('Цена за 1 л', price(product.price_primary)),
-      detailRow('Цена за 1,5 л (расчётная)', price(product.price_secondary)),
       detailRow('Алкогольная', product.alcoholic),
       detailRow('Цвет напитка', product.beverage_color),
       detailRow('Фильтрация', product.filtration),
@@ -101,6 +101,12 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
       return node;
     }
     for (const [field, diff] of Object.entries(entry.changes || {})) {
+      if (field === 'location_price') {
+        const line = document.createElement('p');
+        line.textContent = `${diff.location_name || '#' + diff.location_id}: ${diff.before === null ? 'Общая' : price(diff.before)} → ${diff.after === null ? 'Общая' : price(diff.after)}`;
+        node.append(line);
+        continue;
+      }
       if (!Object.hasOwn(FIELD_NAMES, field)) continue;
       const line = document.createElement('p');
       line.textContent = `${FIELD_NAMES[field]}: ${valueText(diff?.before)} → ${valueText(diff?.after)}`;
@@ -169,6 +175,83 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
     }
   }
 
+  async function loadPrices() {
+    const product = current();
+    if (!prices || !product) return;
+    const version = detailVersion;
+    const url = `${API.products}/${product.id}/location-prices`;
+    prices.textContent = 'Загрузка цен…';
+    try {
+      const result = await api.get(url);
+      if (version !== detailVersion) return;
+      const overrides = new Map((result.overrides || []).map((row) => [Number(row.location_id), row.price_primary]));
+      const heading = document.createElement('p');
+      heading.textContent = 'Общая цена за 1 л: ' + price(product.price_primary);
+      const note = document.createElement('p');
+      note.textContent = 'Выберите точки и задайте индивидуальную цену или верните общую.';
+      const list = document.createElement('div');
+      list.className = 'catalog-location-prices';
+      const checks = [];
+      for (const point of result.locations || []) {
+        const row = document.createElement('label');
+        row.className = 'catalog-location-price';
+        const check = document.createElement('input');
+        check.type = 'checkbox';
+        check.value = point.id;
+        check.disabled = point.active === false && !overrides.has(Number(point.id));
+        checks.push(check);
+        const title = document.createElement('span');
+        title.textContent = point.name;
+        const amount = document.createElement('strong');
+        const custom = overrides.get(Number(point.id));
+        amount.textContent = custom === undefined ? 'Общая · ' + price(product.price_primary) : price(custom);
+        row.append(check, title, amount);
+        list.append(row);
+      }
+      const controls = document.createElement('div');
+      controls.className = 'catalog-location-price-controls';
+      const value = document.createElement('input');
+      value.inputMode = 'decimal';
+      value.placeholder = 'Цена за 1 л, ₽';
+      value.setAttribute('aria-label', 'Индивидуальная цена за 1 л');
+      const status = document.createElement('p');
+      status.setAttribute('role', 'status');
+      function action(label, reset) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'button ' + (reset ? 'button-secondary' : 'button-primary');
+        button.textContent = label;
+        button.addEventListener('click', async () => {
+          const selected = checks.filter((check) => check.checked);
+          if (!selected.length) {
+            status.textContent = 'Выберите торговые точки.';
+            return;
+          }
+          for (const control of controls.querySelectorAll('button,input')) control.disabled = true;
+          try {
+            await api.put(url, { changes: selected.map((check) => ({
+              location_id: Number(check.value), price_primary: reset ? null : value.value
+            })) });
+            if (version !== detailVersion) return;
+            historyLoaded = false;
+            history.replaceChildren();
+            cursor = null;
+            await loadPrices();
+          } catch (error) {
+            status.textContent = error.message;
+          } finally {
+            for (const control of controls.querySelectorAll('button,input')) control.disabled = false;
+          }
+        });
+        return button;
+      }
+      controls.append(value, action('Установить цену', false), action('Вернуть общую', true));
+      prices.replaceChildren(heading, note, list, controls, status);
+    } catch (error) {
+      if (version === detailVersion) prices.textContent = error.message;
+    }
+  }
+
   function activateTab(tab) {
     tabs.forEach((button) => {
       const selected = button.dataset.productDetailTab === tab;
@@ -177,6 +260,7 @@ export function initialiseProductDetails({ onEdit, onDelete, onChange }) {
     });
     panels.forEach((panel) => { panel.hidden = panel.dataset.productDetailPanel !== tab; });
     if (tab === 'history') void loadHistory();
+    if (tab === 'prices') void loadPrices();
     if (tab === 'usage') void loadUsage();
   }
 

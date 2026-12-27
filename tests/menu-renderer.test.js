@@ -174,7 +174,7 @@ test('approved branded theme uses its own table chrome without changing legacy S
     utility_slot: { mode: 'none', text: '', weather_element_id: '', font_family: 'arial' },
     overrides: []
   };
-  themedState.settings = { ...resolveMenuThemeSettings(themedState.settings) };
+  themedState.settings = { ...resolveMenuThemeSettings(themedState.settings), show_secondary_price: true };
   const model = buildRenderModel(themedState, { width: 1920, height: 1080 });
   const lines = buildDisplayLines(model, { products: [product] });
   const layout = buildRenderLayout(model, lines);
@@ -208,7 +208,7 @@ test('classic second-price editor setting changes both section labels and render
   assert.equal((oneSvg.match(/class="price" /g) || []).length, 3);
 });
 
-test('approved branded theme retains two prices regardless of classic visibility toggle', () => {
+test('branded theme uses the explicit second-price visibility toggle', () => {
   const editorState = state(1);
   editorState.settings.theme = resolveMenuThemeSettings({ theme: { preset_id: 'brand-premium' } }).theme;
   editorState.settings.show_secondary_price = false;
@@ -220,7 +220,9 @@ test('approved branded theme retains two prices regardless of classic visibility
   const off = render();
   editorState.settings.show_secondary_price = true;
   const on = render();
-  assert.equal(off, on);
+  assert.doesNotMatch(off, />1,5 Л<\/text>|>268<tspan/);
+  assert.match(on, />1,5 Л<\/text>/);
+  assert.match(on, />268<tspan/);
 });
 
 test('canonical SVG escapes user-supplied catalog and section text rather than creating markup', () => {

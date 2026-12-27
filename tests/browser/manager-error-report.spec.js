@@ -22,6 +22,7 @@ test('manager reports CRM errors with one click; administrator receives an ordin
   const username = 'error_manager_' + stamp;
   const password = 'Manager-Report1!';
   let productId = null;
+  let locationId = null;
   let reportId = null;
   try {
     await login(admin, 'admin', adminPassword, '/');
@@ -33,6 +34,11 @@ test('manager reports CRM errors with one click; administrator receives an ordin
     } });
     expect(product.status()).toBe(201);
     productId = (await product.json()).id;
+    const location = await admin.request.post('/api/locations', {
+      data: { name: 'Report test ' + stamp, address: '', active: true }
+    });
+    expect(location.status()).toBe(201);
+    locationId = (await location.json()).id;
     expect((await admin.request.put('/api/admin/managers/' + username + '/access', {
       data: { all_locations: true, catalog_enabled: true, location_ids: [] }
     })).ok()).toBeTruthy();
@@ -44,6 +50,7 @@ test('manager reports CRM errors with one click; administrator receives an ordin
     const form = manager.locator('#manager-crm-dialog');
     await expect(form).toBeVisible();
     await form.locator('[name="product_id"]').selectOption(String(productId));
+    await form.locator('[name="price_location"][value="' + locationId + '"]').check();
     await form.locator('[name="value"]').fill('230');
     await manager.route('**/api/manager/proposals/request', (route) => route.fulfill({
       status: 400, contentType: 'application/json',
@@ -112,6 +119,7 @@ test('manager reports CRM errors with one click; administrator receives an ordin
     expect(forbidden.status()).toBe(403);
   } finally {
     if (reportId) await admin.request.delete('/api/admin/managers/proposals/' + reportId).catch (() => undefined);
+    if (locationId) await admin.request.delete('/api/locations/' + locationId).catch (() => undefined);
     if (productId) await admin.request.delete('/api/catalog/products/' + productId).catch (() => undefined);
     await admin.request.delete('/api/admin/managers/' + username).catch (() => undefined);
     await managerContext.close();

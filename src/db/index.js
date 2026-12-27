@@ -41,6 +41,8 @@ import { migrateCatalogChangeProposals } from './migrations/catalog-change-propo
 import { migrateManagerAccess } from './migrations/manager-access.js';
 import { migrateManagerCrmCards } from './migrations/manager-crm-cards.js';
 import { migrateCrmRequestWorkflow } from './migrations/crm-request-workflow.js';
+import { migrateExplicitSecondaryPrice } from './migrations/explicit-secondary-price.js';
+import { migrateCatalogLocationPrices } from './migrations/catalog-location-prices.js';
 import { runMigrations } from './migrations/runner.js';
 import { seedDemoData } from './migrations/seed.js';
 import { createOverviewRepository } from './overview.js';
@@ -110,7 +112,9 @@ const MIGRATIONS = Object.freeze([
   // 042/043 are reserved for the separate Telegram/MAX integration branch.
   { name: '044-entity-lifecycle', run: migrateEntityLifecycle },
   { name: '045-site-seasonal-signin', run: migrateSiteSeasonalSignIn },
-  { name: '046-site-seasonal-text', run: migrateSiteSeasonalText }
+  { name: '046-site-seasonal-text', run: migrateSiteSeasonalText },
+  { name: '047-catalog-location-prices', run: migrateCatalogLocationPrices },
+  { name: '048-explicit-secondary-price', run: migrateExplicitSecondaryPrice }
 ]);
 
 function createRepositories(queryable) {

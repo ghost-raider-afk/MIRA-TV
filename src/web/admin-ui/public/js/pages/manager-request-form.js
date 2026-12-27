@@ -1,7 +1,8 @@
 import { API } from '../core/config.js';
+import { isSelectableProductSection } from '../editor/menu-sections.js';
 import { api } from '../core/api.js';
 import { showManagerInlineError } from '../core/manager-error-report.js';
-import { REQUEST_TOPICS, requestHistoryEvent, requestStatusBadge, requestLocationLabel, requestLocationList } from '../core/requests.js';
+import { REQUEST_TOPICS, requestHistoryEvent, requestStatusBadge, requestLocationLabel, requestLocationList, requestSectionLabel } from '../core/requests.js';
 import { CATALOG_FIELD_LABELS, CATALOG_OPTIONS, catalogValueLabel, catalogProductTitle, catalogChangeParts } from '../core/catalog-presentation.js';
 
 const FIELDS = Object.freeze(Object.fromEntries(
@@ -78,9 +79,15 @@ function collectRows() {
         throw new Error('Выберите товар в каждой позиции заявки.');
       }
     }
-    if (requestType === 'price_change') return {
-      product_id: Number(rowValue(item, 'product_id')), value: rowValue(item, 'value')
-    };
+    if (requestType === 'price_change') {
+      const root = document.getElementById('crm-form-items').querySelector('[data-crm-key="' + item.key + '"]');
+      const points = [...root.querySelectorAll('[name="price_location"]:checked')];
+      if (!points.length) throw new Error('Выберите торговую точку.');
+      return points.map((point) => ({
+        product_id: Number(rowValue(item, 'product_id')), location_id: Number(point.value),
+        price_mode: rowValue(item, 'price_mode'), value: rowValue(item, 'value')
+      }));
+    }
     if (requestType === 'property_change') {
       const property = rowValue(item, 'property');
       let value = rowValue(item, 'value');
@@ -92,7 +99,8 @@ function collectRows() {
       if (!Number.isSafeInteger(locationId) || locationId <= 0) {
         throw new Error('Выберите торговую точку в каждой позиции заявки.');
       }
-      return { product_id: Number(rowValue(item, 'product_id')), location_id: locationId };
+      const root = document.getElementById('crm-form-items').querySelector('[data-crm-key="' + item.key + '"]');
+      return { product_id: Number(rowValue(item, 'product_id')), ...readPlacement(root) };
     }
     if (requestType === 'menu_remove') {
       const screenId = Number(rowValue(item, 'screen_id'));
@@ -103,8 +111,71 @@ function collectRows() {
       return { screen_id: screenId, row_id: rowId };
     }
     return null;
-  });
+  }).flat();
 }
+function readPlacement(container) {
+  const value = (name) => container.querySelector('[name="' + name + '"]')?.value;
+  const screenId = Number(value('screen_id'));
+  const revision = Number(value('menu_revision'));
+  const sectionId = value('section_id');
+  if (!screenId || !revision || !sectionId) throw new Error('Выберите ТВ и раздел меню.');
+  return { location_id: Number(value('location_id')), screen_id: screenId, revision, section_id: sectionId };
+}
+
+function renderPlacementSelector(container, item, locations = managerLocations) {
+  const location = locationChoice(item.location_id, locations);
+  const screen = select('screen_id', []);
+  const section = select('section_id', []);
+  const revision = input('menu_revision', '', 'hidden');
+  let generation = 0;
+  let initialSection = item.section_id;
+  async function loadDraft() {
+    const token = ++generation;
+    revision.value = '';
+    section.replaceChildren(new Option(screen.value ? 'Загружаем разделы…' : 'Выберите раздел', ''));
+    if (!screen.value) return;
+    try {
+      const context = await api.get(API.managerBase + '/screens/' + screen.value + '/context');
+      if (token !== generation) return;
+      const draft = context.draft;
+      const available = (draft.rows || []).filter(isSelectableProductSection);
+      section.replaceChildren(new Option(available.length ? 'Выберите раздел' : 'Нет доступных разделов продукции', ''));
+      for (const [index, row] of available.entries()) {
+        const name = row.name || 'Раздел';
+        const duplicate = available.filter((entry) => entry.name === row.name).length > 1;
+        const column = row.column === 'full' ? 'обе колонки' : row.column === 'right' ? 'правая' : 'левая';
+        const suffix = duplicate ? ' · №' + (index + 1) + (draft.settings?.table_style === 'readable' ? ' · ' + column : '') : '';
+        section.add(new Option(name + suffix, row.id));
+      }
+      if (initialSection && available.some((row) => row.id === initialSection)) section.value = initialSection;
+      initialSection = undefined;
+      revision.value = String(draft.revision || '');
+    } catch {
+      if (token === generation) section.replaceChildren(new Option('Не удалось получить меню', ''));
+    }
+  }
+  function loadScreens(initial = false) {
+    screen.replaceChildren(new Option('Выберите телевизор', ''));
+    const point = locations.find((point) => Number(point.id) === Number(location.value));
+    const available = (point?.screens || []).filter((entry) => entry.status === 'published');
+    for (const entry of available) screen.add(new Option(entry.name, entry.id));
+    if (initial && available.some((entry) => Number(entry.id) === Number(item.screen_id))) screen.value = String(item.screen_id);
+    else if (available.length === 1) screen.value = String(available[0].id);
+    void loadDraft();
+  }
+  location.addEventListener('change', () => {
+    initialSection = undefined;
+    loadScreens();
+  });
+  screen.addEventListener('change', () => {
+    initialSection = undefined;
+    void loadDraft();
+  });
+  container.append(field('Торговая точка', location), field('Телевизор', screen),
+    field('Раздел меню', section), revision);
+  loadScreens(true);
+}
+
 async function renderRemovalSelector(container, item, locations = managerLocations) {
   const location = locationChoice(item.location_id, locations);
   item.location_id = Number(location.value);
@@ -173,13 +244,31 @@ function renderRow(item) {
     const product = productChoice(item.product_id);
     container.append(field('Товар', product));
     if (requestType === 'menu_add') {
-      container.append(field('Торговая точка', locationChoice(item.location_id)));
+      renderPlacementSelector(container, item);
     } else if (requestType === 'price_change') {
+      const points = node('div', 'crm-form-before');
       const previous = node('small', 'crm-form-before');
-      const refresh = () => { previous.textContent = 'Текущая цена: ' + (productById(product.value)?.price_primary || '—') + ' ₽'; };
+      const mode = select('price_mode', [['custom', 'Индивидуальная цена'], ['inherit', 'Вернуть общую цену']], 'custom');
+      const value = input('value', item.value);
+      function refresh() {
+        const record = productById(product.value);
+        previous.textContent = 'Общая цена: ' + (record?.price_primary || '—') + ' ₽';
+        const selected = new Set([...points.querySelectorAll('input:checked')].map((check) => check.value));
+        points.replaceChildren();
+        for (const point of managerLocations) {
+          const check = input('price_location', point.id, 'checkbox');
+          check.checked = selected.has(String(point.id)) || managerLocations.length === 1;
+          const amount = record?.location_prices?.find((row) => Number(row.location_id) === Number(point.id))?.price_primary;
+          const label = node('label', 'crm-workflow-check');
+          label.append(check, node('span', '', point.name + ' · ' + (amount ?? record?.price_primary ?? '—') + ' ₽'));
+          points.append(label);
+        }
+      }
       product.addEventListener('change', refresh);
+      const valueField = field('Новая цена за 1 л', value);
+      mode.addEventListener('change', () => { valueField.hidden = mode.value === 'inherit'; });
       refresh();
-      container.append(previous, field('Новая цена', input('value', item.value)));
+      container.append(previous, points, field('Действие', mode), valueField);
     } else {
       const property = propertyChoice(item.property || 'name');
       let valueWrapper = field('Новое значение', valueInput(property.value, item.value));
@@ -352,6 +441,7 @@ export async function renderManagerWorkflow(proposal, host, onRefresh) {
     wrapper.dataset.crmKey = String(item.key);
     const heading = node('strong', '', catalogProductTitle(item));
     wrapper.append(heading);
+    if (type === 'price_change') wrapper.append(node('p', '', requestLocationLabel(item) + (item.price_mode === 'inherit' ? ' · Возврат общей цены' : '')));
     if (item.property) {
       const parts = catalogChangeParts(item.property, item.before, item.final_value ?? item.value);
       const change = node('div', 'crm-change');
@@ -361,10 +451,10 @@ export async function renderManagerWorkflow(proposal, host, onRefresh) {
         node('span', 'crm-change-arrow', '→'), node('span', 'crm-change-after', parts.after));
       change.append(values);
       wrapper.append(change);
-    } else if (type === 'menu_add') wrapper.append(node('p', '', requestLocationLabel(item)));
+    } else if (type === 'menu_add') wrapper.append(node('p', '', requestSectionLabel(item)));
     else if (type === 'menu_remove') wrapper.append(node('p', '', requestLocationLabel(item) + ' · ТВ №' + item.screen_id));
     else if (type === 'product_create') {
-      for (const [key, value] of Object.entries(item.payload || {})) wrapper.append(node('p', '', (CATALOG_FIELD_LABELS[key] || 'Характеристика товара') + ': ' + catalogValueLabel(key, value)));
+      for (const [key, value] of Object.entries(item.payload || {}).filter(([key]) => key !== 'price_secondary')) wrapper.append(node('p', '', (CATALOG_FIELD_LABELS[key] || 'Характеристика товара') + ': ' + catalogValueLabel(key, value)));
       wrapper.append(node('p', '', 'Торговые точки: ' + requestLocationList(item)));
     }
     const status = item.decision === 'rework' ? 'На доработку'
@@ -375,7 +465,16 @@ export async function renderManagerWorkflow(proposal, host, onRefresh) {
     wrapper.append(requestStatusBadge({ status: statusKey }, status));
     if (item.comment) wrapper.append(node('p', 'crm-workflow-note', 'Замечание администратора: ' + item.comment));
     if (proposal.status === 'rework' && item.decision === 'rework') {
-      if (type === 'price_change' || type === 'property_change') {
+      if (type === 'price_change') {
+        const location = locationChoice(item.location_id, workflowLocations);
+        const mode = select('price_mode', [['custom', 'Индивидуальная цена'], ['inherit', 'Вернуть общую цену']], item.price_mode || 'custom');
+        const editor = valueInput(item.property, item.value);
+        const valueField = field('Исправленная цена', editor);
+        valueField.hidden = mode.value === 'inherit';
+        mode.addEventListener('change', () => { valueField.hidden = mode.value === 'inherit'; });
+        wrapper.append(field('Точка', location), field('Действие', mode), valueField);
+        edits.push(() => ({ key: item.key, location_id: Number(location.value), price_mode: mode.value, value: editor.value }));
+      } else if (type === 'property_change') {
         const editor = valueInput(item.property, item.value);
         wrapper.append(field('Исправленное значение', editor));
         edits.push(() => ({
@@ -383,9 +482,9 @@ export async function renderManagerWorkflow(proposal, host, onRefresh) {
         }));
       } else if (type === 'menu_add') {
         const product = productChoice(item.product_id, workflowCatalog);
-        const location = locationChoice(item.location_id, workflowLocations);
-        wrapper.append(field('Товар', product), field('Точка', location));
-        edits.push(() => ({ key: item.key, product_id: Number(product.value), location_id: Number(location.value) }));
+        wrapper.append(field('Товар', product));
+        renderPlacementSelector(wrapper, item, workflowLocations);
+        edits.push(() => ({ key: item.key, product_id: Number(product.value), ...readPlacement(wrapper) }));
       } else if (type === 'menu_remove') {
         const correction = { ...item };
         await renderRemovalSelector(wrapper, correction, workflowLocations);
@@ -395,7 +494,7 @@ export async function renderManagerWorkflow(proposal, host, onRefresh) {
         }));
       } else if (type === 'product_create') {
         const part = node('div', 'crm-workflow-product');
-        for (const [key, value] of Object.entries(item.payload || {})) {
+        for (const [key, value] of Object.entries(item.payload || {}).filter(([key]) => key !== 'price_secondary')) {
           part.append(field(FIELDS[key] || key, valueInput(key, value)));
           part.lastElementChild.querySelector('input,select').name = key;
         }

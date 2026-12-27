@@ -16,6 +16,7 @@ function fixture() {
   const tx = {
     async setProductHistoryActor() {},
     async getProduct() { return item; },
+    async getProductForUpdate() { return item; },
     async getPackaging() { return item; },
     async screensUsingCatalog(kind, id) {
       calls.push(['scan', kind, id]);

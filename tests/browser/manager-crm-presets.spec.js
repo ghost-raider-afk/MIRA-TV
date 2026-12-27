@@ -66,19 +66,45 @@ test('presets #2-#5 keep catalog writes atomic and manual requests separate from
     const changed = catalog.find(item => item.id === productIds[0]);
     expect(changed).toMatchObject({ strength: '5%', filtration: 'unfiltered' });
 
-    // #3: informational only. Completing the request never adds a line to either TV.
-    const addition = await json(await m.request.post('/api/manager/proposals/request', { data: {
-      request_type: 'menu_add',
-      items: [{ product_id: productIds[1], location_id: locationId }]
-    } }), 201);
-    const before1 = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
+    // #3: insert in the selected section, sort by name and leave the other TV unchanged.
+    const empty = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
+    const published = await json(await a.request.put('/api/screens/' + screen1.id + '/draft', { data: {
+      revision: empty.draft.revision, rows: [
+        { id: 'other-section', kind: 'section', name: 'ДРУГОЕ', column: 'left' },
+        { id: 'target-section', kind: 'section', name: 'РАЗЛИВНОЕ', column: 'left' },
+        { id: 'existing', kind: 'item', product_id: productIds[1], column: 'left' },
+        { id: 'packaging-section', kind: 'section', name: 'ТАРА', section_type: 'packaging', column: 'left' }
+      ],
+      settings: empty.draft.settings, scene: empty.draft.scene,
+      screen: { location_id: locationId, name: screen1.name, resolution: screen1.resolution, status: 'published', active: true }
+    } }));
     const before2 = await json(await a.request.get('/api/screens/' + screen2.id + '/editor'));
+    await m.locator('.app-header-nav-link[data-header-section="manager-requests"]').click();
+    await m.locator('#manager-create-request').click();
+    const create = m.locator('#manager-crm-dialog');
+    await expect(create).toBeVisible();
+    await create.locator('#crm-preset').selectOption('menu_add');
+    await create.locator('[name="product_id"]').selectOption(String(productIds[0]));
+    await create.locator('[name="location_id"]').selectOption(String(locationId));
+    await create.locator('[name="screen_id"]').selectOption(String(screen1.id));
+    const section = create.locator('[name="section_id"]');
+    await expect(section.locator('option')).toHaveText(['Выберите раздел', 'ДРУГОЕ', 'РАЗЛИВНОЕ']);
+    await expect(section).toHaveValue('');
+    await section.selectOption('target-section');
+    const posted = m.waitForResponse(response => response.url().endsWith('/api/manager/proposals/request') &&
+      response.request().method() === 'POST');
+    await create.getByRole('button', { name: 'Отправить заявку' }).click();
+    const addition = await json(await posted, 201);
+    expect(addition.items[0]).toMatchObject({ section_id: 'target-section', section_name: 'РАЗЛИВНОЕ' });
     await json(await a.request.post('/api/admin/managers/proposals/' + addition.id + '/workflow', {
-      data: { action: 'complete' }
+      data: { action: 'review', decisions: [{ key: 1, decision: 'approved' }] }
     }));
     const afterAdd1 = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
     const afterAdd2 = await json(await a.request.get('/api/screens/' + screen2.id + '/editor'));
-    expect(afterAdd1.draft).toEqual(before1.draft);
+    expect(afterAdd1.draft.rows.map(row => row.kind)).toEqual(['section', 'section', 'item', 'item', 'section']);
+    expect(afterAdd1.draft.rows.slice(2, 4).map(row => row.product_id)).toEqual(productIds);
+    expect(afterAdd1.draft.rows[0]).toEqual(published.draft.rows[0]);
+    expect(afterAdd1.draft.rows[4]).toEqual(published.draft.rows[3]);
     expect(afterAdd2.draft).toEqual(before2.draft);
 
     // #4: one new product is saved once; placement on screens happens manually afterward.
@@ -105,7 +131,7 @@ test('presets #2-#5 keep catalog writes atomic and manual requests separate from
     }));
     expect(completed.status).toBe('approved');
     const noAuto1 = await json(await a.request.get('/api/screens/' + screen1.id + '/editor'));
-    expect(noAuto1.draft).toEqual(before1.draft);
+    expect(noAuto1.draft).toEqual(afterAdd1.draft);
 
     // #5: prepare existing canonical drafts as the normal editor does.
     const initial = { background_color: '#102030' };

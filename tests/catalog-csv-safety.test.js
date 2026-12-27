@@ -8,7 +8,7 @@ test('export escapes each user-controlled text field while preserving numeric pr
   const product = { ...PRODUCT, name: '=1+1', producer: '+test', address: '-test', characteristics: '@test', strength: '＝1+1' };
   const csv = productsToCsv([product]);
   assert.match(csv, /Название \(MIRA-TV: текст\)/);
-  assert.match(csv, /7;'=1\+1;'\+test;'-test;'@test;'＝1\+1;240;360;/);
+  assert.match(csv, /7;'=1\+1;'\+test;'-test;'@test;'＝1\+1;240;да;/);
   const [entry] = productsFromCsv(csv);
   const { id, ...expected } = product;
   assert.deepEqual(entry.product, expected);
